@@ -1,0 +1,276 @@
+/* PicTalk — Harmonized with GreaterthanLesserthanGame Design System */
+
+/* Main Stage: ~65% Picture / ~35% Question Panel */
+.stage {
+  display: grid;
+  grid-template-columns: minmax(0, 65fr) minmax(280px, 35fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0.9rem;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Picture Stage */
+.picture-stage {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.image-container {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+  cursor: zoom-in;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  animation: shapePopIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+}
+
+.image-container.zoomed {
+  cursor: grab;
+  touch-action: none;
+}
+
+.image-container.zoomed.dragging {
+  cursor: grabbing;
+}
+
+#main-image {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  transform-origin: center center;
+  transition: transform 0.22s ease;
+  will-change: transform;
+  pointer-events: none;
+}
+
+.image-container.dragging #main-image {
+  transition: none;
+}
+
+.zoom-status {
+  position: absolute;
+  bottom: 0.85rem;
+  left: 0.85rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding: 0.32rem 0.78rem;
+  opacity: 0.6;
+  pointer-events: none;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.reset-pan-btn {
+  position: absolute;
+  bottom: 0.85rem;
+  right: 0.85rem;
+  z-index: 5;
+  padding: 0.45rem 0.95rem;
+  font-size: 0.85rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* Question Panel */
+.question-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.next-picture-btn {
+  width: 100%;
+  padding: 0.72rem 1rem;
+  font-size: 0.98rem;
+  flex-shrink: 0;
+}
+
+/* Look-First Card */
+.look-first-card {
+  flex: 1;
+  min-height: 0;
+  padding: 1.5rem 1.35rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 1.15rem;
+  overflow-y: auto;
+  animation: shapePopIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+}
+
+.look-first-card[hidden] {
+  display: none;
+}
+
+.countdown-wrapper {
+  position: relative;
+  width: 92px;
+  height: 92px;
+  display: grid;
+  place-items: center;
+}
+
+.countdown-ring {
+  transform: rotate(-90deg);
+}
+
+.ring-track {
+  fill: none;
+  stroke: #334155;
+  stroke-width: 7;
+}
+
+.ring-progress {
+  fill: none;
+  stroke: #38bdf8;
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-dasharray: 226.2;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 0.9s linear;
+}
+
+.countdown-seconds {
+  position: absolute;
+  font-size: 1.2rem;
+}
+
+.look-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  margin-top: 0.85rem;
+}
+
+.start-btn {
+  width: 100%;
+  max-width: 260px;
+  padding: 0.85rem 1.25rem;
+  font-size: 1.08rem;
+}
+
+.timer-toggle-btn {
+  font-size: 0.9rem;
+  padding: 0.48rem 1.15rem;
+}
+
+/* Active Question Card */
+.question-card-slot {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.question-card-slot[hidden] {
+  display: none;
+}
+
+.question-card {
+  flex: 1;
+  background: #1e293b;
+  border: 4px solid #475569;
+  border-radius: 1.5rem;
+  box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.5), 0 10px 30px -5px rgba(0, 0, 0, 0.6);
+  padding: 1.4rem 1.35rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1rem;
+  overflow-y: auto;
+  animation: shapePopIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+}
+
+.question-text {
+  font-family: "Andika", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-size: 1.45rem;
+  line-height: 1.55;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+/* Navigation Area */
+.nav-area {
+  padding: 0.8rem 0.95rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  flex-shrink: 0;
+}
+
+.nav-area[hidden] {
+  display: none;
+}
+
+.progress-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.counter {
+  font-size: 0.92rem;
+}
+
+.progress-dots {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.progress-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #334155;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.progress-dot.done {
+  background: #34d399;
+}
+
+.progress-dot.current {
+  background: #818cf8;
+  transform: scale(1.25);
+  box-shadow: 0 0 10px rgba(129, 140, 248, 0.7);
+}
+
+.nav-btns {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr;
+  gap: 0.6rem;
+}
+
+.nav-btn {
+  padding: 0.7rem 0.9rem;
+  font-size: 0.95rem;
+}
+
+.nav-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+@media only screen and (min-width: 901px) and (max-width: 1366px) and (orientation: landscape) {
+  .question-text {
+    font-size: 1.45rem;
+  }
+}

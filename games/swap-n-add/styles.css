@@ -1,0 +1,216 @@
+/* Swap n Add — Harmonized with GreaterthanLesserthanGame Design System */
+
+.is-hidden {
+  display: none !important;
+}
+
+#clearCanvasBtn:disabled,
+#canvasSubmitBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* Number Cards */
+.number-card {
+  width: clamp(104px, 15vw, 158px);
+  min-height: clamp(104px, 15vh, 148px);
+  padding: 10px;
+  position: relative;
+  will-change: transform;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.number-card--blue {
+  background: linear-gradient(180deg, rgba(30, 58, 138, 0.75) 0%, rgba(23, 37, 84, 0.9) 100%) !important;
+  border-color: #3b82f6 !important;
+  color: #93c5fd;
+}
+
+.number-card--coral {
+  background: linear-gradient(180deg, rgba(124, 45, 18, 0.75) 0%, rgba(67, 20, 7, 0.9) 100%) !important;
+  border-color: #f97316 !important;
+  color: #fdba74;
+}
+
+.number-digit {
+  font-size: clamp(3.2rem, 6vw, 4.75rem);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.5));
+}
+
+.operator-symbol {
+  font-size: clamp(2.2rem, 4.4vw, 3.6rem);
+  line-height: 1;
+  transition: transform 0.25s ease, color 0.25s ease;
+}
+
+.operator-symbol--pulse {
+  transform: scale(1.25);
+  color: #818cf8;
+}
+
+/* Feedback Pill */
+.feedback-banner {
+  padding: 6px 18px;
+  border-radius: 9999px;
+  font-size: clamp(0.95rem, 1.5vw, 1.15rem);
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  animation: fadeSlideIn 0.25s ease;
+  text-align: center;
+}
+
+.feedback-banner--correct {
+  background: rgba(16, 185, 129, 0.2);
+  color: #34d399;
+  border: 2px solid rgba(52, 211, 153, 0.6);
+  box-shadow: 0 0 20px rgba(16, 185, 129, 0.35);
+}
+
+.feedback-banner--wrong {
+  background: rgba(244, 63, 94, 0.2);
+  color: #fda4af;
+  border: 2px solid rgba(251, 113, 133, 0.6);
+  box-shadow: 0 0 20px rgba(244, 63, 94, 0.35);
+}
+
+/* Divided 2-Box Handwriting Canvas */
+.canvas-container {
+  height: clamp(210px, 34vh, 320px);
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.write-canvas {
+  display: block;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.canvas-guideline {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: 50%;
+  height: 1px;
+  border-top: 1.5px dashed rgba(148, 163, 184, 0.16);
+  pointer-events: none;
+}
+
+.canvas-guideline::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: clamp(36px, 5.5vh, 54px);
+  height: 1.5px;
+  background: rgba(148, 163, 184, 0.18);
+  pointer-events: none;
+}
+
+.canvas-divider {
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  bottom: 10px;
+  width: 0;
+  border-left: 2px dotted rgba(129, 140, 248, 0.35);
+  pointer-events: none;
+  transform: translateX(-50%);
+  z-index: 1;
+}
+
+.canvas-placeholder {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Overlay Next Button (Exact Match to GreaterthanLesserthanGame) */
+#next-btn {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translate(-50%, 0);
+  z-index: 50;
+  transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.15s ease;
+}
+
+#next-btn:hover {
+  transform: translate(-50%, -2px) scale(1.03);
+}
+
+#next-btn:active {
+  transform: translate(-50%, 0) scale(0.95);
+}
+
+@media (min-width: 768px) and (orientation: landscape) {
+  #next-btn {
+    bottom: 28px;
+  }
+}
+
+/* Summary Modal Recap List */
+.summary-modal {
+  max-height: 90dvh;
+  overflow-y: auto;
+  animation: shapePopIn 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+}
+
+.summary-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.summary-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-radius: 14px;
+  font-size: 0.9rem;
+  font-weight: 800;
+  border: 1.5px solid #475569;
+}
+
+.summary-item--tick {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(52, 211, 153, 0.5);
+  color: #34d399;
+}
+
+.summary-item--cross {
+  background: rgba(244, 63, 94, 0.16);
+  border-color: rgba(251, 113, 133, 0.5);
+  color: #fda4af;
+}
+
+.summary-item__round {
+  font-size: 0.74rem;
+  opacity: 0.75;
+  margin-right: 6px;
+}
+
+.summary-item__eq {
+  flex: 1;
+  text-align: left;
+  color: #f1f5f9;
+}
+
+@keyframes fadeSlideIn {
+  0% { opacity: 0; transform: translateY(6px); }
+  100% { opacity: 1; transform: translateY(0); }
+}

@@ -1,0 +1,18 @@
+# AdaEduGames
+
+A unified collection of tactile, distraction-free educational games optimized for **10.2-inch iPads in horizontal (landscape) mode** and modern browsers.
+
+## Included Games
+
+1. **Greater or Lesser** (`games/greater-lesser/`)
+   - Multi-level comparison game covering Big & Small shapes, text-to-symbol handwriting (`>`, `<`, `=`), unit cube counting, place-value numbers (1, 2, and 3 digits), and comparative language.
+2. **Swap n Add** (`games/swap-n-add/`)
+   - Commutative addition practice (`x + y = y + x`) with a divided 2-digit handwriting canvas powered by TensorFlow.js MNIST CNN + geometric fallback.
+3. **PicTalk** (`games/pictalk/`)
+   - Picture observation and comprehension with a 30-second Look-First countdown, 1.75× double-tap zoom & pan, and one-at-a-time questions.
+
+## Publishing to GitHub Pages
+
+1. Push this repository to GitHub (`main` branch).
+2. In your GitHub repository, go to **Settings → Pages**.
+3. Under **Build and deployment**, select **GitHub Actions** (uses `.github/workflows/static.yml`) or **Deploy from a branch** (`main` / `/(root)`).

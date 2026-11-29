@@ -1,0 +1,2004 @@
+// Game Configuration and State
+const MAX_ATTEMPTS = 10;
+const MAX_WRONG_ANSWERS = 3;
+
+let currentLevel = 0; // Default to Level 0 (starts before Level 1)
+let currentAttempt = 0;
+let score = 0;
+let wrongAnswers = 0;
+let attemptHistory = [];
+let roundPool = [];
+let lastButtonPressed = null;
+let consecutiveButtonCount = 0;
+let consecutivePointsFromCurrentButton = 0;
+let lastLessOnTop = null;
+let samePositionStreak = 0;
+let isAnsweringBlocked = false;
+let isWaitingForNext = false;
+
+// Level 0 Variables & Settings (Default: Big & Small Mode)
+const level0Settings = {
+    mode: 'big-small' // 'big-small' (default) or 'greater-lesser'
+};
+let pendingLevel0Mode = 'big-small';
+let level0Targets = { left: '', right: '' };
+let level0TargetSymbol = null; // '<' or '>' in greater-lesser mode
+let placedChips = { left: null, right: null };
+let placedLevel0Sign = null;
+let selectedChip = null;
+
+// Level 2 Variables (Quantities)
+let leftCount = 0;
+let rightCount = 0;
+let countedLeft = 0;
+let countedRight = 0;
+
+// Level 2 Settings Configuration (Default: 1 Digit, Easy)
+const level2Settings = {
+    digits: 1, // 1 (default, with icons), 2 (1-99 numbers), 3 (1-999 numbers)
+    difficulty: 'easy' // 'easy', 'medium', 'hard'
+};
+
+let pendingDigits = 1;
+let pendingDifficulty = 'easy';
+
+// DOM Elements
+const leftContainer = document.getElementById('left-container');
+const rightContainer = document.getElementById('right-container');
+const smallBoxLeft = document.getElementById('small-box-left');
+const smallBoxRight = document.getElementById('small-box-right');
+const scoreboard = document.getElementById('scoreboard');
+const centerCol = document.getElementById('center-col');
+const chipsContainer = document.getElementById('chips-container');
+const questionSentence = document.getElementById('question-sentence');
+const playArea = document.getElementById('play-area');
+const lvlBtn0 = document.getElementById('lvl-btn-0');
+const lvlBtn05 = document.getElementById('lvl-btn-05');
+const lvlBtn1 = document.getElementById('lvl-btn-1');
+const lvlBtn2 = document.getElementById('lvl-btn-2');
+const leftColumn = document.getElementById('left-column');
+const rightColumn = document.getElementById('right-column');
+const level05PromptContainer = document.getElementById('level05-prompt-container');
+const level05PromptText = document.getElementById('level05-prompt-text');
+const settingsBtn = document.getElementById('settings-btn');
+const settingsModal = document.getElementById('settings-modal');
+const settingsHint = document.getElementById('settings-hint');
+
+// Shape Color Palette (Vibrant, high-contrast, child-friendly)
+const SHAPE_COLORS = [
+    { name: 'green', hex: '#22c55e', textHex: '#4ade80' },
+    { name: 'red', hex: '#ef4444', textHex: '#f87171' },
+    { name: 'blue', hex: '#3b82f6', textHex: '#60a5fa' },
+    { name: 'yellow', hex: '#eab308', textHex: '#facc15' },
+    { name: 'purple', hex: '#a855f7', textHex: '#c084fc' },
+    { name: 'orange', hex: '#f97316', textHex: '#fb923c' },
+    { name: 'pink', hex: '#ec4899', textHex: '#f472b6' }
+];
+
+// SVG Shape Generators
+function createCircleSvg(colorHex, size) {
+    return `<svg viewBox="0 0 100 100" style="width:${size}px; height:${size}px;" class="shape-svg">
+        <circle cx="50" cy="50" r="44" fill="${colorHex}" stroke="rgba(255,255,255,0.35)" stroke-width="4" />
+    </svg>`;
+}
+
+function createSquareSvg(colorHex, size) {
+    return `<svg viewBox="0 0 100 100" style="width:${size}px; height:${size}px;" class="shape-svg">
+        <rect x="8" y="8" width="84" height="84" rx="10" fill="${colorHex}" stroke="rgba(255,255,255,0.35)" stroke-width="4" />
+    </svg>`;
+}
+
+function createRectangleSvg(colorHex, size) {
+    // Upright rectangle standing on its base (aspect ratio ~1:1.55, width 54, height 84)
+    return `<svg viewBox="0 0 100 100" style="width:${size}px; height:${size}px;" class="shape-svg">
+        <rect x="23" y="8" width="54" height="84" rx="8" fill="${colorHex}" stroke="rgba(255,255,255,0.35)" stroke-width="4" />
+    </svg>`;
+}
+
+function createStraightLineSvg(colorHex, size) {
+    // Straight line / bar with long axis running from right upper corner to left lower corner
+    // Constant thickness (12px) regardless of length along the long axis
+    const fixedViewDim = 240;
+    const thickness = 12;
+    // Guaranteed minimum length of 54px (aspect ratio 4.5:1) so the small bar is always clearly a bar and never a dot
+    const barLength = Math.max(54, size * 0.92);
+    const halfLength = barLength / 2;
+
+    return `<svg viewBox="-120 -120 240 240" style="width:${fixedViewDim}px; height:${fixedViewDim}px;" class="shape-svg">
+        <rect x="${-thickness / 2}" y="${-halfLength}" width="${thickness}" height="${barLength}" rx="${thickness / 2}" transform="rotate(45)" fill="${colorHex}" stroke="rgba(255,255,255,0.4)" stroke-width="3" />
+    </svg>`;
+}
+
+function createTriangleSvg(colorHex, size) {
+    // Equilateral triangle (side ~84, height ~72.7 centered in 100x100)
+    return `<svg viewBox="0 0 100 100" style="width:${size}px; height:${size}px;" class="shape-svg">
+        <polygon points="50,13.5 92,86.2 8,86.2" fill="${colorHex}" stroke="rgba(255,255,255,0.35)" stroke-width="4" stroke-linejoin="round" />
+    </svg>`;
+}
+
+function createPentagonSvg(colorHex, size) {
+    // Regular pentagon centered at (50, 52) with radius 42
+    return `<svg viewBox="0 0 100 100" style="width:${size}px; height:${size}px;" class="shape-svg">
+        <polygon points="50,10 89.9,39 74.7,86 25.3,86 10.1,39" fill="${colorHex}" stroke="rgba(255,255,255,0.35)" stroke-width="4" stroke-linejoin="round" />
+    </svg>`;
+}
+
+const SHAPES = [
+    { type: 'circle', name: 'circle', render: createCircleSvg },
+    { type: 'square', name: 'square', render: createSquareSvg },
+    { type: 'rectangle', name: 'rectangle', render: createRectangleSvg },
+    { type: 'straight-line', name: 'bar', render: createStraightLineSvg },
+    { type: 'triangle', name: 'triangle', render: createTriangleSvg },
+    { type: 'pentagon', name: 'pentagon', render: createPentagonSvg }
+];
+
+// Pre-generate balanced 10-item pool (supports 2 or 3 choices) to prevent single-choice exploit
+function generateBalancedPool(options) {
+    let pool = [];
+    if (options.length === 2) {
+        pool = [
+            options[0], options[0], options[0], options[0], options[0],
+            options[1], options[1], options[1], options[1], options[1]
+        ];
+    } else if (options.length === 3) {
+        // e.g. 4 of '<', 4 of '>', 2 of '='
+        pool = [
+            options[0], options[0], options[0], options[0],
+            options[1], options[1], options[1], options[1],
+            options[2], options[2]
+        ];
+    } else {
+        pool = [...options];
+    }
+    let shuffled = [...pool];
+    let isValid = false;
+    let attempts = 0;
+
+    while (!isValid && attempts < 100) {
+        attempts++;
+        shuffled = [...pool];
+        for (let i = shuffled.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+        }
+
+        // Avoid long streaks of the same sign (max 2 in a row)
+        let maxConsecutive = 1;
+        let currentConsecutive = 1;
+        for (let i = 1; i < shuffled.length; i++) {
+            if (shuffled[i] === shuffled[i - 1]) {
+                currentConsecutive++;
+                if (currentConsecutive > maxConsecutive) maxConsecutive = currentConsecutive;
+            } else {
+                currentConsecutive = 1;
+            }
+        }
+
+        if (maxConsecutive <= (attempts > 50 ? 3 : 2)) {
+            isValid = true;
+        }
+    }
+
+    return shuffled;
+}
+
+// Level 1 Diverse Emoji Items (Fruits, Animals, Vehicles, Nature & Toys)
+const LEVEL_2_ITEMS = [
+    { emoji: '🍎', name: 'Apples' },
+    { emoji: '🍌', name: 'Bananas' },
+    { emoji: '🍓', name: 'Strawberries' },
+    { emoji: '🍊', name: 'Oranges' },
+    { emoji: '🍉', name: 'Watermelons' },
+    { emoji: '🍪', name: 'Cookies' },
+    { emoji: '🧁', name: 'Cupcakes' },
+    { emoji: '🐶', name: 'Dogs' },
+    { emoji: '🐱', name: 'Cats' },
+    { emoji: '🐰', name: 'Bunnies' },
+    { emoji: '🐸', name: 'Frogs' },
+    { emoji: '🦁', name: 'Lions' },
+    { emoji: '🐘', name: 'Elephants' },
+    { emoji: '🐝', name: 'Bees' },
+    { emoji: '🦋', name: 'Butterflies' },
+    { emoji: '🚗', name: 'Cars' },
+    { emoji: '🚌', name: 'Buses' },
+    { emoji: '🚂', name: 'Trains' },
+    { emoji: '✈️', name: 'Airplanes' },
+    { emoji: '🚀', name: 'Rockets' },
+    { emoji: '⚽', name: 'Soccer balls' },
+    { emoji: '🎈', name: 'Balloons' },
+    { emoji: '⭐', name: 'Stars' },
+    { emoji: '☀️', name: 'Suns' },
+    { emoji: '🌿', name: 'Leaves' },
+    { emoji: '🍁', name: 'Maple leaves' },
+    { emoji: '🌻', name: 'Sunflowers' },
+    { emoji: '🐟', name: 'Fishes' },
+    { emoji: '🦀', name: 'Crabs' }
+];
+
+// Update Level Switcher active state
+function updateLevelButtonsUI() {
+    const activeClasses = 'px-3.5 py-1 md:px-4 md:py-1.5 min-h-[38px] rounded-full text-xs md:text-sm font-extrabold transition-all cursor-pointer bg-indigo-600 text-white shadow-md flex items-center justify-center';
+    const inactiveClasses = 'px-3.5 py-1 md:px-4 md:py-1.5 min-h-[38px] rounded-full text-xs md:text-sm font-extrabold transition-all cursor-pointer text-slate-300 hover:text-white flex items-center justify-center';
+
+    if (lvlBtn0) lvlBtn0.className = (currentLevel === 0) ? activeClasses : inactiveClasses;
+    if (lvlBtn05) lvlBtn05.className = (currentLevel === 0.5) ? activeClasses : inactiveClasses;
+    if (lvlBtn1) lvlBtn1.className = (currentLevel === 1) ? activeClasses : inactiveClasses;
+    if (lvlBtn2) lvlBtn2.className = (currentLevel === 2) ? activeClasses : inactiveClasses;
+    if (settingsBtn) settingsBtn.style.display = (currentLevel === 0 || currentLevel === 1) ? 'inline-flex' : 'none';
+}
+
+// Switch between Level 0, Level 1, and Level 2
+function switchLevel(lvl) {
+    if (currentLevel === lvl) return;
+    currentLevel = lvl;
+    updateLevelButtonsUI();
+    startGame();
+}
+
+// Load persistent settings from localStorage
+function loadSettings() {
+    try {
+        const savedDigits = parseInt(localStorage.getItem('gt_lt_l2_digits'), 10);
+        if ([1, 2, 3].includes(savedDigits)) {
+            level2Settings.digits = savedDigits;
+        }
+        const savedDiff = localStorage.getItem('gt_lt_l2_difficulty');
+        if (['easy', 'medium', 'hard'].includes(savedDiff)) {
+            level2Settings.difficulty = savedDiff;
+        }
+        const savedL0Mode = localStorage.getItem('gt_lt_l0_mode');
+        if (['big-small', 'greater-lesser'].includes(savedL0Mode)) {
+            level0Settings.mode = savedL0Mode;
+        }
+    } catch (e) {
+        console.warn('Could not load settings from localStorage', e);
+    }
+    pendingDigits = level2Settings.digits;
+    pendingDifficulty = level2Settings.difficulty;
+    pendingLevel0Mode = level0Settings.mode;
+}
+
+function saveSettings() {
+    try {
+        localStorage.setItem('gt_lt_l2_digits', level2Settings.digits);
+        localStorage.setItem('gt_lt_l2_difficulty', level2Settings.difficulty);
+        localStorage.setItem('gt_lt_l0_mode', level0Settings.mode);
+    } catch (e) {
+        console.warn('Could not save settings to localStorage', e);
+    }
+}
+
+// Settings Modal UI Handlers
+function openSettingsModal() {
+    const modalTitle = document.getElementById('settings-title');
+    const contentL0 = document.getElementById('settings-content-level0');
+    const contentL1 = document.getElementById('settings-content-level1');
+
+    if (currentLevel === 0) {
+        if (modalTitle) modalTitle.textContent = 'Level 0 Settings';
+        if (contentL0) contentL0.classList.remove('hidden');
+        if (contentL1) contentL1.classList.add('hidden');
+        pendingLevel0Mode = level0Settings.mode;
+        updateLevel0SettingsUI();
+    } else {
+        if (modalTitle) modalTitle.textContent = 'Level 1 Settings';
+        if (contentL0) contentL0.classList.add('hidden');
+        if (contentL1) contentL1.classList.remove('hidden');
+        pendingDigits = level2Settings.digits;
+        pendingDifficulty = level2Settings.difficulty;
+        updateSettingsUI();
+    }
+
+    if (settingsModal) {
+        settingsModal.classList.remove('hidden');
+    }
+}
+
+function closeSettingsModal() {
+    if (settingsModal) {
+        settingsModal.classList.add('hidden');
+    }
+}
+
+// Level 0 Settings Handlers
+function selectLevel0ModeSetting(mode) {
+    pendingLevel0Mode = mode;
+    updateLevel0SettingsUI();
+}
+
+function updateLevel0SettingsUI() {
+    const btnBigSmall = document.getElementById('opt-l0-big-small');
+    const btnGreaterLesser = document.getElementById('opt-l0-greater-lesser');
+    const hintL0 = document.getElementById('settings-hint-level0');
+
+    if (btnBigSmall) {
+        if (pendingLevel0Mode === 'big-small') {
+            btnBigSmall.classList.add('setting-pill-active');
+        } else {
+            btnBigSmall.classList.remove('setting-pill-active');
+        }
+    }
+    if (btnGreaterLesser) {
+        if (pendingLevel0Mode === 'greater-lesser') {
+            btnGreaterLesser.classList.add('setting-pill-active');
+        } else {
+            btnGreaterLesser.classList.remove('setting-pill-active');
+        }
+    }
+    if (hintL0) {
+        if (pendingLevel0Mode === 'big-small') {
+            hintL0.innerHTML = '🔤 <b>Big &amp; Small Mode (Default)</b>: Two boxes contain shapes with stark size contrast. Child drags or taps <b>big</b> and <b>small</b> word chips onto each box.';
+        } else {
+            hintL0.innerHTML = '📐 <b>Greater &amp; Lesser Mode</b>: Child compares the shapes in both boxes and drops the correct mathematical symbol (<b>&gt;</b> or <b>&lt;</b>) into the area between them!';
+        }
+    }
+}
+
+function saveAndApplyLevel0Settings() {
+    level0Settings.mode = pendingLevel0Mode;
+    saveSettings();
+    closeSettingsModal();
+    if (currentLevel === 0) {
+        startGame();
+    }
+}
+
+// Level 1 Settings Handlers
+function selectDigitSetting(d) {
+    pendingDigits = d;
+    updateSettingsUI();
+}
+
+function selectDifficultySetting(diff) {
+    pendingDifficulty = diff;
+    updateSettingsUI();
+}
+
+function updateSettingsUI() {
+    // Digit pills
+    [1, 2, 3].forEach(d => {
+        const btn = document.getElementById(`opt-digit-${d}`);
+        if (btn) {
+            if (pendingDigits === d) {
+                btn.classList.add('setting-pill-active');
+            } else {
+                btn.classList.remove('setting-pill-active');
+            }
+        }
+    });
+
+    // Difficulty pills
+    ['easy', 'medium', 'hard'].forEach(diff => {
+        const btn = document.getElementById(`opt-diff-${diff}`);
+        if (btn) {
+            if (pendingDifficulty === diff) {
+                btn.classList.add('setting-pill-active');
+            } else {
+                btn.classList.remove('setting-pill-active');
+            }
+        }
+    });
+
+    // Hint description
+    if (settingsHint) {
+        settingsHint.innerHTML = getSettingsHintText(pendingDigits, pendingDifficulty);
+    }
+}
+
+function getSettingsHintText(digits, difficulty) {
+    if (digits === 1) {
+        if (difficulty === 'easy') {
+            return '🧊 <b>1 Digit (Easy)</b>: Large contrast with vertically stacked unit cubes (e.g. 2 vs 8). Child compares stack heights!';
+        } else if (difficulty === 'medium') {
+            return '🧊 <b>1 Digit (Medium)</b>: Moderate count difference (differs by 2–3 stacked cubes). Encourages counting.';
+        } else {
+            return '🧊 <b>1 Digit (Hard)</b>: Close count difference (differs by 1 stacked cube, e.g. 4 vs 5). Requires careful counting.';
+        }
+    } else if (digits === 2) {
+        if (difficulty === 'easy') {
+            return '🔢 <b>2 Digits (Easy)</b>: Numbers differ in the Tens place (e.g. 28 vs 71). Numbers only!';
+        } else if (difficulty === 'medium') {
+            return '🔢 <b>2 Digits (Medium)</b>: Same Tens digit, differing in the Ones place (e.g. 42 vs 48). Numbers only!';
+        } else {
+            return '🔢 <b>2 Digits (Hard)</b>: Same Tens digit, Ones digit differs by only 1 or 2 (e.g. 57 vs 58). Numbers only!';
+        }
+    } else {
+        if (difficulty === 'easy') {
+            return '💯 <b>3 Digits (Easy)</b>: Hundreds digit is different (e.g. 245 vs 610). Numbers only!';
+        } else if (difficulty === 'medium') {
+            return '💯 <b>3 Digits (Medium)</b>: Same Hundreds digit, Tens and Ones differ (e.g. 427 vs 483). Numbers only!';
+        } else {
+            return '💯 <b>3 Digits (Hard)</b>: Same Hundreds and Tens digits, differing only in Ones (e.g. 653 vs 658). Numbers only!';
+        }
+    }
+}
+
+function saveAndApplySettings() {
+    level2Settings.digits = pendingDigits;
+    level2Settings.difficulty = pendingDifficulty;
+    saveSettings();
+    closeSettingsModal();
+    if (currentLevel === 1) {
+        startGame();
+    }
+}
+
+// Generate numbers based on selected digits and place-value difficulty
+function generateLevel2Numbers(targetOperator) {
+    let smaller, larger;
+    const digits = level2Settings.digits;
+    const difficulty = level2Settings.difficulty;
+
+    if (digits === 1) {
+        // 1 Digit (1 to 9) - Visual Picture Icons rendered
+        if (difficulty === 'easy') {
+            // Stark visual contrast: smaller 1 to 3, larger 6 to 9 (difference >= 3 to 8)
+            smaller = Math.floor(Math.random() * 3) + 1; // 1, 2, 3
+            larger = Math.floor(Math.random() * 4) + 6;  // 6, 7, 8, 9
+        } else if (difficulty === 'medium') {
+            // Medium contrast: difference is 2 or 3
+            smaller = Math.floor(Math.random() * 5) + 1; // 1 to 5
+            const diff = Math.random() < 0.5 ? 2 : 3;
+            larger = smaller + diff;
+            if (larger > 9) {
+                larger = 9;
+                smaller = larger - diff;
+            }
+        } else {
+            // Hard: difference is 1 (e.g. 4 vs 5, 7 vs 8)
+            smaller = Math.floor(Math.random() * 8) + 1; // 1 to 8
+            larger = smaller + 1;
+        }
+    } else if (digits === 2) {
+        // 2 Digits (1 or 2 digit numbers: 1 to 99) - Numbers only, no icons
+        if (difficulty === 'easy') {
+            // Easy: The tens place will be different on LHS and RHS
+            const tensSmall = Math.floor(Math.random() * 8); // 0 to 7 (0 gives 1-digit number)
+            const tensLarge = Math.floor(Math.random() * (9 - tensSmall)) + tensSmall + 1; // (tensSmall+1) to 9
+            const ones1 = Math.floor(Math.random() * 10);
+            const ones2 = Math.floor(Math.random() * 10);
+            smaller = tensSmall === 0 ? Math.floor(Math.random() * 9) + 1 : tensSmall * 10 + ones1;
+            larger = tensLarge * 10 + ones2;
+        } else if (difficulty === 'medium') {
+            // Medium: Tens place can be same on LHS and RHS, but ones place differs (>= 3)
+            const tens = Math.floor(Math.random() * 9) + 1; // 1 to 9
+            const onesSmall = Math.floor(Math.random() * 6); // 0 to 5
+            const diff = Math.floor(Math.random() * (9 - onesSmall - 3 + 1)) + 3; // 3 to (9 - onesSmall)
+            const onesLarge = onesSmall + diff;
+            smaller = tens * 10 + onesSmall;
+            larger = tens * 10 + onesLarge;
+        } else {
+            // Hard: Tens place is the same, ones place differs by only 1 or 2
+            const tens = Math.floor(Math.random() * 9) + 1; // 1 to 9
+            const onesSmall = Math.floor(Math.random() * 8); // 0 to 7
+            const diff = (onesSmall >= 8) ? 1 : (Math.random() < 0.6 ? 1 : 2);
+            const onesLarge = onesSmall + diff;
+            smaller = tens * 10 + onesSmall;
+            larger = tens * 10 + onesLarge;
+        }
+    } else {
+        // 3 Digits (1, 2, or 3 digit numbers: 1 to 999) - Numbers only, no icons
+        if (difficulty === 'easy') {
+            // Easy: The hundreds place will be different on LHS and RHS
+            const hSmall = Math.floor(Math.random() * 8); // 0 to 7 (0 gives 1-2 digit number)
+            const hLarge = Math.floor(Math.random() * (9 - hSmall)) + hSmall + 1; // (hSmall+1) to 9
+            if (hSmall === 0) {
+                // 1 or 2 digit number
+                smaller = Math.floor(Math.random() * 95) + 5;
+            } else {
+                smaller = hSmall * 100 + Math.floor(Math.random() * 100);
+            }
+            larger = hLarge * 100 + Math.floor(Math.random() * 100);
+        } else if (difficulty === 'medium') {
+            // Medium: The hundreds place can be same on LHS and RHS, but tens and ones place won't be
+            const h = Math.floor(Math.random() * 9) + 1; // 1 to 9
+            const tensSmall = Math.floor(Math.random() * 8); // 0 to 7
+            const tensLarge = Math.floor(Math.random() * (9 - tensSmall)) + tensSmall + 1; // tensSmall+1 to 9
+            const ones1 = Math.floor(Math.random() * 10);
+            let ones2 = Math.floor(Math.random() * 10);
+            if (ones2 === ones1) ones2 = (ones1 + 1) % 10;
+            smaller = h * 100 + tensSmall * 10 + ones1;
+            larger = h * 100 + tensLarge * 10 + ones2;
+        } else {
+            // Hard: The hundreds place, tens place can be same on LHS and RHS (differing only in ones)
+            const h = Math.floor(Math.random() * 9) + 1; // 1 to 9
+            const tens = Math.floor(Math.random() * 10); // 0 to 9
+            const onesSmall = Math.floor(Math.random() * 8); // 0 to 7
+            const diff = (onesSmall >= 8) ? 1 : (Math.random() < 0.6 ? 1 : 2);
+            const onesLarge = onesSmall + diff;
+            smaller = h * 100 + tens * 10 + onesSmall;
+            larger = h * 100 + tens * 10 + onesLarge;
+        }
+    }
+
+    if (targetOperator === '<') {
+        return { left: smaller, right: larger };
+    } else {
+        return { left: larger, right: smaller };
+    }
+}
+
+// Render base-ten place value blocks (hundred.png, ten.png, one.png) to teach place values
+function renderPlaceValueBlocks(container, number, side) {
+    const h = Math.floor(number / 100);
+    const t = Math.floor((number % 100) / 10);
+    const o = number % 10;
+    const digits = level2Settings.digits;
+
+    const board = document.createElement('div');
+    board.className = 'place-value-board';
+
+    // Top equation pill showing expanded number construction (e.g. 200 + 40 + 6 = 246)
+    const equation = document.createElement('div');
+    equation.className = 'expanded-pill';
+    if (digits === 3) {
+        equation.innerHTML = `<span>${h * 100}</span> + <span>${t * 10}</span> + <span>${o}</span> = <strong class="text-indigo-200 font-black">${number}</strong>`;
+    } else if (digits === 2) {
+        equation.innerHTML = `<span>${t * 10}</span> + <span>${o}</span> = <strong class="text-indigo-200 font-black">${number}</strong>`;
+    } else {
+        equation.innerHTML = `<span class="text-indigo-200 font-black text-lg">${number} Ones</span>`;
+    }
+    board.appendChild(equation);
+
+    const colsContainer = document.createElement('div');
+    colsContainer.className = 'place-cols-container';
+
+    // Hundreds Column (H flats)
+    if (digits >= 3) {
+        colsContainer.appendChild(createPlaceCol('Hundreds (100)', h, 'hundred', 'media/hundred.png', side, 100));
+    }
+
+    // Tens Column (T rods)
+    if (digits >= 2) {
+        colsContainer.appendChild(createPlaceCol('Tens (10)', t, 'ten', 'media/ten.png', side, 10));
+    }
+
+    // Ones Column (O unit cubes)
+    colsContainer.appendChild(createPlaceCol('Ones (1)', o, 'one', 'media/one.png', side, 1));
+
+    board.appendChild(colsContainer);
+    container.appendChild(board);
+}
+
+function createPlaceCol(title, count, typeClass, iconSrc, side, unitValue) {
+    const col = document.createElement('div');
+    col.className = `place-value-col place-col-${typeClass}`;
+
+    const badge = document.createElement('div');
+    badge.className = 'place-badge';
+    badge.innerHTML = `<span class="badge-count">${count}</span> <span class="badge-label">${title}</span>`;
+    col.appendChild(badge);
+
+    const blocksWrap = document.createElement('div');
+    blocksWrap.className = `place-blocks-wrap blocks-${typeClass}`;
+
+    if (count === 0) {
+        const emptyMsg = document.createElement('div');
+        emptyMsg.className = 'place-empty-note';
+        emptyMsg.textContent = '0';
+        blocksWrap.appendChild(emptyMsg);
+    } else {
+        for (let i = 0; i < count; i++) {
+            const img = document.createElement('img');
+            img.src = iconSrc;
+            img.alt = `${title} block`;
+            img.className = `place-icon place-icon-${typeClass}`;
+            img.draggable = false;
+
+            // Interactive tactile audio and bump feedback when tapping blocks
+            img.addEventListener('pointerdown', (e) => {
+                e.stopPropagation();
+                handleBlockTap(img, side, unitValue);
+            });
+
+            blocksWrap.appendChild(img);
+        }
+    }
+
+    col.appendChild(blocksWrap);
+    return col;
+}
+
+function handleBlockTap(img, side, unitValue) {
+    if (isAnsweringBlocked) return;
+    const isCounted = img.classList.toggle('block-counted');
+    const box = side === 'left' ? smallBoxLeft : smallBoxRight;
+    triggerBoxBump(box);
+    if (isCounted) {
+        if (unitValue === 1) {
+            if (side === 'left') {
+                countedLeft++;
+            } else {
+                countedRight++;
+            }
+        }
+    } else {
+        if (unitValue === 1) {
+            if (side === 'left') {
+                countedLeft = Math.max(0, countedLeft - 1);
+            } else {
+                countedRight = Math.max(0, countedRight - 1);
+            }
+        }
+    }
+}
+
+// Render vertically stacked unit cubes (media/one.png) for 1-Digit mode
+function renderVerticalUnitStack(container, count, side) {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'vertical-unit-stack-wrapper';
+
+    const stack = document.createElement('div');
+    stack.className = 'vertical-unit-stack';
+
+    for (let i = 0; i < count; i++) {
+        const img = document.createElement('img');
+        img.src = 'media/one.png';
+        img.alt = 'Unit cube';
+        img.className = 'place-icon unit-stack-icon';
+        img.draggable = false;
+
+        // Interactive tactile audio and bump feedback when tapping blocks
+        img.addEventListener('pointerdown', (e) => {
+            e.stopPropagation();
+            handleBlockTap(img, side, 1);
+        });
+
+        stack.appendChild(img);
+    }
+
+    wrapper.appendChild(stack);
+    container.appendChild(wrapper);
+}
+
+// Render clean large typography for 2 and 3 digit numbers (no icons)
+function renderNumberCard(container, number) {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'number-card-container';
+    wrapper.innerHTML = `<span class="number-display">${number}</span>`;
+    container.appendChild(wrapper);
+}
+
+// Calculate shape sizes ensuring smaller shape meets the required size difference
+// In Level 0: 2D surface area difference is guaranteed to be a minimum of 85%
+// Math: Area_ratio = (small / big)^2 <= (1 - 0.85) = 0.15 => small / big <= sqrt(0.15) ≈ 0.3873
+function getShapeSizes(lvl = currentLevel, shapeType = null) {
+    const boxRect = leftContainer.getBoundingClientRect();
+    const minDim = Math.min(boxRect.width || 380, boxRect.height || 380);
+
+    // Large shape takes around 54% of container dimension
+    let bigSize = Math.round(minDim * 0.54);
+    if (bigSize < 180) bigSize = 180;
+    if (bigSize > 220) bigSize = 220;
+
+    // Linear ratio:
+    // For 2D shapes (circle, square, etc.), area scales as ratio^2: 0.38^2 = 0.1444 => >= 85.5% difference
+    // For the bar, length ratio 0.28 gives 56px vs 190px (distinct bar, 4.5:1 aspect ratio, never a dot)
+    let linearRatio;
+    if (lvl === 0) {
+        linearRatio = (shapeType === 'straight-line') ? 0.28 : 0.38;
+    } else {
+        linearRatio = (shapeType === 'straight-line') ? 0.46 : 0.48;
+    }
+    const smallSize = Math.floor(bigSize * linearRatio);
+
+    return { bigSize, smallSize };
+}
+
+// Initialize / Start Game
+function startGame() {
+    currentAttempt = 0;
+    score = 0;
+    wrongAnswers = 0;
+    attemptHistory = [];
+    lastButtonPressed = null;
+    consecutiveButtonCount = 0;
+    consecutivePointsFromCurrentButton = 0;
+    lastLessOnTop = null;
+    samePositionStreak = 0;
+    isAnsweringBlocked = false;
+    isWaitingForNext = false;
+    placedChips = { left: null, right: null };
+    placedLevel0Sign = null;
+    selectedChip = null;
+
+    // Reset Next Button & Scoreboard Tap State
+    const nextBtn = document.getElementById('next-btn');
+    if (nextBtn) {
+        nextBtn.style.display = 'none';
+    }
+    if (scoreboard) {
+        scoreboard.classList.remove('scoreboard-active-tap');
+    }
+
+    // Remove any existing Game Over popup
+    const existingGameOver = document.getElementById('game-over-modal');
+    if (existingGameOver) {
+        existingGameOver.remove();
+    }
+
+    // Configure UI based on Level
+    const centerSlot = document.getElementById('level0-center-slot');
+    const btnClearCanvas = document.getElementById('btn-clear-canvas');
+    const btnSubmitCanvas = document.getElementById('btn-submit-canvas');
+    const canvasActionBar = document.getElementById('canvas-action-bar');
+    const canvasCard = document.getElementById('canvas-card');
+
+    if (currentLevel === 0) {
+        if (leftColumn) leftColumn.style.display = 'flex';
+        if (rightColumn) rightColumn.style.display = 'flex';
+        if (level05PromptContainer) level05PromptContainer.style.display = 'none';
+        questionSentence.style.display = 'none';
+        chipsContainer.style.display = 'flex';
+        if (smallBoxLeft) smallBoxLeft.style.display = 'none';
+        if (smallBoxRight) smallBoxRight.style.display = 'none';
+        if (settingsBtn) settingsBtn.style.display = 'inline-flex';
+        if (window.HandwritingCanvas) window.HandwritingCanvas.disable();
+
+        if (level0Settings.mode === 'greater-lesser') {
+            if (centerCol) {
+                centerCol.style.display = 'flex';
+                centerCol.classList.add('center-col-level0');
+                centerCol.classList.remove('center-col-level05');
+            }
+            if (canvasActionBar) canvasActionBar.style.display = 'none';
+            if (btnClearCanvas) btnClearCanvas.style.display = 'none';
+            if (btnSubmitCanvas) btnSubmitCanvas.style.display = 'none';
+            if (canvasCard) canvasCard.style.display = 'none';
+            if (centerSlot) centerSlot.style.display = 'flex';
+        } else {
+            if (centerCol) {
+                centerCol.style.display = 'none';
+                centerCol.classList.remove('center-col-level0', 'center-col-level05');
+            }
+            if (centerSlot) centerSlot.style.display = 'none';
+        }
+        roundPool = generateBalancedPool(['left-small', 'left-big']);
+    } else if (currentLevel === 0.5) {
+        // Level 0.5: Child is presented with "greater than", "lesser than", or "equal to" text and writes the symbol
+        if (leftColumn) leftColumn.style.display = 'none';
+        if (rightColumn) rightColumn.style.display = 'none';
+        if (smallBoxLeft) smallBoxLeft.style.display = 'none';
+        if (smallBoxRight) smallBoxRight.style.display = 'none';
+        if (chipsContainer) chipsContainer.style.display = 'none';
+        questionSentence.style.display = 'none';
+        if (settingsBtn) settingsBtn.style.display = 'none';
+
+        if (centerCol) {
+            centerCol.style.display = 'flex';
+            centerCol.classList.remove('center-col-level0');
+            centerCol.classList.add('center-col-level05');
+        }
+        if (level05PromptContainer) level05PromptContainer.style.display = 'flex';
+        if (canvasActionBar) canvasActionBar.style.display = 'flex';
+        if (btnClearCanvas) btnClearCanvas.style.display = 'flex';
+        if (btnSubmitCanvas) btnSubmitCanvas.style.display = 'flex';
+        if (canvasCard) canvasCard.style.display = 'flex';
+        if (centerSlot) centerSlot.style.display = 'none';
+
+        if (window.HandwritingCanvas) {
+            window.HandwritingCanvas.enable();
+            window.HandwritingCanvas.clear();
+            window.HandwritingCanvas.resize();
+        }
+        roundPool = generateBalancedPool(['greater than', 'lesser than', 'equal to']);
+    } else if (currentLevel === 1) {
+        // Level 1: Quantities / Numbers (<, >) with Handwriting Recognition Canvas & Settings
+        if (leftColumn) leftColumn.style.display = 'flex';
+        if (rightColumn) rightColumn.style.display = 'flex';
+        if (level05PromptContainer) level05PromptContainer.style.display = 'none';
+        if (centerCol) {
+            centerCol.style.display = 'flex';
+            centerCol.classList.remove('center-col-level05');
+            if (level2Settings.digits === 1) {
+                centerCol.classList.remove('center-col-level0');
+            } else {
+                centerCol.classList.add('center-col-level0');
+            }
+        }
+        if (canvasActionBar) canvasActionBar.style.display = 'flex';
+        if (btnClearCanvas) btnClearCanvas.style.display = 'flex';
+        if (btnSubmitCanvas) btnSubmitCanvas.style.display = 'flex';
+        if (canvasCard) canvasCard.style.display = 'flex';
+        if (centerSlot) centerSlot.style.display = 'none';
+
+        questionSentence.style.display = 'none'; // Uncluttered sketch layout
+        chipsContainer.style.display = 'none';
+        if (smallBoxLeft) smallBoxLeft.style.display = (level2Settings.digits === 1) ? 'flex' : 'none';
+        if (smallBoxRight) smallBoxRight.style.display = (level2Settings.digits === 1) ? 'flex' : 'none';
+        if (settingsBtn) settingsBtn.style.display = 'inline-flex';
+        if (window.HandwritingCanvas) {
+            window.HandwritingCanvas.enable();
+            window.HandwritingCanvas.clear();
+            window.HandwritingCanvas.resize();
+        }
+        roundPool = generateBalancedPool(['<', '>']);
+    } else {
+        // Level 2: Geometric Shapes (bigger / smaller)
+        if (leftColumn) leftColumn.style.display = 'flex';
+        if (rightColumn) rightColumn.style.display = 'flex';
+        if (level05PromptContainer) level05PromptContainer.style.display = 'none';
+        if (centerCol) {
+            centerCol.style.display = 'none';
+            centerCol.classList.remove('center-col-level0', 'center-col-level05');
+        }
+        if (centerSlot) centerSlot.style.display = 'none';
+
+        questionSentence.style.display = 'block';
+        chipsContainer.style.display = 'flex';
+        if (smallBoxLeft) smallBoxLeft.style.display = 'none';
+        if (smallBoxRight) smallBoxRight.style.display = 'none';
+        if (settingsBtn) settingsBtn.style.display = 'none';
+        if (window.HandwritingCanvas) window.HandwritingCanvas.disable();
+        roundPool = generateBalancedPool(['bigger', 'smaller']);
+    }
+
+    updateLevelButtonsUI();
+    updateScoreboardUI();
+    updateLivesUI();
+    nextRound();
+}
+
+// Setup a new round for the active level
+function nextRound() {
+    leftContainer.innerHTML = '';
+    rightContainer.innerHTML = '';
+    leftContainer.onclick = null;
+    rightContainer.onclick = null;
+    leftContainer.className = 'relative flex-1 w-full game-board bg-slate-800 rounded-3xl overflow-hidden border-4 border-slate-600 flex items-center justify-center';
+    rightContainer.className = 'relative flex-1 w-full game-board bg-slate-800 rounded-3xl overflow-hidden border-4 border-slate-600 flex items-center justify-center';
+    countedLeft = 0;
+    countedRight = 0;
+    placedChips = { left: null, right: null };
+    selectedChip = null;
+    placedLevel0Sign = null;
+
+    const centerSlot = document.getElementById('level0-center-slot');
+    if (centerSlot) {
+        centerSlot.className = 'level0-center-drop-slot';
+        centerSlot.innerHTML = `<span class="text-xs md:text-sm font-extrabold text-indigo-300/80 pointer-events-none select-none text-center px-2">Drop Symbol Here</span>`;
+        if (currentLevel === 0 && level0Settings.mode === 'greater-lesser') {
+            centerSlot.style.display = 'flex';
+        } else {
+            centerSlot.style.display = 'none';
+        }
+    }
+
+    if (smallBoxLeft) {
+        smallBoxLeft.className = 'self-end mt-1.5 md:mt-2 px-4 py-1 md:px-5 md:py-1.5 min-w-[76px] md:min-w-[88px] h-11 md:h-12 bg-slate-800/95 rounded-2xl border-4 border-indigo-400/90 shadow-[0_4px_16px_rgba(0,0,0,0.4),0_0_15px_rgba(99,102,241,0.3)] flex items-center justify-center text-2xl md:text-3xl font-black text-indigo-100 select-none z-10 transition-all';
+    }
+    if (smallBoxRight) {
+        smallBoxRight.className = 'self-start mt-1.5 md:mt-2 px-4 py-1 md:px-5 md:py-1.5 min-w-[76px] md:min-w-[88px] h-11 md:h-12 bg-slate-800/95 rounded-2xl border-4 border-indigo-400/90 shadow-[0_4px_16px_rgba(0,0,0,0.4),0_0_15px_rgba(99,102,241,0.3)] flex items-center justify-center text-2xl md:text-3xl font-black text-indigo-100 select-none z-10 transition-all';
+    }
+
+    if (currentLevel === 0) {
+        setupLevel0Round();
+    } else if (currentLevel === 0.5) {
+        setupLevel05Round();
+    } else if (currentLevel === 1) {
+        setupLevel1Round();
+    } else {
+        setupLevel2Round();
+    }
+}
+
+// Setup Level 0: Geometric Shapes Comparison (Big-Small Mode or Greater-Lesser Mode)
+function setupLevel0Round() {
+    // 1. Pick geometric shape (circle, square, rectangle, bar, triangle, pentagon)
+    const shape = SHAPES[Math.floor(Math.random() * SHAPES.length)];
+
+    // 2. Pick 2 different colors
+    const shuffledColors = [...SHAPE_COLORS].sort(() => Math.random() - 0.5);
+    const leftColor = shuffledColors[0];
+    const rightColor = shuffledColors[1];
+
+    // 3. Determine sizes (Level 0: minimum 85% 2D surface area difference)
+    const { bigSize, smallSize } = getShapeSizes(0, shape.type);
+
+    // 4. Target from balanced pool
+    const poolTarget = roundPool[currentAttempt] || (Math.random() < 0.5 ? 'left-small' : 'left-big');
+
+    let leftSize, rightSize;
+    if (poolTarget === 'left-small') {
+        leftSize = smallSize;
+        rightSize = bigSize;
+        level0Targets = { left: 'small', right: 'big' };
+        level0TargetSymbol = '<';
+    } else {
+        leftSize = bigSize;
+        rightSize = smallSize;
+        level0Targets = { left: 'big', right: 'small' };
+        level0TargetSymbol = '>';
+    }
+
+    placedChips = { left: null, right: null };
+    selectedChip = null;
+    placedLevel0Sign = null;
+
+    if (level0Settings.mode === 'greater-lesser') {
+        // --- GREATER & LESSER MODE ---
+        // Render Shapes centered in boxes without top drop slots
+        const leftWrapper = document.createElement('div');
+        leftWrapper.className = 'shape-container';
+        leftWrapper.innerHTML = shape.render(leftColor.hex, leftSize);
+        leftContainer.appendChild(leftWrapper);
+
+        const rightWrapper = document.createElement('div');
+        rightWrapper.className = 'shape-container';
+        rightWrapper.innerHTML = shape.render(rightColor.hex, rightSize);
+        rightContainer.appendChild(rightWrapper);
+
+        // Center slot reset
+        const centerSlot = document.getElementById('level0-center-slot');
+        if (centerSlot) {
+            centerSlot.className = 'level0-center-drop-slot';
+            centerSlot.innerHTML = `<span class="text-xs md:text-sm font-extrabold text-indigo-300/80 pointer-events-none select-none text-center px-2">Drop Symbol Here</span>`;
+        }
+
+        // Render Greater and Lesser sign chips with images in chipsContainer in random order
+        chipsContainer.innerHTML = '';
+        const signChoices = Math.random() < 0.5 ? ['>', '<'] : ['<', '>'];
+
+        signChoices.forEach(sign => {
+            const btn = document.createElement('button');
+            btn.className = 'chip-btn sign-chip-btn draggable-chip';
+            btn.dataset.sign = sign;
+            const imgSrc = sign === '>' ? 'media/GreaterThanSign.jpg' : 'media/LesserThanSign.jpg';
+            btn.innerHTML = `<img src="${imgSrc}" class="sign-chip-img" alt="${sign}" draggable="false">`;
+
+            btn.addEventListener('pointerdown', (e) => initLevel0SignDrag(e, sign, btn));
+
+            chipsContainer.appendChild(btn);
+        });
+    } else {
+        // --- BIG & SMALL MODE (DEFAULT) ---
+        // Render Shapes in Boxes (with top padding to center nicely below top drop slot)
+        const leftWrapper = document.createElement('div');
+        leftWrapper.className = 'shape-container pt-8 md:pt-10';
+        leftWrapper.innerHTML = shape.render(leftColor.hex, leftSize);
+        leftContainer.appendChild(leftWrapper);
+
+        const rightWrapper = document.createElement('div');
+        rightWrapper.className = 'shape-container pt-8 md:pt-10';
+        rightWrapper.innerHTML = shape.render(rightColor.hex, rightSize);
+        rightContainer.appendChild(rightWrapper);
+
+        // Create Drop Slots inside Boxes at center top
+        const leftSlot = document.createElement('div');
+        leftSlot.id = 'drop-slot-left';
+        leftSlot.className = 'level0-drop-slot';
+        leftSlot.innerHTML = `<span class="text-xs md:text-sm font-extrabold text-indigo-300/80 pointer-events-none select-none">Drop here</span>`;
+        leftSlot.onclick = (e) => {
+            e.stopPropagation();
+            handleSlotClick('left');
+        };
+        leftContainer.appendChild(leftSlot);
+
+        const rightSlot = document.createElement('div');
+        rightSlot.id = 'drop-slot-right';
+        rightSlot.className = 'level0-drop-slot';
+        rightSlot.innerHTML = `<span class="text-xs md:text-sm font-extrabold text-indigo-300/80 pointer-events-none select-none">Drop here</span>`;
+        rightSlot.onclick = (e) => {
+            e.stopPropagation();
+            handleSlotClick('right');
+        };
+        rightContainer.appendChild(rightSlot);
+
+        // Render "small" and "big" chips in chipsContainer with random order
+        chipsContainer.innerHTML = '';
+        const chipChoices = Math.random() < 0.5 ? ['small', 'big'] : ['big', 'small'];
+
+        chipChoices.forEach(choice => {
+            const btn = document.createElement('button');
+            btn.className = 'chip-btn draggable-chip min-h-[52px] px-8 py-2.5 md:px-11 md:py-3.5 rounded-full text-xl md:text-2xl font-black bg-slate-800/95 text-indigo-100 hover:text-white border-2 border-indigo-400/90 shadow-[0_6px_20px_rgba(0,0,0,0.4),0_0_15px_rgba(99,102,241,0.3)] hover:shadow-[0_8px_25px_rgba(99,102,241,0.5)] active:scale-95 transition-all select-none backdrop-blur-sm flex items-center justify-center gap-2';
+            btn.dataset.chip = choice;
+            btn.innerHTML = `<span>${choice}</span>`;
+
+            btn.addEventListener('pointerdown', (e) => initChipDrag(e, choice, btn));
+
+            chipsContainer.appendChild(btn);
+        });
+    }
+}
+
+// Level 0 Drag & Drop and Tap Helpers
+function isPointInElement(x, y, elem, padding = 0) {
+    if (!elem) return false;
+    const rect = elem.getBoundingClientRect();
+    return x >= (rect.left - padding) &&
+           x <= (rect.right + padding) &&
+           y >= (rect.top - padding) &&
+           y <= (rect.bottom + padding);
+}
+
+function setContainerHover(side, isHovering) {
+    const container = side === 'left' ? leftContainer : rightContainer;
+    const slot = document.getElementById(`drop-slot-${side}`);
+    if (!container) return;
+    if (isHovering) {
+        container.classList.add('box-hover-active');
+        if (slot) slot.classList.add('slot-hover');
+    } else {
+        container.classList.remove('box-hover-active');
+        if (slot) slot.classList.remove('slot-hover');
+    }
+}
+
+function clearSelectedChipHighlight() {
+    document.querySelectorAll('.draggable-chip').forEach(btn => {
+        btn.classList.remove('chip-selected');
+    });
+}
+
+function initChipDrag(e, chipType, chipBtn, sourceSide = null) {
+    if (isAnsweringBlocked) return;
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+
+    const startX = e.clientX;
+    const startY = e.clientY;
+    let isDragging = false;
+    let ghostEl = null;
+
+    function onPointerMove(moveEvent) {
+        const curX = moveEvent.clientX;
+        const curY = moveEvent.clientY;
+
+        if (!isDragging) {
+            if (Math.hypot(curX - startX, curY - startY) > 6) {
+                isDragging = true;
+                selectedChip = null;
+                clearSelectedChipHighlight();
+
+                if (sourceSide) {
+                    placedChips[sourceSide] = null;
+                    updateBoxSlotUI(sourceSide);
+                    updateDockChipsUI();
+                }
+
+                ghostEl = document.createElement('div');
+                ghostEl.className = 'chip-btn drag-ghost min-h-[52px] px-8 py-2.5 md:px-11 md:py-3.5 rounded-full text-xl md:text-2xl font-black bg-indigo-600 text-white border-2 border-indigo-300 shadow-2xl flex items-center justify-center';
+                ghostEl.textContent = chipType;
+                ghostEl.style.left = `${curX}px`;
+                ghostEl.style.top = `${curY}px`;
+                document.body.appendChild(ghostEl);
+
+                if (chipBtn) chipBtn.style.opacity = '0.25';
+            }
+        }
+
+        if (isDragging && ghostEl) {
+            ghostEl.style.left = `${curX}px`;
+            ghostEl.style.top = `${curY}px`;
+
+            const leftSlot = document.getElementById('drop-slot-left');
+            const rightSlot = document.getElementById('drop-slot-right');
+            const isOverLeft = isPointInElement(curX, curY, leftSlot, 12);
+            const isOverRight = isPointInElement(curX, curY, rightSlot, 12);
+
+            setContainerHover('left', isOverLeft);
+            setContainerHover('right', isOverRight);
+        }
+    }
+
+    function onPointerUp(upEvent) {
+        window.removeEventListener('pointermove', onPointerMove);
+        window.removeEventListener('pointerup', onPointerUp);
+        window.removeEventListener('pointercancel', onPointerUp);
+
+        setContainerHover('left', false);
+        setContainerHover('right', false);
+
+        if (isDragging) {
+            if (ghostEl) {
+                ghostEl.remove();
+                ghostEl = null;
+            }
+            if (chipBtn) chipBtn.style.opacity = '1';
+
+            const endX = upEvent.clientX;
+            const endY = upEvent.clientY;
+            const leftSlot = document.getElementById('drop-slot-left');
+            const rightSlot = document.getElementById('drop-slot-right');
+
+            if (isPointInElement(endX, endY, leftSlot, 12)) {
+                placeChipInBox('left', chipType);
+            } else if (isPointInElement(endX, endY, rightSlot, 12)) {
+                placeChipInBox('right', chipType);
+            } else {
+                updateDockChipsUI();
+            }
+        } else {
+            if (!sourceSide) {
+                handleChipTap(chipType, chipBtn);
+            }
+        }
+    }
+
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
+}
+
+function placeChipInBox(side, chipType) {
+    if (isAnsweringBlocked) return;
+
+    const otherSide = side === 'left' ? 'right' : 'left';
+    if (placedChips[otherSide] === chipType) {
+        placedChips[otherSide] = null;
+        updateBoxSlotUI(otherSide);
+    }
+
+    placedChips[side] = chipType;
+    selectedChip = null;
+    clearSelectedChipHighlight();
+
+    updateBoxSlotUI('left');
+    updateBoxSlotUI('right');
+    updateDockChipsUI();
+
+    if (placedChips.left !== null && placedChips.right !== null) {
+        checkLevel0Answer();
+    }
+}
+
+function removeChipFromBox(side) {
+    if (isAnsweringBlocked) return;
+    placedChips[side] = null;
+    selectedChip = null;
+    clearSelectedChipHighlight();
+    updateBoxSlotUI(side);
+    updateDockChipsUI();
+}
+
+function updateBoxSlotUI(side) {
+    const slot = document.getElementById(`drop-slot-${side}`);
+    if (!slot) return;
+
+    const val = placedChips[side];
+    if (val === null) {
+        slot.innerHTML = `<span class="text-xs md:text-sm font-extrabold text-indigo-300/80 pointer-events-none select-none">Drop here</span>`;
+        slot.onclick = (e) => {
+            e.stopPropagation();
+            handleSlotClick(side);
+        };
+    } else {
+        slot.innerHTML = '';
+        slot.onclick = null;
+        const chipDiv = document.createElement('div');
+        chipDiv.className = 'placed-chip chip-btn draggable-chip px-6 py-1.5 md:px-8 md:py-2 rounded-full text-base md:text-lg font-black bg-indigo-600 text-white border-2 border-indigo-300 shadow-md flex items-center gap-2 select-none';
+        chipDiv.title = 'Tap to remove or drag to other box';
+        chipDiv.innerHTML = `
+            <span>${val}</span>
+            <span class="text-xs opacity-75 hover:opacity-100 bg-indigo-800/80 rounded-full w-4 h-4 flex items-center justify-center">✕</span>
+        `;
+        chipDiv.onclick = (e) => {
+            e.stopPropagation();
+            removeChipFromBox(side);
+        };
+        chipDiv.addEventListener('pointerdown', (e) => {
+            initChipDrag(e, val, chipDiv, side);
+        });
+        slot.appendChild(chipDiv);
+    }
+}
+
+function updateDockChipsUI() {
+    const chipBtns = chipsContainer.querySelectorAll('.draggable-chip');
+    chipBtns.forEach(btn => {
+        const type = btn.dataset.chip;
+        if (placedChips.left === type || placedChips.right === type) {
+            btn.style.visibility = 'hidden';
+        } else {
+            btn.style.visibility = 'visible';
+            btn.style.opacity = '1';
+        }
+    });
+}
+
+function handleChipTap(chipType, chipBtn) {
+    if (isAnsweringBlocked) return;
+
+    if (selectedChip === chipType) {
+        selectedChip = null;
+        clearSelectedChipHighlight();
+        return;
+    }
+
+    selectedChip = chipType;
+    clearSelectedChipHighlight();
+    chipBtn.classList.add('chip-selected');
+
+    if (placedChips.left === null && placedChips.right !== null) {
+        placeChipInBox('left', chipType);
+    } else if (placedChips.right === null && placedChips.left !== null) {
+        placeChipInBox('right', chipType);
+    }
+}
+
+function handleSlotClick(side) {
+    if (isAnsweringBlocked) return;
+    if (selectedChip) {
+        placeChipInBox(side, selectedChip);
+    }
+}
+
+function checkLevel0Answer() {
+    if (isAnsweringBlocked) return;
+    isAnsweringBlocked = true;
+
+    const isLeftCorrect = (placedChips.left === level0Targets.left);
+    const isRightCorrect = (placedChips.right === level0Targets.right);
+    const isCorrect = isLeftCorrect && isRightCorrect;
+
+    const leftSlot = document.getElementById('drop-slot-left');
+    const rightSlot = document.getElementById('drop-slot-right');
+    const leftPlacedChip = leftSlot ? leftSlot.querySelector('.placed-chip') : null;
+    const rightPlacedChip = rightSlot ? rightSlot.querySelector('.placed-chip') : null;
+
+    if (isCorrect) {
+        if (leftPlacedChip) leftPlacedChip.classList.add('chip-correct');
+        if (rightPlacedChip) rightPlacedChip.classList.add('chip-correct');
+        leftContainer.classList.add('box-correct');
+        rightContainer.classList.add('box-correct');
+        score++;
+    } else {
+        if (!isLeftCorrect && leftPlacedChip) leftPlacedChip.classList.add('chip-wrong');
+        if (!isRightCorrect && rightPlacedChip) rightPlacedChip.classList.add('chip-wrong');
+        if (isLeftCorrect && leftPlacedChip) leftPlacedChip.classList.add('chip-correct');
+        if (isRightCorrect && rightPlacedChip) rightPlacedChip.classList.add('chip-correct');
+
+        if (!isLeftCorrect) leftContainer.classList.add('box-wrong');
+        if (!isRightCorrect) rightContainer.classList.add('box-wrong');
+        wrongAnswers++;
+    }
+
+    attemptHistory.push(isCorrect);
+    showEmojiFeedback(isCorrect);
+    updateScoreboardUI();
+    updateLivesUI(!isCorrect);
+    currentAttempt++;
+
+    setTimeout(() => {
+        showNextPrompt();
+    }, 450);
+}
+
+// Level 0 Greater-Lesser Mode Helpers (Sign Drag & Drop and Tap)
+function initLevel0SignDrag(e, sign, chipBtn) {
+    if (isAnsweringBlocked) return;
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+
+    const startX = e.clientX;
+    const startY = e.clientY;
+    let isDragging = false;
+    let ghostEl = null;
+    const centerSlot = document.getElementById('level0-center-slot');
+
+    function onPointerMove(moveEvent) {
+        const curX = moveEvent.clientX;
+        const curY = moveEvent.clientY;
+
+        if (!isDragging) {
+            if (Math.hypot(curX - startX, curY - startY) > 6) {
+                isDragging = true;
+                ghostEl = document.createElement('div');
+                ghostEl.className = 'sign-drag-ghost';
+                const imgSrc = sign === '>' ? 'media/GreaterThanSign.jpg' : 'media/LesserThanSign.jpg';
+                ghostEl.innerHTML = `<img src="${imgSrc}" class="sign-chip-img" alt="${sign}">`;
+                ghostEl.style.left = `${curX}px`;
+                ghostEl.style.top = `${curY}px`;
+                document.body.appendChild(ghostEl);
+
+                if (chipBtn) chipBtn.style.opacity = '0.3';
+            }
+        }
+
+        if (isDragging && ghostEl) {
+            ghostEl.style.left = `${curX}px`;
+            ghostEl.style.top = `${curY}px`;
+
+            const isOverCenter = isPointInElement(curX, curY, centerSlot, 25);
+            if (centerSlot) {
+                if (isOverCenter) {
+                    centerSlot.classList.add('slot-hover');
+                } else {
+                    centerSlot.classList.remove('slot-hover');
+                }
+            }
+        }
+    }
+
+    function onPointerUp(upEvent) {
+        window.removeEventListener('pointermove', onPointerMove);
+        window.removeEventListener('pointerup', onPointerUp);
+        window.removeEventListener('pointercancel', onPointerUp);
+
+        if (centerSlot) centerSlot.classList.remove('slot-hover');
+
+        if (isDragging) {
+            if (ghostEl) {
+                ghostEl.remove();
+                ghostEl = null;
+            }
+            if (chipBtn) chipBtn.style.opacity = '1';
+
+            const endX = upEvent.clientX;
+            const endY = upEvent.clientY;
+            if (isPointInElement(endX, endY, centerSlot, 25)) {
+                placeLevel0Sign(sign);
+            }
+        } else {
+            handleLevel0SignTap(sign, chipBtn);
+        }
+    }
+
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
+}
+
+function handleLevel0SignTap(sign, chipBtn) {
+    if (isAnsweringBlocked) return;
+    placeLevel0Sign(sign);
+}
+
+function placeLevel0Sign(sign) {
+    if (isAnsweringBlocked) return;
+    placedLevel0Sign = sign;
+
+    const centerSlot = document.getElementById('level0-center-slot');
+    if (!centerSlot) return;
+
+    const imgSrc = sign === '>' ? 'media/GreaterThanSign.jpg' : 'media/LesserThanSign.jpg';
+    centerSlot.innerHTML = `<img src="${imgSrc}" class="sign-chip-img" alt="${sign}">`;
+
+    const signBtns = chipsContainer.querySelectorAll('.sign-chip-btn');
+    signBtns.forEach(btn => {
+        if (btn.dataset.sign === sign) {
+            btn.classList.add('chip-selected');
+        } else {
+            btn.classList.remove('chip-selected');
+        }
+    });
+
+    checkLevel0SignAnswer();
+}
+
+function checkLevel0SignAnswer() {
+    if (isAnsweringBlocked) return;
+    isAnsweringBlocked = true;
+
+    const centerSlot = document.getElementById('level0-center-slot');
+    const isCorrect = (placedLevel0Sign === level0TargetSymbol);
+
+    if (isCorrect) {
+        if (centerSlot) centerSlot.classList.add('slot-correct');
+        leftContainer.classList.add('box-correct');
+        rightContainer.classList.add('box-correct');
+        score++;
+    } else {
+        if (centerSlot) centerSlot.classList.add('slot-wrong');
+        leftContainer.classList.add('box-wrong');
+        rightContainer.classList.add('box-wrong');
+        wrongAnswers++;
+    }
+
+    attemptHistory.push(isCorrect);
+    showEmojiFeedback(isCorrect);
+    updateScoreboardUI();
+    updateLivesUI(!isCorrect);
+    currentAttempt++;
+
+    setTimeout(() => {
+        showNextPrompt();
+    }, 450);
+}
+
+// Level 0.5 Target state
+let level05Target = '';
+
+// Setup Level 0.5: Child is presented with "greater than", "lesser than", or "equal to" text
+function setupLevel05Round() {
+    isAnsweringBlocked = false;
+    isWaitingForNext = false;
+
+    // Pick target from balanced 10-item pool
+    level05Target = roundPool[currentAttempt] || (['greater than', 'lesser than', 'equal to'][Math.floor(Math.random() * 3)]);
+
+    const promptText = document.getElementById('level05-prompt-text');
+    if (promptText) {
+        promptText.textContent = level05Target;
+        // Keep consistent amber styling across "greater than", "lesser than", and "equal to" so the child reads the text rather than guessing by color
+        promptText.className = 'text-2xl md:text-4xl lg:text-5xl font-black px-7 py-3 rounded-2xl bg-slate-800/95 border-2 border-amber-400/60 text-amber-300 drop-shadow-[0_4px_16px_rgba(245,158,11,0.4)] shadow-lg transition-all flex items-center justify-center text-center';
+    }
+
+    const canvasCard = document.getElementById('canvas-card');
+    if (canvasCard) {
+        canvasCard.classList.remove('canvas-success', 'canvas-shake');
+    }
+
+    if (window.HandwritingCanvas) {
+        window.HandwritingCanvas.clear();
+        window.HandwritingCanvas.enable();
+        window.HandwritingCanvas.resize();
+    }
+}
+
+// Handle handwriting recognition symbol in Level 0.5
+function handleLevel05Guess(symbol) {
+    if (isAnsweringBlocked) return;
+    isAnsweringBlocked = true;
+
+    if (window.HandwritingCanvas) {
+        window.HandwritingCanvas.disable();
+    }
+
+    let isCorrect = false;
+    if (level05Target === 'greater than' && symbol === '>') {
+        isCorrect = true;
+    } else if (level05Target === 'lesser than' && symbol === '<') {
+        isCorrect = true;
+    } else if (level05Target === 'equal to' && symbol === '=') {
+        isCorrect = true;
+    }
+
+    const canvasCard = document.getElementById('canvas-card');
+    const promptText = document.getElementById('level05-prompt-text');
+
+    if (isCorrect) {
+        score++;
+        if (canvasCard) {
+            canvasCard.classList.add('canvas-success');
+        }
+        if (promptText) {
+            promptText.classList.remove('border-amber-400/60', 'border-sky-400/60');
+            promptText.classList.add('border-emerald-400', 'text-emerald-300', 'shadow-[0_0_20px_rgba(16,185,129,0.5)]');
+        }
+    } else {
+        wrongAnswers++;
+        if (canvasCard) {
+            canvasCard.classList.add('canvas-shake');
+        }
+        if (promptText) {
+            promptText.classList.remove('border-amber-400/60', 'border-sky-400/60', 'border-emerald-400/60');
+            promptText.classList.add('border-rose-400', 'text-rose-300', 'shadow-[0_0_20px_rgba(244,63,94,0.5)]');
+        }
+    }
+
+    attemptHistory.push(isCorrect);
+    showEmojiFeedback(isCorrect);
+    updateScoreboardUI();
+    updateLivesUI(!isCorrect);
+    currentAttempt++;
+
+    setTimeout(() => {
+        showNextPrompt();
+    }, 450);
+}
+
+// Setup Level 1: Quantities / Numbers (1 Digit: Vertical one.png Stack | 2 or 3 Digits: Number Only)
+function setupLevel1Round() {
+    const targetOperator = roundPool[currentAttempt] || (Math.random() < 0.5 ? '<' : '>');
+    const generated = generateLevel2Numbers(targetOperator);
+    leftCount = generated.left;
+    rightCount = generated.right;
+
+    if (level2Settings.digits === 1) {
+        // 1 Digit Mode: Non-distracting unit cubes stacked vertically (one.png) + small boxes
+        renderVerticalUnitStack(leftContainer, leftCount, 'left');
+        renderVerticalUnitStack(rightContainer, rightCount, 'right');
+        if (centerCol) centerCol.classList.remove('center-col-level0');
+        if (smallBoxLeft) {
+            smallBoxLeft.style.display = 'flex';
+            smallBoxLeft.textContent = leftCount;
+        }
+        if (smallBoxRight) {
+            smallBoxRight.style.display = 'flex';
+            smallBoxRight.textContent = rightCount;
+        }
+    } else {
+        // 2 or 3 Digit Mode: Show only the number card and the writing box (no cubes or extra boxes)
+        renderNumberCard(leftContainer, leftCount);
+        renderNumberCard(rightContainer, rightCount);
+        if (centerCol) centerCol.classList.add('center-col-level0');
+        if (smallBoxLeft) smallBoxLeft.style.display = 'none';
+        if (smallBoxRight) smallBoxRight.style.display = 'none';
+    }
+
+    countedLeft = 0;
+    countedRight = 0;
+
+    // Clear and enable handwriting recognition canvas for player to draw > or <
+    if (window.HandwritingCanvas) {
+        window.HandwritingCanvas.clear();
+        window.HandwritingCanvas.enable();
+        window.HandwritingCanvas.resize();
+    }
+}
+
+// Setup Level 2: Geometric Shapes & Sizes (with "bigger" and "smaller" chips)
+function setupLevel2Round() {
+    // 1. Pick geometric shape (circle, square, rectangle, equilateral triangle, pentagon)
+    const shape = SHAPES[Math.floor(Math.random() * SHAPES.length)];
+
+    // 2. Pick 2 different colors
+    const shuffledColors = [...SHAPE_COLORS].sort(() => Math.random() - 0.5);
+    const leftColor = shuffledColors[0];
+    const rightColor = shuffledColors[1];
+
+    // 3. Determine sizes with at least 50% difference
+    const { bigSize, smallSize } = getShapeSizes(2, shape.type);
+
+    // 4. Target from balanced pool: 'bigger' or 'smaller'
+    const target = roundPool[currentAttempt] || (Math.random() < 0.5 ? 'bigger' : 'smaller');
+
+    let leftSize, rightSize;
+    if (target === 'bigger') {
+        leftSize = bigSize;
+        rightSize = smallSize;
+    } else {
+        leftSize = smallSize;
+        rightSize = bigSize;
+    }
+
+    // 5. Render Shapes in Boxes
+    const leftWrapper = document.createElement('div');
+    leftWrapper.className = 'shape-container';
+    leftWrapper.innerHTML = shape.render(leftColor.hex, leftSize);
+    leftContainer.appendChild(leftWrapper);
+
+    const rightWrapper = document.createElement('div');
+    rightWrapper.className = 'shape-container';
+    rightWrapper.innerHTML = shape.render(rightColor.hex, rightSize);
+    rightContainer.appendChild(rightWrapper);
+
+    // 6. Sentence: "The [color1] [shape] is ______ than the [color2] [shape]."
+    questionSentence.innerHTML = `The <span style="color: ${leftColor.textHex}; font-weight: 800;">${leftColor.name}</span> ${shape.name} is <span id="sentence-blank" class="px-2.5 py-0.5 rounded-lg bg-slate-700/70 border border-slate-500 font-extrabold text-indigo-200">______</span> than the <span style="color: ${rightColor.textHex}; font-weight: 800;">${rightColor.name}</span> ${shape.name}.`;
+
+    // 7. Render "bigger" and "smaller" chips just above the boxes
+    chipsContainer.innerHTML = '';
+    const chipChoices = Math.random() < 0.5 ? ['bigger', 'smaller'] : ['smaller', 'bigger'];
+
+    chipChoices.forEach(choice => {
+        const btn = document.createElement('button');
+        btn.className = 'chip-btn min-h-[52px] px-8 py-2.5 md:px-11 md:py-3.5 rounded-full text-xl md:text-2xl font-black bg-slate-800/95 text-indigo-100 hover:text-white border-2 border-indigo-400/90 shadow-[0_6px_20px_rgba(0,0,0,0.4),0_0_15px_rgba(99,102,241,0.3)] hover:shadow-[0_8px_25px_rgba(99,102,241,0.5)] active:scale-95 transition-all cursor-pointer select-none backdrop-blur-sm flex items-center justify-center';
+        btn.textContent = choice;
+        btn.onclick = () => handleLevel2Guess(choice, target, btn);
+        chipsContainer.appendChild(btn);
+    });
+}
+
+// Draw emojis arranged diagonally from right-upper to left-lower corner, populated outward from the center
+function drawDots(container, count, emojiChar, side) {
+    const step = 7.8; // Uniform step percentage along X and Y axes
+
+    for (let i = 0; i < count; i++) {
+        const dot = document.createElement('div');
+        dot.classList.add('dot');
+        dot.textContent = emojiChar;
+
+        // Offset from center in units of steps (negative = top-right, positive = bottom-left)
+        const offset = i - (count - 1) / 2;
+        const leftPos = 50 - (offset * step);
+        const topPos = 50 + (offset * step);
+
+        dot.style.top = `${topPos}%`;
+        dot.style.left = `${leftPos}%`;
+
+        // Interactive touch/click counting
+        dot.addEventListener('pointerdown', (e) => {
+            e.stopPropagation();
+            handleDotCount(dot, side);
+        });
+
+        container.appendChild(dot);
+    }
+}
+
+// Trigger a bump animation on the small count box
+function triggerBoxBump(box) {
+    if (!box) return;
+    box.classList.remove('count-bump');
+    void box.offsetWidth; // Force DOM reflow to re-trigger CSS keyframe
+    box.classList.add('count-bump');
+}
+
+// Silent counting (sounds disabled per user preference)
+function playCountSound(count) {
+    // No-op
+}
+
+function playUncountSound() {
+    // No-op
+}
+
+// Handle tapping/clicking an emoji to provide tactile bump feedback
+function handleDotCount(dot, side) {
+    if (isAnsweringBlocked) return;
+
+    const isCounted = dot.classList.contains('dot-counted');
+
+    if (!isCounted) {
+        dot.classList.add('dot-counted');
+        if (side === 'left') {
+            countedLeft++;
+            if (smallBoxLeft) {
+                triggerBoxBump(smallBoxLeft);
+            }
+        } else {
+            countedRight++;
+            if (smallBoxRight) {
+                triggerBoxBump(smallBoxRight);
+            }
+        }
+    } else {
+        // Untap to uncount if tapped again
+        dot.classList.remove('dot-counted');
+        if (side === 'left') {
+            countedLeft = Math.max(0, countedLeft - 1);
+            if (smallBoxLeft) {
+                triggerBoxBump(smallBoxLeft);
+            }
+        } else {
+            countedRight = Math.max(0, countedRight - 1);
+            if (smallBoxRight) {
+                triggerBoxBump(smallBoxRight);
+            }
+        }
+    }
+}
+
+// Handle Level 1 Symbol Input (<, >, or =)
+function handleLevel1Guess(operator) {
+    if (operator === 'bigger' || operator === 'smaller') {
+        return handleLevel2Guess(operator);
+    }
+    if (isAnsweringBlocked) return;
+    isAnsweringBlocked = true;
+
+    // Disable handwriting canvas while showing feedback
+    if (window.HandwritingCanvas) {
+        window.HandwritingCanvas.disable();
+    }
+
+    // Reveal true totals and highlight all emojis / place-value blocks upon answering
+    if (smallBoxLeft) smallBoxLeft.textContent = leftCount;
+    if (smallBoxRight) smallBoxRight.textContent = rightCount;
+    leftContainer.querySelectorAll('.dot').forEach(d => d.classList.add('dot-counted'));
+    rightContainer.querySelectorAll('.dot').forEach(d => d.classList.add('dot-counted'));
+    leftContainer.querySelectorAll('.place-icon').forEach(b => b.classList.add('block-counted'));
+    rightContainer.querySelectorAll('.place-icon').forEach(b => b.classList.add('block-counted'));
+
+    if (operator === lastButtonPressed) {
+        consecutiveButtonCount++;
+    } else {
+        lastButtonPressed = operator;
+        consecutiveButtonCount = 1;
+        consecutivePointsFromCurrentButton = 0;
+    }
+
+    let isCorrect = false;
+    if (operator === '<' && leftCount < rightCount) {
+        isCorrect = true;
+    } else if (operator === '>' && leftCount > rightCount) {
+        isCorrect = true;
+    } else if (operator === '=' && leftCount === rightCount) {
+        isCorrect = true;
+    }
+
+    if (isCorrect) {
+        if (consecutivePointsFromCurrentButton >= 5) {
+            isCorrect = false;
+        } else {
+            consecutivePointsFromCurrentButton++;
+        }
+    }
+
+    const sentenceBlank = document.getElementById('sentence-blank');
+    if (sentenceBlank) {
+        const opText = operator === '<' ? 'lesser than' : (operator === '>' ? 'greater than' : 'equal to');
+        sentenceBlank.innerText = opText;
+        sentenceBlank.className = isCorrect ? 'px-2.5 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-400 font-extrabold text-emerald-300' : 'px-2.5 py-0.5 rounded-lg bg-rose-500/20 border border-rose-400 font-extrabold text-rose-300';
+    }
+
+    showEmojiFeedback(isCorrect);
+
+    if (isCorrect) {
+        score++;
+        if (smallBoxLeft) {
+            smallBoxLeft.classList.remove('border-indigo-400/90');
+            smallBoxLeft.classList.add('border-emerald-400', 'bg-emerald-500/20', 'text-emerald-300', 'shadow-[0_0_20px_rgba(16,185,129,0.5)]');
+        }
+        if (smallBoxRight) {
+            smallBoxRight.classList.remove('border-indigo-400/90');
+            smallBoxRight.classList.add('border-emerald-400', 'bg-emerald-500/20', 'text-emerald-300', 'shadow-[0_0_20px_rgba(16,185,129,0.5)]');
+        }
+        if (level2Settings.digits !== 1) {
+            leftContainer.classList.remove('border-slate-600');
+            leftContainer.classList.add('border-emerald-400', 'shadow-[0_0_20px_rgba(16,185,129,0.4)]');
+            rightContainer.classList.remove('border-slate-600');
+            rightContainer.classList.add('border-emerald-400', 'shadow-[0_0_20px_rgba(16,185,129,0.4)]');
+        }
+    } else {
+        wrongAnswers++;
+        if (smallBoxLeft) {
+            smallBoxLeft.classList.remove('border-indigo-400/90');
+            smallBoxLeft.classList.add('border-rose-400', 'bg-rose-500/20', 'text-rose-300', 'shadow-[0_0_20px_rgba(244,63,94,0.5)]');
+        }
+        if (smallBoxRight) {
+            smallBoxRight.classList.remove('border-indigo-400/90');
+            smallBoxRight.classList.add('border-rose-400', 'bg-rose-500/20', 'text-rose-300', 'shadow-[0_0_20px_rgba(244,63,94,0.5)]');
+        }
+        if (level2Settings.digits !== 1) {
+            leftContainer.classList.remove('border-slate-600');
+            leftContainer.classList.add('border-rose-400', 'shadow-[0_0_20px_rgba(244,63,94,0.4)]');
+            rightContainer.classList.remove('border-slate-600');
+            rightContainer.classList.add('border-rose-400', 'shadow-[0_0_20px_rgba(244,63,94,0.4)]');
+        }
+    }
+    attemptHistory.push(isCorrect);
+
+    updateScoreboardUI();
+    updateLivesUI(!isCorrect);
+    currentAttempt++;
+
+    // Pause and wait for child to reflect instead of auto-advancing
+    setTimeout(() => {
+        showNextPrompt();
+    }, 450);
+}
+
+// Handle Level 2 Chip Tap ("bigger" or "smaller")
+function handleLevel2Guess(choice, targetChoice, chipBtn) {
+    if (choice === '<' || choice === '>' || choice === '=') {
+        return handleLevel1Guess(choice);
+    }
+    if (isAnsweringBlocked) return;
+    isAnsweringBlocked = true;
+
+    // Anti-spam guard: track consecutive same button presses
+    if (choice === lastButtonPressed) {
+        consecutiveButtonCount++;
+    } else {
+        lastButtonPressed = choice;
+        consecutiveButtonCount = 1;
+        consecutivePointsFromCurrentButton = 0;
+    }
+
+    let isCorrect = (choice === targetChoice);
+
+    if (isCorrect) {
+        if (consecutivePointsFromCurrentButton >= 5) {
+            isCorrect = false;
+        } else {
+            consecutivePointsFromCurrentButton++;
+        }
+    }
+
+    const sentenceBlank = document.getElementById('sentence-blank');
+
+    if (isCorrect) {
+        if (chipBtn) chipBtn.classList.add('chip-correct');
+        if (sentenceBlank) {
+            sentenceBlank.innerHTML = `<span class="text-emerald-400 font-extrabold">${choice}</span>`;
+            sentenceBlank.className = 'px-2.5 py-0.5 rounded-lg bg-emerald-500/20 border border-emerald-400 font-extrabold text-emerald-300';
+        }
+        score++;
+    } else {
+        if (chipBtn) chipBtn.classList.add('chip-wrong');
+        if (sentenceBlank) {
+            sentenceBlank.innerHTML = `<span class="text-rose-400 font-extrabold">${choice}</span>`;
+            sentenceBlank.className = 'px-2.5 py-0.5 rounded-lg bg-rose-500/20 border border-rose-400 font-extrabold text-rose-300';
+        }
+        wrongAnswers++;
+    }
+
+    attemptHistory.push(isCorrect);
+    showEmojiFeedback(isCorrect);
+    updateScoreboardUI();
+    updateLivesUI(!isCorrect);
+    currentAttempt++;
+
+    // Pause and wait for child to reflect instead of auto-advancing
+    setTimeout(() => {
+        showNextPrompt();
+    }, 450);
+}
+
+// Show Next prompt button and activate scoreboard tap for reflection
+function showNextPrompt() {
+    isWaitingForNext = true;
+    const nextBtn = document.getElementById('next-btn');
+    if (nextBtn) {
+        nextBtn.style.display = 'inline-flex';
+        nextBtn.style.animation = 'overlayPopIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards';
+        if (wrongAnswers >= MAX_WRONG_ANSWERS || currentAttempt >= MAX_ATTEMPTS) {
+            nextBtn.innerHTML = 'See Results 🎉';
+        } else {
+            nextBtn.innerHTML = 'Next ➡️';
+        }
+    }
+    if (scoreboard) {
+        scoreboard.classList.add('scoreboard-active-tap');
+    }
+}
+
+// Advance to next round when Next button or score bar is tapped
+function goToNextRound() {
+    if (!isWaitingForNext) return;
+    isWaitingForNext = false;
+
+    const nextBtn = document.getElementById('next-btn');
+    if (nextBtn) {
+        nextBtn.style.display = 'none';
+    }
+    if (scoreboard) {
+        scoreboard.classList.remove('scoreboard-active-tap');
+    }
+
+    if (wrongAnswers >= MAX_WRONG_ANSWERS) {
+        endGame(true);
+    } else if (currentAttempt >= MAX_ATTEMPTS) {
+        endGame(false);
+    } else {
+        isAnsweringBlocked = false;
+        nextRound();
+    }
+}
+
+// Emoji Feedback Animation
+function showEmojiFeedback(isCorrect) {
+    const emoji = document.createElement('div');
+    emoji.classList.add('emoji-feedback');
+
+    if (isCorrect) {
+        emoji.innerText = '✅😉👍';
+        emoji.classList.add('fly-up');
+    } else {
+        emoji.innerText = '❌😟❌';
+        emoji.classList.add('fly-down');
+    }
+
+    document.body.appendChild(emoji);
+
+    setTimeout(() => {
+        emoji.remove();
+    }, 2000);
+}
+
+// Update the bottom scoreboard display (shared across all levels)
+function updateScoreboardUI() {
+    scoreboard.innerHTML = '';
+    for (let i = 0; i < MAX_ATTEMPTS; i++) {
+        const marker = document.createElement('span');
+        if (i < attemptHistory.length) {
+            marker.innerText = attemptHistory[i] ? '✅' : '❌';
+        } else {
+            marker.innerText = '⚪';
+            marker.style.opacity = '0.3';
+        }
+        scoreboard.appendChild(marker);
+    }
+}
+
+// Update the 3 hearts / chances display on top left
+function updateLivesUI(justLostLife = false) {
+    const livesContainer = document.getElementById('lives-container');
+    if (!livesContainer) return;
+
+    livesContainer.innerHTML = '';
+    const remainingLives = Math.max(0, MAX_WRONG_ANSWERS - wrongAnswers);
+
+    for (let i = 0; i < MAX_WRONG_ANSWERS; i++) {
+        const heart = document.createElement('span');
+        if (i < remainingLives) {
+            heart.innerText = '❤️';
+        } else {
+            heart.innerText = '💔';
+            if (justLostLife && i === remainingLives) {
+                heart.classList.add('heart-broken');
+            } else {
+                heart.classList.add('opacity-75');
+            }
+        }
+        livesContainer.appendChild(heart);
+    }
+}
+
+// Show Game Over modal centered over play area
+function endGame(isThreeStrikes = false) {
+    isWaitingForNext = false;
+    const nextBtn = document.getElementById('next-btn');
+    if (nextBtn) nextBtn.style.display = 'none';
+    if (scoreboard) scoreboard.classList.remove('scoreboard-active-tap');
+
+    if (chipsContainer) chipsContainer.style.display = 'none';
+    if (centerCol) centerCol.style.display = 'none';
+    if (window.HandwritingCanvas) window.HandwritingCanvas.disable();
+    if (smallBoxLeft) smallBoxLeft.style.display = 'none';
+    if (smallBoxRight) smallBoxRight.style.display = 'none';
+
+    const existingGameOver = document.getElementById('game-over-modal');
+    if (existingGameOver) existingGameOver.remove();
+
+    const gameOverModal = document.createElement('div');
+    gameOverModal.id = 'game-over-modal';
+    gameOverModal.className = 'absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-center bg-slate-800/95 backdrop-blur-md p-6 md:p-8 rounded-3xl border-4 border-slate-600 shadow-[0_0_40px_rgba(0,0,0,0.85)] z-50 w-80 md:w-96';
+    gameOverModal.style.animation = 'popIn 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards';
+
+    const title = isThreeStrikes ? 'Game Over!' : (score >= 8 ? '🎉 Amazing Job!' : '🎉 Game Over!');
+    const reason = isThreeStrikes ? '<div class="text-rose-400 font-extrabold text-sm md:text-base uppercase tracking-wider mb-2">❌ 3 Wrong Answers</div>' : '';
+
+    let nextLvlBtnHtml = '';
+    if (currentLevel === 0) {
+        nextLvlBtnHtml = `<button onclick="switchLevel(0.5)" class="w-full min-h-[52px] py-3.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer whitespace-nowrap flex items-center justify-center">Play Level 0.5 ➡️</button>`;
+    } else if (currentLevel === 0.5) {
+        nextLvlBtnHtml = `
+            <button onclick="switchLevel(1)" class="w-full min-h-[52px] py-3.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer whitespace-nowrap flex items-center justify-center">Play Level 1 ➡️</button>
+            <button onclick="switchLevel(0)" class="w-full min-h-[52px] py-3.5 bg-sky-600 hover:bg-sky-500 active:bg-sky-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer whitespace-nowrap flex items-center justify-center">Play Level 0 ⬅️</button>
+        `;
+    } else if (currentLevel === 1) {
+        nextLvlBtnHtml = `
+            <button onclick="switchLevel(2)" class="w-full min-h-[52px] py-3.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer whitespace-nowrap flex items-center justify-center">Play Level 2 ➡️</button>
+            <button onclick="switchLevel(0.5)" class="w-full min-h-[52px] py-3.5 bg-sky-600 hover:bg-sky-500 active:bg-sky-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer whitespace-nowrap flex items-center justify-center">Play Level 0.5 ⬅️</button>
+        `;
+    } else {
+        nextLvlBtnHtml = `
+            <button onclick="switchLevel(1)" class="w-full min-h-[52px] py-3.5 bg-sky-600 hover:bg-sky-500 active:bg-sky-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer whitespace-nowrap flex items-center justify-center">Play Level 1 ⬅️</button>
+            <button onclick="switchLevel(0.5)" class="w-full min-h-[52px] py-3.5 bg-slate-700 hover:bg-slate-600 active:bg-slate-800 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer whitespace-nowrap flex items-center justify-center">Play Level 0.5 ⬅️</button>
+        `;
+    }
+
+    gameOverModal.innerHTML = `
+        <div class="text-3xl md:text-4xl font-black text-white mb-2 whitespace-nowrap">${title}</div>
+        ${reason}
+        <div class="text-2xl md:text-3xl text-emerald-400 font-extrabold whitespace-nowrap mb-6">Score: ${score} / ${MAX_ATTEMPTS}</div>
+        <div class="flex flex-col gap-3">
+            <button onclick="startGame()" class="w-full min-h-[52px] py-3.5 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer whitespace-nowrap flex items-center justify-center">Play Again 🔄</button>
+            ${nextLvlBtnHtml}
+        </div>
+    `;
+
+    playArea.appendChild(gameOverModal);
+}
+
+// Global callback for handwriting symbol recognition
+function onSymbolRecognized(symbol) {
+    if (currentLevel === 0.5) {
+        handleLevel05Guess(symbol);
+    } else if (currentLevel === 1) {
+        handleLevel1Guess(symbol);
+    } else if (currentLevel === 2) {
+        handleLevel1Guess(symbol);
+    }
+}
+window.onSymbolRecognized = onSymbolRecognized;
+
+// Close settings modal when clicking outside on dark backdrop
+if (settingsModal && settingsModal.addEventListener) {
+    settingsModal.addEventListener('click', (e) => {
+        if (e.target === settingsModal) {
+            closeSettingsModal();
+        }
+    });
+}
+
+// Start Game on window load
+window.onload = () => {
+    loadSettings();
+    if (window.HandwritingCanvas) {
+        window.HandwritingCanvas.init({
+            canvasId: 'handwriting-canvas',
+            cardId: 'canvas-card',
+            hintId: 'canvas-hint',
+            clearBtnId: 'btn-clear-canvas',
+            submitBtnId: 'btn-submit-canvas',
+            onSymbolRecognized: function (symbol) {
+                onSymbolRecognized(symbol);
+            }
+        });
+    }
+    startGame();
+};

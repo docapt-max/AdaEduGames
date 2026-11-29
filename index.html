@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="AdaEduGames">
+    <meta name="theme-color" content="#0f172a">
+    <title>AdaEduGames</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="shared/theme.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body class="text-white h-full min-h-[100dvh] w-screen overflow-hidden flex flex-col select-none items-center justify-between">
+
+    <!-- Portrait Notice for iPad (Prompts child to rotate to landscape) -->
+    <div class="rotate-device-overlay">
+        <div class="text-7xl mb-6 animate-bounce">📱 🔄</div>
+        <h2 class="text-2xl md:text-3xl font-bold text-white mb-2">Please Rotate Your iPad</h2>
+        <p class="text-indigo-200 text-lg max-w-sm">These games are designed to be played horizontally in landscape
+            orientation.</p>
+    </div>
+
+    <!-- Top Header: Clean, Centered Pill -->
+    <header class="w-full max-w-[1040px] flex flex-col items-center justify-center shrink-0 pt-2 pb-1 z-20 px-2">
+        <div class="flex items-center gap-3 bg-slate-800/90 py-2 px-6 rounded-full border border-slate-600 shadow-lg backdrop-blur-sm">
+            <span class="text-2xl">🎮</span>
+            <h1 class="text-xl md:text-2xl font-black tracking-tight text-white">AdaEduGames</h1>
+        </div>
+    </header>
+
+    <!-- Main Hub Area: 3 Tactile Game Boards Side-by-Side -->
+    <main class="w-full max-w-[1040px] flex-1 flex items-center justify-center px-4 my-auto min-h-0">
+        <div class="w-full grid grid-cols-3 gap-4 md:gap-6 h-full max-h-[440px]">
+
+            <!-- Game 1: Greater or Lesser -->
+            <a href="games/greater-lesser/index.html"
+                class="hub-card game-board bg-slate-800 rounded-3xl border-4 border-slate-600 p-4 md:p-5 flex flex-col items-center justify-between text-center no-underline">
+                <div class="hub-preview w-full flex-1 rounded-2xl bg-slate-900/75 border-2 border-slate-700/80 flex items-center justify-center gap-3 px-3 overflow-hidden mb-3">
+                    <!-- Mini Shape & Symbol Preview -->
+                    <svg viewBox="0 0 60 60" class="w-12 h-12 md:w-14 md:h-14 drop-shadow-lg">
+                        <circle cx="30" cy="30" r="24" fill="#22c55e" stroke="rgba(255,255,255,0.35)" stroke-width="3" />
+                    </svg>
+                    <span class="text-3xl md:text-4xl font-black text-sky-400">&gt;</span>
+                    <svg viewBox="0 0 60 60" class="w-7 h-7 md:w-8 md:h-8 drop-shadow-lg">
+                        <circle cx="30" cy="30" r="22" fill="#f97316" stroke="rgba(255,255,255,0.35)" stroke-width="4" />
+                    </svg>
+                </div>
+
+                <div class="mb-3">
+                    <h2 class="text-lg md:text-xl font-black text-white leading-tight">Greater or Lesser</h2>
+                    <p class="text-xs md:text-sm font-semibold text-indigo-200/80 mt-1">Shapes, Numbers &amp; Symbols</p>
+                </div>
+
+                <span class="w-full py-2.5 px-5 rounded-full text-sm md:text-base font-black text-white bg-gradient-to-r from-emerald-500 via-indigo-500 to-purple-600 border-2 border-indigo-300/70 shadow-lg flex items-center justify-center gap-1.5">
+                    Play ➡️
+                </span>
+            </a>
+
+            <!-- Game 2: Swap n Add -->
+            <a href="games/swap-n-add/index.html"
+                class="hub-card game-board bg-slate-800 rounded-3xl border-4 border-slate-600 p-4 md:p-5 flex flex-col items-center justify-between text-center no-underline">
+                <div class="hub-preview w-full flex-1 rounded-2xl bg-slate-900/75 border-2 border-slate-700/80 flex items-center justify-center gap-2 px-3 overflow-hidden mb-3">
+                    <div class="w-11 h-14 md:w-12 md:h-16 rounded-xl bg-blue-950/90 border-2 border-blue-500 flex items-center justify-center text-2xl md:text-3xl font-black text-blue-300 shadow">
+                        3
+                    </div>
+                    <span class="text-2xl font-black text-slate-300">+</span>
+                    <div class="w-11 h-14 md:w-12 md:h-16 rounded-xl bg-orange-950/90 border-2 border-orange-500 flex items-center justify-center text-2xl md:text-3xl font-black text-orange-300 shadow">
+                        5
+                    </div>
+                    <span class="text-2xl font-black text-slate-300">=</span>
+                    <div class="w-11 h-14 md:w-12 md:h-16 rounded-xl bg-slate-800 border-2 border-indigo-400/90 flex items-center justify-center text-2xl md:text-3xl font-black text-sky-400 shadow">
+                        8
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <h2 class="text-lg md:text-xl font-black text-white leading-tight">Swap n Add</h2>
+                    <p class="text-xs md:text-sm font-semibold text-indigo-200/80 mt-1">Write &amp; Swap Addition</p>
+                </div>
+
+                <span class="w-full py-2.5 px-5 rounded-full text-sm md:text-base font-black text-white bg-gradient-to-r from-emerald-500 via-indigo-500 to-purple-600 border-2 border-indigo-300/70 shadow-lg flex items-center justify-center gap-1.5">
+                    Play ➡️
+                </span>
+            </a>
+
+            <!-- Game 3: PicTalk -->
+            <a href="games/pictalk/index.html"
+                class="hub-card game-board bg-slate-800 rounded-3xl border-4 border-slate-600 p-4 md:p-5 flex flex-col items-center justify-between text-center no-underline">
+                <div class="hub-preview w-full flex-1 rounded-2xl bg-slate-900/75 border-2 border-slate-700/80 overflow-hidden mb-3 relative">
+                    <img src="games/pictalk/images/park.webp" alt="PicTalk scene preview"
+                        class="w-full h-full object-cover" draggable="false">
+                </div>
+
+                <div class="mb-3">
+                    <h2 class="text-lg md:text-xl font-black text-white leading-tight">PicTalk</h2>
+                    <p class="text-xs md:text-sm font-semibold text-indigo-200/80 mt-1">Look, Zoom &amp; Answer</p>
+                </div>
+
+                <span class="w-full py-2.5 px-5 rounded-full text-sm md:text-base font-black text-white bg-gradient-to-r from-emerald-500 via-indigo-500 to-purple-600 border-2 border-indigo-300/70 shadow-lg flex items-center justify-center gap-1.5">
+                    Play ➡️
+                </span>
+            </a>
+
+        </div>
+    </main>
+
+    <!-- Bottom Spacer -->
+    <div class="w-full h-2 shrink-0"></div>
+
+</body>
+
+</html>

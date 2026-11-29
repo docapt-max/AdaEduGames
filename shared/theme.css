@@ -1,0 +1,170 @@
+/* Shared AdaEduGames Design System (derived from GreaterthanLesserthanGame) */
+
+html, body {
+    height: 100%;
+    height: 100dvh;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+    -webkit-overflow-scrolling: auto;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    background-color: #0f172a;
+    color: #ffffff;
+}
+
+body {
+    padding-top: max(10px, env(safe-area-inset-top));
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+    padding-left: max(18px, env(safe-area-inset-left));
+    padding-right: max(18px, env(safe-area-inset-right));
+}
+
+button, a, .chip-btn, .setting-pill {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    cursor: pointer;
+}
+
+/* Tactile inner shadow and drop shadow for game boards */
+.game-board {
+    box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.5), 0 10px 30px -5px rgba(0, 0, 0, 0.6);
+}
+
+.box-hover-active {
+    border-color: #818cf8 !important;
+    box-shadow: 0 0 30px rgba(99, 102, 241, 0.5), inset 0 0 25px rgba(99, 102, 241, 0.2) !important;
+}
+
+.box-correct {
+    border-color: #10b981 !important;
+    box-shadow: 0 0 30px rgba(16, 185, 129, 0.55), inset 0 0 20px rgba(16, 185, 129, 0.2) !important;
+}
+
+.box-wrong {
+    border-color: #f43f5e !important;
+    box-shadow: 0 0 30px rgba(244, 63, 94, 0.55), inset 0 0 20px rgba(244, 63, 94, 0.2) !important;
+}
+
+/* Subtle Translucent Top-Bar Pills (never distracts child) */
+.translucent-pill {
+    opacity: 0.55;
+    transition: opacity 0.2s ease, transform 0.15s ease;
+}
+
+.translucent-pill:hover,
+.translucent-pill:active {
+    opacity: 1;
+}
+
+/* Portrait helper overlay for iPad when held vertically */
+.rotate-device-overlay {
+    display: none;
+}
+
+@media (orientation: portrait) and (max-width: 1024px) {
+    .rotate-device-overlay {
+        display: flex;
+        position: fixed;
+        inset: 0;
+        background-color: #0b1120;
+        z-index: 9999;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 2rem;
+        text-align: center;
+    }
+}
+
+/* Shared Pop & Feedback Animations */
+@keyframes shapePopIn {
+    0% { transform: scale(0.82); opacity: 0; }
+    80% { transform: scale(1.04); opacity: 1; }
+    100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes overlayPopIn {
+    0% { transform: translate(-50%, 0) scale(0); opacity: 0; }
+    80% { transform: translate(-50%, 0) scale(1.08); opacity: 1; }
+    100% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+}
+
+@keyframes gentlePulse {
+    0%, 100% { box-shadow: 0 0 20px rgba(99, 102, 241, 0.5); }
+    50% { box-shadow: 0 0 35px rgba(99, 102, 241, 0.85), 0 0 15px rgba(16, 185, 129, 0.6); }
+}
+
+.scoreboard-active-tap {
+    box-shadow: 0 0 25px rgba(99, 102, 241, 0.65), 0 8px 25px rgba(0, 0, 0, 0.5) !important;
+    border-color: #818cf8 !important;
+    transform: scale(1.02);
+    cursor: pointer;
+    animation: gentlePulse 1.8s infinite ease-in-out;
+}
+
+.scoreboard-active-tap:active {
+    transform: scale(0.97);
+}
+
+/* Floating Emoji Feedback */
+@keyframes flyUp {
+    0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
+    20% { transform: translate(-50%, -50%) scale(1.2); opacity: 1; }
+    100% { transform: translate(-50%, -200%) scale(1); opacity: 0; }
+}
+
+@keyframes flyDown {
+    0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
+    20% { transform: translate(-50%, -50%) scale(1.2); opacity: 1; }
+    100% { transform: translate(-50%, 100%) scale(1); opacity: 0; }
+}
+
+.emoji-feedback {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    font-size: 7rem;
+    z-index: 100;
+    pointer-events: none;
+    filter: drop-shadow(0 15px 25px rgba(0, 0, 0, 0.6));
+}
+
+@media (min-width: 768px) and (orientation: landscape) {
+    .emoji-feedback {
+        font-size: 9rem;
+    }
+}
+
+.fly-up {
+    animation: flyUp 2s ease-in-out forwards;
+}
+
+.fly-down {
+    animation: flyDown 2s ease-in-out forwards;
+}
+
+/* Canvas Feedback */
+@keyframes canvasShake {
+    0%, 100% { transform: translateX(0); }
+    20%, 60% { transform: translateX(-7px); }
+    40%, 80% { transform: translateX(7px); }
+}
+
+.canvas-shake {
+    animation: canvasShake 0.35s ease-in-out !important;
+    border-color: #f43f5e !important;
+    box-shadow: 0 0 24px rgba(244, 63, 94, 0.75) !important;
+}
+
+.canvas-success {
+    border-color: #34d399 !important;
+    box-shadow: 0 0 25px rgba(52, 211, 153, 0.8) !important;
+}
