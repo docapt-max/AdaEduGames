@@ -26,6 +26,8 @@ let level0TargetSymbol = null; // '<' or '>' in greater-lesser mode
 let placedChips = { left: null, right: null };
 let placedLevel0Sign = null;
 let selectedChip = null;
+let selectedLevel0Sign = null;
+let isChipAnimating = false;
 
 // Level 2 Variables (Quantities)
 let leftCount = 0;
@@ -327,9 +329,9 @@ function updateLevel0SettingsUI() {
     }
     if (hintL0) {
         if (pendingLevel0Mode === 'big-small') {
-            hintL0.innerHTML = '🔤 <b>Big &amp; Small Mode (Default)</b>: Two boxes contain shapes with stark size contrast. Child drags or taps <b>big</b> and <b>small</b> word chips onto each box.';
+            hintL0.innerHTML = '🔤 <b>Big &amp; Small Mode (Default)</b>: Two boxes contain shapes with stark size contrast. Child taps <b>big</b> or <b>small</b> and then taps a box to send it there.';
         } else {
-            hintL0.innerHTML = '📐 <b>Greater &amp; Lesser Mode</b>: Child compares the shapes in both boxes and drops the correct mathematical symbol (<b>&gt;</b> or <b>&lt;</b>) into the area between them!';
+            hintL0.innerHTML = '📐 <b>Greater &amp; Lesser Mode</b>: Child compares the shapes in both boxes, taps the correct symbol (<b>&gt;</b> or <b>&lt;</b>), and taps the center box to place it!';
         }
     }
 }
@@ -701,6 +703,8 @@ function startGame() {
     placedChips = { left: null, right: null };
     placedLevel0Sign = null;
     selectedChip = null;
+    selectedLevel0Sign = null;
+    isChipAnimating = false;
 
     // Reset Next Button & Scoreboard Tap State
     const nextBtn = document.getElementById('next-btn');
@@ -851,12 +855,16 @@ function nextRound() {
     countedRight = 0;
     placedChips = { left: null, right: null };
     selectedChip = null;
+    selectedLevel0Sign = null;
+    isChipAnimating = false;
     placedLevel0Sign = null;
+    document.querySelectorAll('.flying-chip-ghost').forEach(el => el.remove());
 
     const centerSlot = document.getElementById('level0-center-slot');
     if (centerSlot) {
         centerSlot.className = 'level0-center-drop-slot';
-        centerSlot.innerHTML = `<span class="text-xs md:text-sm font-extrabold text-indigo-300/80 pointer-events-none select-none text-center px-2">Drop Symbol Here</span>`;
+        centerSlot.onclick = null;
+        centerSlot.innerHTML = `<span class="text-xs md:text-sm font-extrabold text-indigo-300/80 pointer-events-none select-none text-center px-2">Tap Here</span>`;
         if (currentLevel === 0 && level0Settings.mode === 'greater-lesser') {
             centerSlot.style.display = 'flex';
         } else {
@@ -913,7 +921,10 @@ function setupLevel0Round() {
 
     placedChips = { left: null, right: null };
     selectedChip = null;
+    selectedLevel0Sign = null;
+    isChipAnimating = false;
     placedLevel0Sign = null;
+    document.querySelectorAll('.flying-chip-ghost').forEach(el => el.remove());
 
     if (level0Settings.mode === 'greater-lesser') {
         // --- GREATER & LESSER MODE ---
@@ -932,7 +943,8 @@ function setupLevel0Round() {
         const centerSlot = document.getElementById('level0-center-slot');
         if (centerSlot) {
             centerSlot.className = 'level0-center-drop-slot';
-            centerSlot.innerHTML = `<span class="text-xs md:text-sm font-extrabold text-indigo-300/80 pointer-events-none select-none text-center px-2">Drop Symbol Here</span>`;
+            centerSlot.innerHTML = `<span class="text-xs md:text-sm font-extrabold text-indigo-300/80 pointer-events-none select-none text-center px-2">Tap Here</span>`;
+            centerSlot.onclick = () => handleLevel0CenterSlotTap();
         }
 
         // Render Greater and Lesser sign chips with images in chipsContainer in random order
@@ -941,12 +953,12 @@ function setupLevel0Round() {
 
         signChoices.forEach(sign => {
             const btn = document.createElement('button');
-            btn.className = 'chip-btn sign-chip-btn draggable-chip';
+            btn.className = 'chip-btn sign-chip-btn tap-chip';
             btn.dataset.sign = sign;
             const imgSrc = sign === '>' ? 'media/GreaterThanSign.jpg' : 'media/LesserThanSign.jpg';
             btn.innerHTML = `<img src="${imgSrc}" class="sign-chip-img" alt="${sign}" draggable="false">`;
 
-            btn.addEventListener('pointerdown', (e) => initLevel0SignDrag(e, sign, btn));
+            btn.onclick = () => handleLevel0SignTap(sign, btn);
 
             chipsContainer.appendChild(btn);
         });
@@ -963,11 +975,14 @@ function setupLevel0Round() {
         rightWrapper.innerHTML = shape.render(rightColor.hex, rightSize);
         rightContainer.appendChild(rightWrapper);
 
-        // Create Drop Slots inside Boxes at center top
+        leftContainer.onclick = () => handleSlotClick('left');
+        rightContainer.onclick = () => handleSlotClick('right');
+
+        // Create Destination Slots inside Boxes at center top
         const leftSlot = document.createElement('div');
         leftSlot.id = 'drop-slot-left';
         leftSlot.className = 'level0-drop-slot';
-        leftSlot.innerHTML = `<span class="text-xs md:text-sm font-extrabold text-indigo-300/80 pointer-events-none select-none">Drop here</span>`;
+        leftSlot.innerHTML = `<span class="text-xs md:text-sm font-extrabold text-indigo-300/80 pointer-events-none select-none">Tap here</span>`;
         leftSlot.onclick = (e) => {
             e.stopPropagation();
             handleSlotClick('left');
@@ -977,7 +992,7 @@ function setupLevel0Round() {
         const rightSlot = document.createElement('div');
         rightSlot.id = 'drop-slot-right';
         rightSlot.className = 'level0-drop-slot';
-        rightSlot.innerHTML = `<span class="text-xs md:text-sm font-extrabold text-indigo-300/80 pointer-events-none select-none">Drop here</span>`;
+        rightSlot.innerHTML = `<span class="text-xs md:text-sm font-extrabold text-indigo-300/80 pointer-events-none select-none">Tap here</span>`;
         rightSlot.onclick = (e) => {
             e.stopPropagation();
             handleSlotClick('right');
@@ -990,27 +1005,18 @@ function setupLevel0Round() {
 
         chipChoices.forEach(choice => {
             const btn = document.createElement('button');
-            btn.className = 'chip-btn draggable-chip min-h-[52px] px-8 py-2.5 md:px-11 md:py-3.5 rounded-full text-xl md:text-2xl font-black bg-slate-800/95 text-indigo-100 hover:text-white border-2 border-indigo-400/90 shadow-[0_6px_20px_rgba(0,0,0,0.4),0_0_15px_rgba(99,102,241,0.3)] hover:shadow-[0_8px_25px_rgba(99,102,241,0.5)] active:scale-95 transition-all select-none backdrop-blur-sm flex items-center justify-center gap-2';
+            btn.className = 'chip-btn tap-chip min-h-[52px] px-8 py-2.5 md:px-11 md:py-3.5 rounded-full text-xl md:text-2xl font-black bg-slate-800/95 text-indigo-100 hover:text-white border-2 border-indigo-400/90 shadow-[0_6px_20px_rgba(0,0,0,0.4),0_0_15px_rgba(99,102,241,0.3)] hover:shadow-[0_8px_25px_rgba(99,102,241,0.5)] active:scale-95 transition-all select-none backdrop-blur-sm flex items-center justify-center gap-2';
             btn.dataset.chip = choice;
             btn.innerHTML = `<span>${choice}</span>`;
 
-            btn.addEventListener('pointerdown', (e) => initChipDrag(e, choice, btn));
+            btn.onclick = () => handleChipTap(choice, btn);
 
             chipsContainer.appendChild(btn);
         });
     }
 }
 
-// Level 0 Drag & Drop and Tap Helpers
-function isPointInElement(x, y, elem, padding = 0) {
-    if (!elem) return false;
-    const rect = elem.getBoundingClientRect();
-    return x >= (rect.left - padding) &&
-           x <= (rect.right + padding) &&
-           y >= (rect.top - padding) &&
-           y <= (rect.bottom + padding);
-}
-
+// Level 0 Tap-to-Move & Flight Animation Helpers
 function setContainerHover(side, isHovering) {
     const container = side === 'left' ? leftContainer : rightContainer;
     const slot = document.getElementById(`drop-slot-${side}`);
@@ -1025,99 +1031,87 @@ function setContainerHover(side, isHovering) {
 }
 
 function clearSelectedChipHighlight() {
-    document.querySelectorAll('.draggable-chip').forEach(btn => {
+    document.querySelectorAll('.tap-chip, .chip-btn').forEach(btn => {
         btn.classList.remove('chip-selected');
     });
 }
 
-function initChipDrag(e, chipType, chipBtn, sourceSide = null) {
-    if (isAnsweringBlocked) return;
-    if (e.button !== undefined && e.button !== 0) return;
-    e.preventDefault();
+function updateLevel0DestinationHints() {
+    const leftSlot = document.getElementById('drop-slot-left');
+    const rightSlot = document.getElementById('drop-slot-right');
+    const centerSlot = document.getElementById('level0-center-slot');
 
-    const startX = e.clientX;
-    const startY = e.clientY;
-    let isDragging = false;
-    let ghostEl = null;
-
-    function onPointerMove(moveEvent) {
-        const curX = moveEvent.clientX;
-        const curY = moveEvent.clientY;
-
-        if (!isDragging) {
-            if (Math.hypot(curX - startX, curY - startY) > 6) {
-                isDragging = true;
-                selectedChip = null;
-                clearSelectedChipHighlight();
-
-                if (sourceSide) {
-                    placedChips[sourceSide] = null;
-                    updateBoxSlotUI(sourceSide);
-                    updateDockChipsUI();
-                }
-
-                ghostEl = document.createElement('div');
-                ghostEl.className = 'chip-btn drag-ghost min-h-[52px] px-8 py-2.5 md:px-11 md:py-3.5 rounded-full text-xl md:text-2xl font-black bg-indigo-600 text-white border-2 border-indigo-300 shadow-2xl flex items-center justify-center';
-                ghostEl.textContent = chipType;
-                ghostEl.style.left = `${curX}px`;
-                ghostEl.style.top = `${curY}px`;
-                document.body.appendChild(ghostEl);
-
-                if (chipBtn) chipBtn.style.opacity = '0.25';
-            }
+    if (level0Settings.mode === 'greater-lesser') {
+        if (centerSlot) {
+            centerSlot.classList.toggle('slot-target-ready', Boolean(selectedLevel0Sign));
         }
-
-        if (isDragging && ghostEl) {
-            ghostEl.style.left = `${curX}px`;
-            ghostEl.style.top = `${curY}px`;
-
-            const leftSlot = document.getElementById('drop-slot-left');
-            const rightSlot = document.getElementById('drop-slot-right');
-            const isOverLeft = isPointInElement(curX, curY, leftSlot, 12);
-            const isOverRight = isPointInElement(curX, curY, rightSlot, 12);
-
-            setContainerHover('left', isOverLeft);
-            setContainerHover('right', isOverRight);
-        }
+        return;
     }
 
-    function onPointerUp(upEvent) {
-        window.removeEventListener('pointermove', onPointerMove);
-        window.removeEventListener('pointerup', onPointerUp);
-        window.removeEventListener('pointercancel', onPointerUp);
+    const showTarget = Boolean(selectedChip);
+    if (leftSlot) leftSlot.classList.toggle('slot-target-ready', showTarget && placedChips.left === null);
+    if (rightSlot) rightSlot.classList.toggle('slot-target-ready', showTarget && placedChips.right === null);
+    if (leftContainer) leftContainer.classList.toggle('box-target-ready', showTarget);
+    if (rightContainer) rightContainer.classList.toggle('box-target-ready', showTarget);
+}
 
-        setContainerHover('left', false);
-        setContainerHover('right', false);
+function nudgeDockChips() {
+    const buttons = chipsContainer.querySelectorAll('.tap-chip');
+    buttons.forEach(btn => {
+        if (btn.style.visibility === 'hidden') return;
+        btn.classList.remove('chip-nudge');
+        void btn.offsetWidth;
+        btn.classList.add('chip-nudge');
+        setTimeout(() => btn.classList.remove('chip-nudge'), 480);
+    });
+}
 
-        if (isDragging) {
-            if (ghostEl) {
-                ghostEl.remove();
-                ghostEl = null;
-            }
-            if (chipBtn) chipBtn.style.opacity = '1';
-
-            const endX = upEvent.clientX;
-            const endY = upEvent.clientY;
-            const leftSlot = document.getElementById('drop-slot-left');
-            const rightSlot = document.getElementById('drop-slot-right');
-
-            if (isPointInElement(endX, endY, leftSlot, 12)) {
-                placeChipInBox('left', chipType);
-            } else if (isPointInElement(endX, endY, rightSlot, 12)) {
-                placeChipInBox('right', chipType);
-            } else {
-                updateDockChipsUI();
-            }
-        } else {
-            if (!sourceSide) {
-                handleChipTap(chipType, chipBtn);
-            }
-        }
+function animateChipFlight(sourceEl, targetEl, flyingEl, onComplete) {
+    if (!sourceEl || !targetEl || typeof flyingEl.animate !== 'function') {
+        isChipAnimating = false;
+        onComplete();
+        return;
     }
 
-    window.addEventListener('pointermove', onPointerMove);
-    window.addEventListener('pointerup', onPointerUp);
-    window.addEventListener('pointercancel', onPointerUp);
+    const startRect = sourceEl.getBoundingClientRect();
+    const endRect = targetEl.getBoundingClientRect();
+    const startX = startRect.left + startRect.width / 2;
+    const startY = startRect.top + startRect.height / 2;
+    const endX = endRect.left + endRect.width / 2;
+    const endY = endRect.top + endRect.height / 2;
+    const dx = endX - startX;
+    const dy = endY - startY;
+
+    flyingEl.style.left = `${startX}px`;
+    flyingEl.style.top = `${startY}px`;
+    flyingEl.style.transform = 'translate3d(-50%, -50%, 0) scale(1)';
+    document.body.appendChild(flyingEl);
+
+    let finished = false;
+    const cleanup = () => {
+        if (finished) return;
+        finished = true;
+        flyingEl.remove();
+        isChipAnimating = false;
+        onComplete();
+    };
+
+    const anim = flyingEl.animate(
+        [
+            { transform: 'translate3d(-50%, -50%, 0) scale(1)' },
+            { offset: 0.35, transform: `translate3d(calc(-50% + ${dx * 0.38}px), calc(-50% + ${dy * 0.38 - 16}px), 0) scale(1.16)` },
+            { transform: `translate3d(calc(-50% + ${dx}px), calc(-50% + ${dy}px), 0) scale(1)` }
+        ],
+        {
+            duration: 420,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+            fill: 'forwards'
+        }
+    );
+
+    anim.onfinish = cleanup;
+    anim.oncancel = cleanup;
+    setTimeout(cleanup, 500);
 }
 
 function placeChipInBox(side, chipType) {
@@ -1132,6 +1126,7 @@ function placeChipInBox(side, chipType) {
     placedChips[side] = chipType;
     selectedChip = null;
     clearSelectedChipHighlight();
+    updateLevel0DestinationHints();
 
     updateBoxSlotUI('left');
     updateBoxSlotUI('right');
@@ -1143,10 +1138,11 @@ function placeChipInBox(side, chipType) {
 }
 
 function removeChipFromBox(side) {
-    if (isAnsweringBlocked) return;
+    if (isAnsweringBlocked || isChipAnimating) return;
     placedChips[side] = null;
     selectedChip = null;
     clearSelectedChipHighlight();
+    updateLevel0DestinationHints();
     updateBoxSlotUI(side);
     updateDockChipsUI();
 }
@@ -1157,7 +1153,7 @@ function updateBoxSlotUI(side) {
 
     const val = placedChips[side];
     if (val === null) {
-        slot.innerHTML = `<span class="text-xs md:text-sm font-extrabold text-indigo-300/80 pointer-events-none select-none">Drop here</span>`;
+        slot.innerHTML = `<span class="text-xs md:text-sm font-extrabold text-indigo-300/80 pointer-events-none select-none">Tap here</span>`;
         slot.onclick = (e) => {
             e.stopPropagation();
             handleSlotClick(side);
@@ -1166,25 +1162,26 @@ function updateBoxSlotUI(side) {
         slot.innerHTML = '';
         slot.onclick = null;
         const chipDiv = document.createElement('div');
-        chipDiv.className = 'placed-chip chip-btn draggable-chip px-6 py-1.5 md:px-8 md:py-2 rounded-full text-base md:text-lg font-black bg-indigo-600 text-white border-2 border-indigo-300 shadow-md flex items-center gap-2 select-none';
-        chipDiv.title = 'Tap to remove or drag to other box';
+        chipDiv.className = 'placed-chip chip-btn px-6 py-1.5 md:px-8 md:py-2 rounded-full text-base md:text-lg font-black bg-indigo-600 text-white border-2 border-indigo-300 shadow-md flex items-center gap-2 select-none';
+        chipDiv.title = 'Tap to remove';
         chipDiv.innerHTML = `
             <span>${val}</span>
-            <span class="text-xs opacity-75 hover:opacity-100 bg-indigo-800/80 rounded-full w-4 h-4 flex items-center justify-center">✕</span>
+            <span class="chip-remove-x text-xs opacity-75 hover:opacity-100 bg-indigo-800/80 rounded-full w-4 h-4 flex items-center justify-center">✕</span>
         `;
         chipDiv.onclick = (e) => {
             e.stopPropagation();
-            removeChipFromBox(side);
+            if (e.target.closest('.chip-remove-x') || !selectedChip) {
+                removeChipFromBox(side);
+            } else {
+                handleSlotClick(side);
+            }
         };
-        chipDiv.addEventListener('pointerdown', (e) => {
-            initChipDrag(e, val, chipDiv, side);
-        });
         slot.appendChild(chipDiv);
     }
 }
 
 function updateDockChipsUI() {
-    const chipBtns = chipsContainer.querySelectorAll('.draggable-chip');
+    const chipBtns = chipsContainer.querySelectorAll('.tap-chip');
     chipBtns.forEach(btn => {
         const type = btn.dataset.chip;
         if (placedChips.left === type || placedChips.right === type) {
@@ -1197,30 +1194,48 @@ function updateDockChipsUI() {
 }
 
 function handleChipTap(chipType, chipBtn) {
-    if (isAnsweringBlocked) return;
+    if (isAnsweringBlocked || isChipAnimating) return;
 
-    if (selectedChip === chipType) {
+    if (selectedChip && selectedChip.type === chipType) {
         selectedChip = null;
         clearSelectedChipHighlight();
+        updateLevel0DestinationHints();
         return;
     }
 
-    selectedChip = chipType;
+    selectedChip = { type: chipType, el: chipBtn };
     clearSelectedChipHighlight();
     chipBtn.classList.add('chip-selected');
-
-    if (placedChips.left === null && placedChips.right !== null) {
-        placeChipInBox('left', chipType);
-    } else if (placedChips.right === null && placedChips.left !== null) {
-        placeChipInBox('right', chipType);
-    }
+    updateLevel0DestinationHints();
 }
 
 function handleSlotClick(side) {
-    if (isAnsweringBlocked) return;
-    if (selectedChip) {
-        placeChipInBox(side, selectedChip);
+    if (isAnsweringBlocked || isChipAnimating) return;
+    if (!selectedChip) {
+        nudgeDockChips();
+        return;
     }
+
+    const targetSlot = document.getElementById(`drop-slot-${side}`);
+    if (!targetSlot) return;
+
+    const { type, el } = selectedChip;
+    selectedChip = null;
+    isChipAnimating = true;
+    clearSelectedChipHighlight();
+    updateLevel0DestinationHints();
+    setContainerHover(side, true);
+
+    if (el) el.style.visibility = 'hidden';
+
+    const flyingEl = document.createElement('div');
+    flyingEl.className = 'chip-btn flying-chip-ghost min-h-[52px] px-8 py-2.5 md:px-11 md:py-3.5 rounded-full text-xl md:text-2xl font-black bg-indigo-600 text-white border-2 border-indigo-300 flex items-center justify-center';
+    flyingEl.textContent = type;
+
+    animateChipFlight(el, targetSlot, flyingEl, () => {
+        setContainerHover(side, false);
+        placeChipInBox(side, type);
+    });
 }
 
 function checkLevel0Answer() {
@@ -1264,84 +1279,52 @@ function checkLevel0Answer() {
     }, 450);
 }
 
-// Level 0 Greater-Lesser Mode Helpers (Sign Drag & Drop and Tap)
-function initLevel0SignDrag(e, sign, chipBtn) {
-    if (isAnsweringBlocked) return;
-    if (e.button !== undefined && e.button !== 0) return;
-    e.preventDefault();
+// Level 0 Greater-Lesser Mode Helpers (Tap Start Symbol -> Tap Center Destination)
+function handleLevel0SignTap(sign, chipBtn) {
+    if (isAnsweringBlocked || isChipAnimating) return;
 
-    const startX = e.clientX;
-    const startY = e.clientY;
-    let isDragging = false;
-    let ghostEl = null;
-    const centerSlot = document.getElementById('level0-center-slot');
-
-    function onPointerMove(moveEvent) {
-        const curX = moveEvent.clientX;
-        const curY = moveEvent.clientY;
-
-        if (!isDragging) {
-            if (Math.hypot(curX - startX, curY - startY) > 6) {
-                isDragging = true;
-                ghostEl = document.createElement('div');
-                ghostEl.className = 'sign-drag-ghost';
-                const imgSrc = sign === '>' ? 'media/GreaterThanSign.jpg' : 'media/LesserThanSign.jpg';
-                ghostEl.innerHTML = `<img src="${imgSrc}" class="sign-chip-img" alt="${sign}">`;
-                ghostEl.style.left = `${curX}px`;
-                ghostEl.style.top = `${curY}px`;
-                document.body.appendChild(ghostEl);
-
-                if (chipBtn) chipBtn.style.opacity = '0.3';
-            }
-        }
-
-        if (isDragging && ghostEl) {
-            ghostEl.style.left = `${curX}px`;
-            ghostEl.style.top = `${curY}px`;
-
-            const isOverCenter = isPointInElement(curX, curY, centerSlot, 25);
-            if (centerSlot) {
-                if (isOverCenter) {
-                    centerSlot.classList.add('slot-hover');
-                } else {
-                    centerSlot.classList.remove('slot-hover');
-                }
-            }
-        }
+    if (selectedLevel0Sign && selectedLevel0Sign.sign === sign) {
+        selectedLevel0Sign = null;
+        clearSelectedChipHighlight();
+        updateLevel0DestinationHints();
+        return;
     }
 
-    function onPointerUp(upEvent) {
-        window.removeEventListener('pointermove', onPointerMove);
-        window.removeEventListener('pointerup', onPointerUp);
-        window.removeEventListener('pointercancel', onPointerUp);
-
-        if (centerSlot) centerSlot.classList.remove('slot-hover');
-
-        if (isDragging) {
-            if (ghostEl) {
-                ghostEl.remove();
-                ghostEl = null;
-            }
-            if (chipBtn) chipBtn.style.opacity = '1';
-
-            const endX = upEvent.clientX;
-            const endY = upEvent.clientY;
-            if (isPointInElement(endX, endY, centerSlot, 25)) {
-                placeLevel0Sign(sign);
-            }
-        } else {
-            handleLevel0SignTap(sign, chipBtn);
-        }
-    }
-
-    window.addEventListener('pointermove', onPointerMove);
-    window.addEventListener('pointerup', onPointerUp);
-    window.addEventListener('pointercancel', onPointerUp);
+    selectedLevel0Sign = { sign, el: chipBtn };
+    clearSelectedChipHighlight();
+    chipBtn.classList.add('chip-selected');
+    updateLevel0DestinationHints();
 }
 
-function handleLevel0SignTap(sign, chipBtn) {
-    if (isAnsweringBlocked) return;
-    placeLevel0Sign(sign);
+function handleLevel0CenterSlotTap() {
+    if (isAnsweringBlocked || isChipAnimating) return;
+    if (!selectedLevel0Sign) {
+        nudgeDockChips();
+        return;
+    }
+
+    const centerSlot = document.getElementById('level0-center-slot');
+    if (!centerSlot) return;
+
+    const { sign, el } = selectedLevel0Sign;
+    selectedLevel0Sign = null;
+    isChipAnimating = true;
+    clearSelectedChipHighlight();
+    updateLevel0DestinationHints();
+    centerSlot.classList.add('slot-hover');
+
+    if (el) el.style.opacity = '0.25';
+
+    const imgSrc = sign === '>' ? 'media/GreaterThanSign.jpg' : 'media/LesserThanSign.jpg';
+    const flyingEl = document.createElement('div');
+    flyingEl.className = 'sign-chip-btn flying-chip-ghost';
+    flyingEl.innerHTML = `<img src="${imgSrc}" class="sign-chip-img" alt="${sign}">`;
+
+    animateChipFlight(el, centerSlot, flyingEl, () => {
+        centerSlot.classList.remove('slot-hover');
+        if (el) el.style.opacity = '';
+        placeLevel0Sign(sign);
+    });
 }
 
 function placeLevel0Sign(sign) {
