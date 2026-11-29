@@ -162,7 +162,7 @@ function renderActiveCard(animate = true, peekOverride = false) {
   }
 
   if (peekBtnEl) {
-    if (visibleIndices.has(currentStep)) {
+    if (visibleIndices.has(currentStep) || peekOverride) {
       peekBtnEl.classList.add('hidden');
     } else {
       peekBtnEl.classList.remove('hidden');
@@ -257,9 +257,10 @@ function advanceStep() {
   if (currentStep >= settings.seriesLength) return;
 
   const prevResult = currentStep === 0 ? null : stepResults[currentStep - 1];
+  const wasGraded = currentStep > 0 && stepResults.length >= currentStep;
   trailHistory.push({
     value: startNumber + currentStep,
-    shown: visibleIndices.has(currentStep),
+    shown: visibleIndices.has(currentStep) || wasGraded,
     result: prevResult
   });
 
@@ -277,6 +278,8 @@ function gradeStep(isCorrect) {
   phase = 'TRANSITIONING';
 
   stepResults.push(isCorrect);
+  // Reveal the number as soon as the adult grades it so it appears clearly as it goes up
+  renderActiveCard(false, true);
   activeCardEl.classList.add(isCorrect ? 'box-correct' : 'box-wrong');
 
   showEmojiFeedback(isCorrect);
