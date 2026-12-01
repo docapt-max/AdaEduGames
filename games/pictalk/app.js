@@ -81,6 +81,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let currentSceneIndex = -1;
   let currentQuestions = [];
   let currentQuestionIndex = -1; // -1 = Look-First mode
+  let isSheetCollapsed = false;
 
   // Zoom & Pan state
   let isZoomed = false;
@@ -107,14 +108,18 @@ document.addEventListener("DOMContentLoaded", () => {
   const mainImage = document.getElementById("main-image");
   const resetPanBtn = document.getElementById("reset-pan-btn");
 
+  const questionPanel = document.getElementById("question-panel");
+  const sheetToggleBtn = document.getElementById("sheet-toggle-btn");
+  const sheetHandleBtn = document.getElementById("sheet-handle-btn");
+
   const lookFirstCard = document.getElementById("look-first-card");
   const ringProgress = document.getElementById("ring-progress");
   const countdownSeconds = document.getElementById("countdown-seconds");
   const startBtn = document.getElementById("start-btn");
   const timerToggleBtn = document.getElementById("timer-toggle-btn");
 
+  const questionActiveRow = document.getElementById("question-active-row");
   const questionCardSlot = document.getElementById("question-card-slot");
-  const navArea = document.getElementById("nav-area");
   const counterSpan = document.getElementById("counter");
   const progressDots = document.getElementById("progress-dots");
   const prevBtn = document.getElementById("prev-btn");
@@ -163,6 +168,19 @@ document.addEventListener("DOMContentLoaded", () => {
     return copy.slice(0, Math.min(count, copy.length));
   }
 
+  function setSheetCollapsed(collapsed) {
+    isSheetCollapsed = collapsed;
+    if (questionPanel) {
+      questionPanel.classList.toggle("is-collapsed", collapsed);
+    }
+    if (sheetToggleBtn) {
+      sheetToggleBtn.textContent = collapsed ? "Show ⌃" : "Hide ⌄";
+    }
+    if (isZoomed) {
+      window.requestAnimationFrame(() => applyImageTransform());
+    }
+  }
+
   function loadScene(index) {
     currentSceneIndex = index;
     currentQuestionIndex = -1;
@@ -175,6 +193,7 @@ document.addEventListener("DOMContentLoaded", () => {
       sceneBadge.textContent = scene.title || "PicTalk";
     }
 
+    setSheetCollapsed(false);
     resetZoom();
     showLookFirstMode();
   }
@@ -183,8 +202,9 @@ document.addEventListener("DOMContentLoaded", () => {
   function showLookFirstMode() {
     currentQuestionIndex = -1;
     lookFirstCard.hidden = false;
-    questionCardSlot.hidden = true;
-    navArea.hidden = true;
+    questionActiveRow.hidden = true;
+    counterSpan.textContent = "Look at the picture";
+    progressDots.innerHTML = "";
     startCountdown();
   }
 
@@ -219,9 +239,10 @@ document.addEventListener("DOMContentLoaded", () => {
     ringProgress.style.strokeDashoffset = String(RING_CIRCUMFERENCE * elapsedFraction);
   }
 
-  // 3. One-at-a-Time Question Card
+  // 3. One-at-a-Time Question Card in Bottom Sheet
   function startQuestions() {
     stopCountdown();
+    setSheetCollapsed(false);
     currentQuestionIndex = 0;
     renderCurrentQuestion();
   }
@@ -231,8 +252,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!q) return;
 
     lookFirstCard.hidden = true;
-    questionCardSlot.hidden = false;
-    navArea.hidden = false;
+    questionActiveRow.hidden = false;
 
     const card = document.createElement("article");
     card.className = "question-card";
@@ -271,6 +291,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const total = currentQuestions.length;
     if (currentQuestionIndex < total - 1) {
       currentQuestionIndex += 1;
+      setSheetCollapsed(false);
       renderCurrentQuestion();
     }
   }
@@ -278,6 +299,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function showPrevQuestion() {
     if (currentQuestionIndex > 0) {
       currentQuestionIndex -= 1;
+      setSheetCollapsed(false);
       renderCurrentQuestion();
     }
   }
@@ -333,6 +355,18 @@ document.addEventListener("DOMContentLoaded", () => {
   function bindEvents() {
     nextSceneBtn.addEventListener("click", loadRandomScene);
     startBtn.addEventListener("click", startQuestions);
+
+    if (sheetToggleBtn) {
+      sheetToggleBtn.addEventListener("click", () => {
+        setSheetCollapsed(!isSheetCollapsed);
+      });
+    }
+
+    if (sheetHandleBtn) {
+      sheetHandleBtn.addEventListener("click", () => {
+        setSheetCollapsed(!isSheetCollapsed);
+      });
+    }
 
     timerToggleBtn.addEventListener("click", () => {
       timerPaused = !timerPaused;

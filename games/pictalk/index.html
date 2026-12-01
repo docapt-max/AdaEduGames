@@ -27,24 +27,31 @@
       orientation.</p>
   </div>
 
-  <!-- Minimalist Top Bar: Subtle Home Pill Only (Matches GreaterthanLesserthanGame) -->
-  <header class="w-full max-w-[1180px] flex items-center justify-between shrink-0 pt-1 pb-1.5 z-20 px-2">
+  <!-- Minimalist Top Bar: Home Pill, Scene Title, Next Picture -->
+  <header class="w-full max-w-[1200px] flex items-center justify-between shrink-0 pt-1 pb-1.5 z-20 px-2 gap-2">
     <a href="../../index.html" aria-label="Back to AdaEduGames Hub" title="All Games"
       class="translucent-pill flex items-center gap-1.5 bg-slate-800/80 py-1 px-3 md:py-1.5 md:px-3.5 min-h-[38px] rounded-full border border-slate-600/80 shadow-md text-xs md:text-sm font-extrabold text-slate-300 hover:text-white no-underline select-none backdrop-blur-sm">
       <span>🏠</span>
       <span class="hidden sm:inline">Games</span>
     </a>
+
     <div id="scene-badge"
-      class="bg-slate-800/90 py-1 px-4 rounded-full border border-slate-600 shadow-md text-xs md:text-sm font-extrabold text-indigo-200 select-none backdrop-blur-sm">
+      class="bg-slate-800/90 py-1 px-4 rounded-full border border-slate-600 shadow-md text-xs md:text-sm font-extrabold text-indigo-200 select-none backdrop-blur-sm truncate">
       PicTalk
     </div>
-    <div class="w-[72px]" aria-hidden="true"></div>
+
+    <button type="button" id="next-scene-btn"
+      class="next-picture-btn rounded-full border-2 border-emerald-400/60 bg-emerald-500/20 hover:bg-emerald-500/30 active:scale-95 text-emerald-200 font-black shadow-md transition-all cursor-pointer py-1 px-3.5 md:py-1.5 md:px-4 min-h-[38px] text-xs md:text-sm whitespace-nowrap"
+      title="Load a random next picture">
+      Next Picture ➡️
+    </button>
   </header>
 
-  <!-- Main Stage: ~65% Picture Frame / ~35% Question Panel -->
-  <main class="stage w-full max-w-[1180px] flex-1 min-h-0 px-2 pb-1">
-    <!-- Left (~65%): Picture Frame -->
-    <section class="picture-stage" aria-label="Picture viewer">
+  <!-- Main Stage: Maximized Picture Viewer + Bottom Sheet UI -->
+  <main class="stage w-full max-w-[1200px] flex-1 min-h-0 flex flex-col gap-2 px-2 pb-0">
+
+    <!-- Picture Frame (Gets full width & almost entire vertical space) -->
+    <section class="picture-stage flex-1 min-h-0" aria-label="Picture viewer">
       <div id="image-container"
         class="image-container game-board bg-slate-950 rounded-3xl border-4 border-slate-600"
         tabindex="0" aria-label="Picture viewer">
@@ -57,60 +64,78 @@
       </div>
     </section>
 
-    <!-- Right (~35%): Observation Timer & One-at-a-Time Question Card -->
-    <aside id="question-panel" class="question-panel" aria-label="Comprehension questions">
-      <button type="button" id="next-scene-btn"
-        class="next-picture-btn rounded-full border-2 border-emerald-400/60 bg-emerald-500/20 hover:bg-emerald-500/30 active:scale-95 text-emerald-200 font-black shadow-md transition-all cursor-pointer"
-        title="Load a random next picture">
-        Next Picture ➡️
-      </button>
+    <!-- Bottom Sheet UI: Look-First Timer & One-at-a-Time Questions -->
+    <section id="question-panel"
+      class="bottom-sheet bg-slate-800/95 backdrop-blur-md rounded-t-3xl border-t-4 border-x-4 border-slate-600 shadow-[0_-10px_35px_rgba(0,0,0,0.65)] shrink-0"
+      aria-label="Comprehension questions">
 
-      <!-- Look-First State (30s timer & action button) -->
-      <div id="look-first-card"
-        class="look-first-card game-board bg-slate-800 rounded-3xl border-4 border-slate-600">
-        <div class="countdown-wrapper" id="countdown-wrapper" aria-label="30 second observation timer">
-          <svg class="countdown-ring" viewBox="0 0 84 84" width="92" height="92" aria-hidden="true">
-            <circle class="ring-track" cx="42" cy="42" r="36"></circle>
-            <circle class="ring-progress" id="ring-progress" cx="42" cy="42" r="36"></circle>
-          </svg>
-          <span class="countdown-seconds text-sky-300 font-black" id="countdown-seconds">30s</span>
+      <!-- Sheet Handle & Collapse/Expand Toggle -->
+      <div id="sheet-header" class="sheet-header flex items-center justify-between px-4 pt-2 pb-1">
+        <div id="sheet-summary-pill" class="text-xs md:text-sm font-extrabold text-indigo-200/90 flex items-center gap-2">
+          <span id="counter" class="counter">Look at the picture</span>
+          <div id="progress-dots" class="progress-dots" aria-hidden="true"></div>
         </div>
 
-        <button type="button" id="timer-toggle-btn"
-          class="timer-toggle-btn rounded-full border border-rose-400/55 bg-rose-500/15 hover:bg-rose-500/25 active:scale-95 text-rose-200 font-extrabold transition-all cursor-pointer">
-          Pause Timer
+        <button type="button" id="sheet-handle-btn" class="sheet-handle-btn" aria-label="Toggle bottom sheet"
+          title="Collapse or expand">
+          <span class="sheet-grab-bar" aria-hidden="true"></span>
         </button>
 
-        <div class="look-actions">
+        <button type="button" id="sheet-toggle-btn"
+          class="px-3 py-1 rounded-full bg-slate-700/80 hover:bg-slate-600 border border-slate-500/70 text-xs font-extrabold text-slate-200 active:scale-95 transition-all cursor-pointer">
+          Hide ⌄
+        </button>
+      </div>
+
+      <!-- Sheet Body -->
+      <div id="sheet-body" class="sheet-body px-4 pb-3 pt-1">
+
+        <!-- Look-First State (Compact horizontal bar inside Bottom Sheet) -->
+        <div id="look-first-card" class="look-first-bar flex items-center justify-between gap-4 flex-wrap sm:flex-nowrap">
+          <div class="flex items-center gap-3">
+            <div class="countdown-wrapper" id="countdown-wrapper" aria-label="30 second observation timer">
+              <svg class="countdown-ring" viewBox="0 0 84 84" width="58" height="58" aria-hidden="true">
+                <circle class="ring-track" cx="42" cy="42" r="36"></circle>
+                <circle class="ring-progress" id="ring-progress" cx="42" cy="42" r="36"></circle>
+              </svg>
+              <span class="countdown-seconds text-sky-300 font-black" id="countdown-seconds">30s</span>
+            </div>
+
+            <button type="button" id="timer-toggle-btn"
+              class="timer-toggle-btn rounded-full border border-rose-400/55 bg-rose-500/15 hover:bg-rose-500/25 active:scale-95 text-rose-200 font-extrabold transition-all cursor-pointer">
+              Pause Timer
+            </button>
+          </div>
+
+          <p class="hidden md:block text-sm font-bold text-slate-300">
+            Look closely at the picture before answering!
+          </p>
+
           <button type="button" id="start-btn"
             class="start-btn rounded-full border-2 border-indigo-300/70 bg-gradient-to-r from-emerald-500 via-indigo-500 to-purple-600 hover:from-emerald-400 hover:to-purple-500 active:scale-95 text-white font-black shadow-xl transition-all cursor-pointer">
             Start Questions ➡️
           </button>
         </div>
-      </div>
 
-      <!-- Active Question Card Slot -->
-      <div id="question-card-slot" class="question-card-slot" hidden></div>
+        <!-- Active Question State (Wide horizontal card + Prev/Next controls) -->
+        <div id="question-active-row" class="question-active-row flex items-center justify-between gap-3 md:gap-5" hidden>
+          <div id="question-card-slot" class="question-card-slot flex-1 min-w-0"></div>
 
-      <!-- Progress & Navigation -->
-      <div id="nav-area"
-        class="nav-area bg-slate-800/95 rounded-2xl border-2 border-slate-600 shadow-lg" hidden>
-        <div class="progress-row">
-          <span id="counter" class="counter text-indigo-200 font-extrabold">Question 1 of 3</span>
-          <div id="progress-dots" class="progress-dots" aria-hidden="true"></div>
+          <div id="nav-area" class="nav-btns flex items-center gap-2.5 shrink-0">
+            <button type="button" id="prev-btn"
+              class="nav-btn rounded-full border-2 border-slate-500 bg-slate-700/80 hover:bg-slate-600 active:scale-95 text-slate-100 font-extrabold transition-all cursor-pointer whitespace-nowrap">
+              ⬅️ Prev
+            </button>
+            <button type="button" id="next-btn"
+              class="nav-btn nav-btn-primary rounded-full border-2 border-indigo-400/80 bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white font-black shadow-md transition-all cursor-pointer whitespace-nowrap">
+              Next ➡️
+            </button>
+          </div>
         </div>
-        <div class="nav-btns">
-          <button type="button" id="prev-btn"
-            class="nav-btn rounded-full border-2 border-slate-500 bg-slate-700/80 hover:bg-slate-600 active:scale-95 text-slate-100 font-extrabold transition-all cursor-pointer">
-            ⬅️ Previous
-          </button>
-          <button type="button" id="next-btn"
-            class="nav-btn nav-btn-primary rounded-full border-2 border-indigo-400/80 bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white font-black shadow-md transition-all cursor-pointer">
-            Next Question ➡️
-          </button>
-        </div>
+
       </div>
-    </aside>
+    </section>
+
   </main>
 
   <script src="app.js" defer></script>
