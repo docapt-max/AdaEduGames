@@ -33,100 +33,123 @@
         </div>
     </header>
 
-    <!-- Main Hub Area: 4 Tactile Game Boards Side-by-Side -->
-    <main class="w-full max-w-[1140px] flex-1 flex items-center justify-center px-4 my-auto min-h-0">
-        <div class="w-full grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-5 h-full max-h-[420px]">
+    <!-- Main Hub Area: 5 Tactile Game Boards Side-by-Side -->
+    <main class="w-full max-w-[1280px] flex-1 flex items-center justify-center px-3 md:px-4 my-auto min-h-0">
+        <div class="w-full grid grid-cols-2 md:grid-cols-5 gap-3 lg:gap-4 h-full max-h-[420px]">
 
             <!-- Game 1: Greater or Lesser -->
             <a href="games/greater-lesser/index.html"
-                class="hub-card game-board bg-slate-800 rounded-3xl border-4 border-slate-600 p-4 md:p-5 flex flex-col items-center justify-between text-center no-underline">
-                <div class="hub-preview w-full flex-1 rounded-2xl bg-slate-900/75 border-2 border-slate-700/80 flex items-center justify-center gap-3 px-3 overflow-hidden mb-3">
+                class="hub-card game-board bg-slate-800 rounded-3xl border-4 border-slate-600 p-3.5 lg:p-4 flex flex-col items-center justify-between text-center no-underline">
+                <div class="hub-preview w-full flex-1 rounded-2xl bg-slate-900/75 border-2 border-slate-700/80 flex items-center justify-center gap-2 lg:gap-3 px-2 overflow-hidden mb-3">
                     <!-- Mini Shape & Symbol Preview -->
-                    <svg viewBox="0 0 60 60" class="w-12 h-12 md:w-14 md:h-14 drop-shadow-lg">
+                    <svg viewBox="0 0 60 60" class="w-10 h-10 lg:w-12 lg:h-12 drop-shadow-lg shrink-0">
                         <circle cx="30" cy="30" r="24" fill="#22c55e" stroke="rgba(255,255,255,0.35)" stroke-width="3" />
                     </svg>
-                    <span class="text-3xl md:text-4xl font-black text-sky-400">&gt;</span>
-                    <svg viewBox="0 0 60 60" class="w-7 h-7 md:w-8 md:h-8 drop-shadow-lg">
+                    <span class="text-2xl lg:text-3xl font-black text-sky-400">&gt;</span>
+                    <svg viewBox="0 0 60 60" class="w-6 h-6 lg:w-7 lg:h-7 drop-shadow-lg shrink-0">
                         <circle cx="30" cy="30" r="22" fill="#f97316" stroke="rgba(255,255,255,0.35)" stroke-width="4" />
                     </svg>
                 </div>
 
                 <div class="mb-3">
-                    <h2 class="text-lg md:text-xl font-black text-white leading-tight">Greater or Lesser</h2>
-                    <p class="text-xs md:text-sm font-semibold text-indigo-200/80 mt-1">Shapes, Numbers &amp; Symbols</p>
+                    <h2 class="text-base lg:text-xl font-black text-white leading-tight">Greater or Lesser</h2>
+                    <p class="text-xs lg:text-sm font-semibold text-indigo-200/80 mt-1">Shapes, Numbers &amp; Symbols</p>
                 </div>
 
-                <span class="w-full py-2.5 px-5 rounded-full text-sm md:text-base font-black text-white bg-gradient-to-r from-emerald-500 via-indigo-500 to-purple-600 border-2 border-indigo-300/70 shadow-lg flex items-center justify-center gap-1.5">
+                <span class="w-full py-2.5 px-4 rounded-full text-sm lg:text-base font-black text-white bg-gradient-to-r from-emerald-500 via-indigo-500 to-purple-600 border-2 border-indigo-300/70 shadow-lg flex items-center justify-center gap-1.5">
                     Play ➡️
                 </span>
             </a>
 
             <!-- Game 2: Swap n Add -->
             <a href="games/swap-n-add/index.html"
-                class="hub-card game-board bg-slate-800 rounded-3xl border-4 border-slate-600 p-4 md:p-5 flex flex-col items-center justify-between text-center no-underline">
-                <div class="hub-preview w-full flex-1 rounded-2xl bg-slate-900/75 border-2 border-slate-700/80 flex items-center justify-center gap-2 px-3 overflow-hidden mb-3">
-                    <div class="w-11 h-14 md:w-12 md:h-16 rounded-xl bg-blue-950/90 border-2 border-blue-500 flex items-center justify-center text-2xl md:text-3xl font-black text-blue-300 shadow">
+                class="hub-card game-board bg-slate-800 rounded-3xl border-4 border-slate-600 p-3.5 lg:p-4 flex flex-col items-center justify-between text-center no-underline">
+                <div class="hub-preview w-full flex-1 rounded-2xl bg-slate-900/75 border-2 border-slate-700/80 flex items-center justify-center gap-1 lg:gap-1.5 px-2 overflow-hidden mb-3">
+                    <div class="w-8 h-11 lg:w-10 lg:h-14 rounded-xl bg-blue-950/90 border-2 border-blue-500 flex items-center justify-center text-lg lg:text-2xl font-black text-blue-300 shadow shrink-0">
                         3
                     </div>
-                    <span class="text-2xl font-black text-slate-300">+</span>
-                    <div class="w-11 h-14 md:w-12 md:h-16 rounded-xl bg-orange-950/90 border-2 border-orange-500 flex items-center justify-center text-2xl md:text-3xl font-black text-orange-300 shadow">
+                    <span class="text-lg lg:text-2xl font-black text-slate-300">+</span>
+                    <div class="w-8 h-11 lg:w-10 lg:h-14 rounded-xl bg-orange-950/90 border-2 border-orange-500 flex items-center justify-center text-lg lg:text-2xl font-black text-orange-300 shadow shrink-0">
                         5
                     </div>
-                    <span class="text-2xl font-black text-slate-300">=</span>
-                    <div class="w-11 h-14 md:w-12 md:h-16 rounded-xl bg-slate-800 border-2 border-indigo-400/90 flex items-center justify-center text-2xl md:text-3xl font-black text-sky-400 shadow">
+                    <span class="text-lg lg:text-2xl font-black text-slate-300">=</span>
+                    <div class="w-8 h-11 lg:w-10 lg:h-14 rounded-xl bg-slate-800 border-2 border-indigo-400/90 flex items-center justify-center text-lg lg:text-2xl font-black text-sky-400 shadow shrink-0">
                         8
                     </div>
                 </div>
 
                 <div class="mb-3">
-                    <h2 class="text-lg md:text-xl font-black text-white leading-tight">Swap n Add</h2>
-                    <p class="text-xs md:text-sm font-semibold text-indigo-200/80 mt-1">Write &amp; Swap Addition</p>
+                    <h2 class="text-base lg:text-xl font-black text-white leading-tight">Swap n Add</h2>
+                    <p class="text-xs lg:text-sm font-semibold text-indigo-200/80 mt-1">Write &amp; Swap Addition</p>
                 </div>
 
-                <span class="w-full py-2.5 px-5 rounded-full text-sm md:text-base font-black text-white bg-gradient-to-r from-emerald-500 via-indigo-500 to-purple-600 border-2 border-indigo-300/70 shadow-lg flex items-center justify-center gap-1.5">
+                <span class="w-full py-2.5 px-4 rounded-full text-sm lg:text-base font-black text-white bg-gradient-to-r from-emerald-500 via-indigo-500 to-purple-600 border-2 border-indigo-300/70 shadow-lg flex items-center justify-center gap-1.5">
                     Play ➡️
                 </span>
             </a>
 
             <!-- Game 3: PicTalk -->
             <a href="games/pictalk/index.html"
-                class="hub-card game-board bg-slate-800 rounded-3xl border-4 border-slate-600 p-4 md:p-5 flex flex-col items-center justify-between text-center no-underline">
+                class="hub-card game-board bg-slate-800 rounded-3xl border-4 border-slate-600 p-3.5 lg:p-4 flex flex-col items-center justify-between text-center no-underline">
                 <div class="hub-preview w-full flex-1 rounded-2xl bg-slate-900/75 border-2 border-slate-700/80 overflow-hidden mb-3 relative">
                     <img src="games/pictalk/images/park.webp" alt="PicTalk scene preview"
                         class="w-full h-full object-cover" draggable="false">
                 </div>
 
                 <div class="mb-3">
-                    <h2 class="text-lg md:text-xl font-black text-white leading-tight">PicTalk</h2>
-                    <p class="text-xs md:text-sm font-semibold text-indigo-200/80 mt-1">Look, Zoom &amp; Answer</p>
+                    <h2 class="text-base lg:text-xl font-black text-white leading-tight">PicTalk</h2>
+                    <p class="text-xs lg:text-sm font-semibold text-indigo-200/80 mt-1">Look, Zoom &amp; Answer</p>
                 </div>
 
-                <span class="w-full py-2.5 px-5 rounded-full text-sm md:text-base font-black text-white bg-gradient-to-r from-emerald-500 via-indigo-500 to-purple-600 border-2 border-indigo-300/70 shadow-lg flex items-center justify-center gap-1.5">
+                <span class="w-full py-2.5 px-4 rounded-full text-sm lg:text-base font-black text-white bg-gradient-to-r from-emerald-500 via-indigo-500 to-purple-600 border-2 border-indigo-300/70 shadow-lg flex items-center justify-center gap-1.5">
                     Play ➡️
                 </span>
             </a>
 
             <!-- Game 4: Count Up -->
             <a href="games/count-up/index.html"
-                class="hub-card game-board bg-slate-800 rounded-3xl border-4 border-slate-600 p-4 md:p-5 flex flex-col items-center justify-between text-center no-underline">
-                <div class="hub-preview w-full flex-1 rounded-2xl bg-slate-900/75 border-2 border-slate-700/80 flex flex-col items-center justify-center gap-1.5 px-3 overflow-hidden mb-3">
+                class="hub-card game-board bg-slate-800 rounded-3xl border-4 border-slate-600 p-3.5 lg:p-4 flex flex-col items-center justify-between text-center no-underline">
+                <div class="hub-preview w-full flex-1 rounded-2xl bg-slate-900/75 border-2 border-slate-700/80 flex flex-col items-center justify-center gap-1.5 px-2 overflow-hidden mb-3">
                     <div class="px-4 py-0.5 rounded-full bg-slate-800/70 border border-slate-600/50 text-xs font-black text-slate-400 opacity-35 scale-90">
                         24
                     </div>
                     <div class="px-5 py-0.5 rounded-full bg-slate-800/85 border border-indigo-400/50 text-sm font-black text-indigo-300 opacity-65">
                         25
                     </div>
-                    <div class="px-6 py-1.5 rounded-2xl bg-slate-800 border-2 border-slate-500 text-2xl md:text-3xl font-black text-white shadow-lg">
+                    <div class="px-6 py-1.5 rounded-2xl bg-slate-800 border-2 border-slate-500 text-2xl lg:text-3xl font-black text-white shadow-lg">
                         26
                     </div>
                 </div>
 
                 <div class="mb-3">
-                    <h2 class="text-lg md:text-xl font-black text-white leading-tight">Count Up</h2>
-                    <p class="text-xs md:text-sm font-semibold text-indigo-200/80 mt-1">Count 0 to 1000</p>
+                    <h2 class="text-base lg:text-xl font-black text-white leading-tight">Count Up</h2>
+                    <p class="text-xs lg:text-sm font-semibold text-indigo-200/80 mt-1">Count 0 to 1000</p>
                 </div>
 
-                <span class="w-full py-2.5 px-5 rounded-full text-sm md:text-base font-black text-white bg-gradient-to-r from-emerald-500 via-indigo-500 to-purple-600 border-2 border-indigo-300/70 shadow-lg flex items-center justify-center gap-1.5">
+                <span class="w-full py-2.5 px-4 rounded-full text-sm lg:text-base font-black text-white bg-gradient-to-r from-emerald-500 via-indigo-500 to-purple-600 border-2 border-indigo-300/70 shadow-lg flex items-center justify-center gap-1.5">
+                    Play ➡️
+                </span>
+            </a>
+
+            <!-- Game 5: Number Names -->
+            <a href="games/number-names/index.html"
+                class="hub-card game-board bg-slate-800 rounded-3xl border-4 border-slate-600 p-3.5 lg:p-4 flex flex-col items-center justify-between text-center no-underline">
+                <div class="hub-preview w-full flex-1 rounded-2xl bg-slate-900/75 border-2 border-slate-700/80 flex flex-col items-center justify-center gap-1.5 px-2 overflow-hidden mb-3">
+                    <div class="px-4 py-1 rounded-2xl bg-slate-800 border-2 border-sky-400/70 text-xl lg:text-2xl font-black text-sky-300 shadow">
+                        302
+                    </div>
+                    <span class="text-xs font-black text-slate-400">⇅</span>
+                    <div class="px-2.5 py-1 rounded-xl bg-slate-800/90 border border-emerald-400/60 text-[11px] lg:text-xs font-extrabold text-emerald-300 leading-tight text-center">
+                        three hundred and two
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <h2 class="text-base lg:text-xl font-black text-white leading-tight">Number Names</h2>
+                    <p class="text-xs lg:text-sm font-semibold text-indigo-200/80 mt-1">Numbers &amp; Words</p>
+                </div>
+
+                <span class="w-full py-2.5 px-4 rounded-full text-sm lg:text-base font-black text-white bg-gradient-to-r from-emerald-500 via-indigo-500 to-purple-600 border-2 border-indigo-300/70 shadow-lg flex items-center justify-center gap-1.5">
                     Play ➡️
                 </span>
             </a>

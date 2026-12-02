@@ -19,6 +19,10 @@
     animation-delay: 0.18s;
 }
 
+.hub-card:nth-child(5) {
+    animation-delay: 0.24s;
+}
+
 .hub-card:hover {
     transform: translateY(-4px);
     border-color: #818cf8;

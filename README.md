@@ -12,6 +12,8 @@ A unified collection of tactile, distraction-free educational games optimized fo
    - Picture observation and comprehension with a 30-second Look-First countdown, 1.75× double-tap zoom & pan, and one-at-a-time questions.
 4. **Count Up** (`games/count-up/`)
    - Guided counting practice from 0 to 1000 with configurable digit ranges (1/2/3 digits), custom series length, upward fading number trail, and Easy/Medium/Hard checkpoint frequency.
+5. **Number Names** (`games/number-names/`)
+   - 10 alternating rounds of writing number names from numbers (5 rounds) and writing numbers from number names (5 rounds), with configurable 1-digit (`0–9`), 2-digit (`10–99`), and 3-digit (`100–1000`, 1000 included) ranges.
 
 ## Publishing to GitHub Pages
 
