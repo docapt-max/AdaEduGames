@@ -85,8 +85,8 @@
 
 /* Active Center Number Card */
 .active-number-card {
-  width: clamp(230px, 34vw, 350px);
-  height: clamp(148px, 23vh, 210px);
+  width: clamp(210px, 32vw, 320px);
+  height: clamp(104px, 16vh, 152px);
   transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
 }
 
@@ -116,7 +116,7 @@
 }
 
 .count-number-display {
-  font-size: clamp(3.6rem, 9vw, 6.2rem);
+  font-size: clamp(2.8rem, 7.2vw, 4.75rem);
   font-weight: 900;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   font-variant-numeric: tabular-nums;
@@ -222,4 +222,100 @@
 
 .animate-popIn {
   animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+}
+
+/* Handwriting Canvas Box (Matches Swap n Add) */
+#clearCanvasBtn:disabled,
+#canvasSubmitBtn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.drawing-panel {
+  /* Instant width updates when digit count changes (e.g. 99 -> 100) */
+}
+
+.canvas-container {
+  height: clamp(160px, 26vh, 230px);
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.write-canvas {
+  display: block;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.canvas-dividers {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.canvas-divider {
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  width: 0;
+  border-left: 2px dotted rgba(129, 140, 248, 0.35);
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+/* Feedback Pill */
+.feedback-pill {
+  padding: 4px 16px;
+  border-radius: 9999px;
+  font-size: clamp(0.88rem, 1.4vw, 1.05rem);
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.feedback-pill--correct {
+  background: rgba(16, 185, 129, 0.2);
+  color: #34d399;
+  border: 2px solid rgba(52, 211, 153, 0.6);
+  box-shadow: 0 0 18px rgba(16, 185, 129, 0.35);
+}
+
+.feedback-pill--wrong {
+  background: rgba(244, 63, 94, 0.2);
+  color: #fda4af;
+  border: 2px solid rgba(251, 113, 133, 0.6);
+  box-shadow: 0 0 18px rgba(244, 63, 94, 0.35);
+}
+
+/* Overlay Next Button (Matches Swap n Add & Greater or Lesser) */
+#next-btn {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translate(-50%, 0);
+  z-index: 50;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.15s ease;
+}
+
+#next-btn:hover {
+  transform: translate(-50%, -2px) scale(1.03);
+}
+
+#next-btn:active {
+  transform: translate(-50%, 0) scale(0.95);
+}
+
+@media (min-width: 768px) and (orientation: landscape) {
+  #next-btn {
+    bottom: 24px;
+  }
 }

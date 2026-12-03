@@ -557,6 +557,7 @@ button, .chip-btn, .setting-pill, #btn-clear-canvas, #btn-submit-canvas, #lvl-bt
     position: fixed !important;
     z-index: 9999 !important;
     pointer-events: none !important;
+    transition: none !important;
     will-change: transform;
     box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65), 0 0 28px rgba(99, 102, 241, 0.85) !important;
 }

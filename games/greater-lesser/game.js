@@ -15,6 +15,9 @@ let lastLessOnTop = null;
 let samePositionStreak = 0;
 let isAnsweringBlocked = false;
 let isWaitingForNext = false;
+let roundGeneration = 0;
+let nextPromptTimer = null;
+let activeChipFlightCancel = null;
 
 // Level 0 Variables & Settings (Default: Big & Small Mode)
 const level0Settings = {
@@ -687,8 +690,34 @@ function getShapeSizes(lvl = currentLevel, shapeType = null) {
     return { bigSize, smallSize };
 }
 
+function clearPendingRoundTimers() {
+    if (nextPromptTimer !== null) {
+        clearTimeout(nextPromptTimer);
+        nextPromptTimer = null;
+    }
+    if (typeof activeChipFlightCancel === 'function') {
+        activeChipFlightCancel();
+        activeChipFlightCancel = null;
+    }
+}
+
+function scheduleNextPrompt(delayMs = 450) {
+    if (nextPromptTimer !== null) {
+        clearTimeout(nextPromptTimer);
+    }
+    const gen = roundGeneration;
+    nextPromptTimer = setTimeout(() => {
+        nextPromptTimer = null;
+        if (gen !== roundGeneration) return;
+        showNextPrompt();
+    }, delayMs);
+}
+
 // Initialize / Start Game
 function startGame() {
+    roundGeneration += 1;
+    clearPendingRoundTimers();
+
     currentAttempt = 0;
     score = 0;
     wrongAnswers = 0;
@@ -709,7 +738,9 @@ function startGame() {
     // Reset Next Button & Scoreboard Tap State
     const nextBtn = document.getElementById('next-btn');
     if (nextBtn) {
+        nextBtn.classList.add('hidden');
         nextBtn.style.display = 'none';
+        nextBtn.style.animation = 'none';
     }
     if (scoreboard) {
         scoreboard.classList.remove('scoreboard-active-tap');
@@ -845,6 +876,9 @@ function startGame() {
 
 // Setup a new round for the active level
 function nextRound() {
+    roundGeneration += 1;
+    clearPendingRoundTimers();
+
     leftContainer.innerHTML = '';
     rightContainer.innerHTML = '';
     leftContainer.onclick = null;
@@ -1082,40 +1116,74 @@ function animateChipFlight(sourceEl, targetEl, flyingEl, onComplete) {
     const dx = endX - startX;
     const dy = endY - startY;
 
+    if (!Number.isFinite(dx) || !Number.isFinite(dy)) {
+        isChipAnimating = false;
+        onComplete();
+        return;
+    }
+
     flyingEl.style.left = `${startX}px`;
     flyingEl.style.top = `${startY}px`;
     flyingEl.style.transform = 'translate3d(-50%, -50%, 0) scale(1)';
     document.body.appendChild(flyingEl);
 
+    const flightGen = roundGeneration;
     let finished = false;
-    const cleanup = () => {
+    let fallbackTimer = null;
+    let anim = null;
+
+    const cleanup = (cancelledByRoundChange = false) => {
         if (finished) return;
         finished = true;
+        if (fallbackTimer !== null) {
+            clearTimeout(fallbackTimer);
+            fallbackTimer = null;
+        }
+        if (activeChipFlightCancel === cancelFlight) {
+            activeChipFlightCancel = null;
+        }
         flyingEl.remove();
         isChipAnimating = false;
-        onComplete();
+        if (!cancelledByRoundChange && flightGen === roundGeneration) {
+            onComplete();
+        }
     };
 
-    const anim = flyingEl.animate(
-        [
-            { transform: 'translate3d(-50%, -50%, 0) scale(1)' },
-            { offset: 0.35, transform: `translate3d(calc(-50% + ${dx * 0.38}px), calc(-50% + ${dy * 0.38 - 16}px), 0) scale(1.16)` },
-            { transform: `translate3d(calc(-50% + ${dx}px), calc(-50% + ${dy}px), 0) scale(1)` }
-        ],
-        {
-            duration: 420,
-            easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-            fill: 'forwards'
+    const cancelFlight = () => {
+        if (anim && typeof anim.cancel === 'function') {
+            try { anim.cancel(); } catch (_) {}
         }
-    );
+        cleanup(true);
+    };
+    activeChipFlightCancel = cancelFlight;
 
-    anim.onfinish = cleanup;
-    anim.oncancel = cleanup;
-    setTimeout(cleanup, 500);
+    fallbackTimer = setTimeout(() => cleanup(false), 500);
+
+    try {
+        anim = flyingEl.animate(
+            [
+                { transform: 'translate3d(-50%, -50%, 0) scale(1)' },
+                { offset: 0.35, transform: `translate3d(calc(-50% + ${dx * 0.38}px), calc(-50% + ${dy * 0.38 - 16}px), 0) scale(1.16)` },
+                { transform: `translate3d(calc(-50% + ${dx}px), calc(-50% + ${dy}px), 0) scale(1)` }
+            ],
+            {
+                duration: 420,
+                easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                fill: 'forwards'
+            }
+        );
+        anim.onfinish = () => cleanup(false);
+        anim.oncancel = () => cleanup(flightGen !== roundGeneration);
+    } catch (_) {
+        cleanup(false);
+    }
 }
 
 function placeChipInBox(side, chipType) {
-    if (isAnsweringBlocked) return;
+    if (isAnsweringBlocked) {
+        updateDockChipsUI();
+        return;
+    }
 
     const otherSide = side === 'left' ? 'right' : 'left';
     if (placedChips[otherSide] === chipType) {
@@ -1274,9 +1342,7 @@ function checkLevel0Answer() {
     updateLivesUI(!isCorrect);
     currentAttempt++;
 
-    setTimeout(() => {
-        showNextPrompt();
-    }, 450);
+    scheduleNextPrompt(450);
 }
 
 // Level 0 Greater-Lesser Mode Helpers (Tap Start Symbol -> Tap Center Destination)
@@ -1374,9 +1440,7 @@ function checkLevel0SignAnswer() {
     updateLivesUI(!isCorrect);
     currentAttempt++;
 
-    setTimeout(() => {
-        showNextPrompt();
-    }, 450);
+    scheduleNextPrompt(450);
 }
 
 // Level 0.5 Target state
@@ -1456,9 +1520,7 @@ function handleLevel05Guess(symbol) {
     updateLivesUI(!isCorrect);
     currentAttempt++;
 
-    setTimeout(() => {
-        showNextPrompt();
-    }, 450);
+    scheduleNextPrompt(450);
 }
 
 // Setup Level 1: Quantities / Numbers (1 Digit: Vertical one.png Stack | 2 or 3 Digits: Number Only)
@@ -1728,9 +1790,7 @@ function handleLevel1Guess(operator) {
     currentAttempt++;
 
     // Pause and wait for child to reflect instead of auto-advancing
-    setTimeout(() => {
-        showNextPrompt();
-    }, 450);
+    scheduleNextPrompt(450);
 }
 
 // Handle Level 2 Chip Tap ("bigger" or "smaller")
@@ -1785,9 +1845,7 @@ function handleLevel2Guess(choice, targetChoice, chipBtn) {
     currentAttempt++;
 
     // Pause and wait for child to reflect instead of auto-advancing
-    setTimeout(() => {
-        showNextPrompt();
-    }, 450);
+    scheduleNextPrompt(450);
 }
 
 // Show Next prompt button and activate scoreboard tap for reflection
@@ -1795,7 +1853,10 @@ function showNextPrompt() {
     isWaitingForNext = true;
     const nextBtn = document.getElementById('next-btn');
     if (nextBtn) {
+        nextBtn.classList.remove('hidden');
         nextBtn.style.display = 'inline-flex';
+        nextBtn.style.animation = 'none';
+        void nextBtn.offsetWidth;
         nextBtn.style.animation = 'overlayPopIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards';
         if (wrongAnswers >= MAX_WRONG_ANSWERS || currentAttempt >= MAX_ATTEMPTS) {
             nextBtn.innerHTML = 'See Results 🎉';
@@ -1812,10 +1873,13 @@ function showNextPrompt() {
 function goToNextRound() {
     if (!isWaitingForNext) return;
     isWaitingForNext = false;
+    clearPendingRoundTimers();
 
     const nextBtn = document.getElementById('next-btn');
     if (nextBtn) {
+        nextBtn.classList.add('hidden');
         nextBtn.style.display = 'none';
+        nextBtn.style.animation = 'none';
     }
     if (scoreboard) {
         scoreboard.classList.remove('scoreboard-active-tap');
@@ -1892,9 +1956,15 @@ function updateLivesUI(justLostLife = false) {
 
 // Show Game Over modal centered over play area
 function endGame(isThreeStrikes = false) {
+    roundGeneration += 1;
+    clearPendingRoundTimers();
     isWaitingForNext = false;
     const nextBtn = document.getElementById('next-btn');
-    if (nextBtn) nextBtn.style.display = 'none';
+    if (nextBtn) {
+        nextBtn.classList.add('hidden');
+        nextBtn.style.display = 'none';
+        nextBtn.style.animation = 'none';
+    }
     if (scoreboard) scoreboard.classList.remove('scoreboard-active-tap');
 
     if (chipsContainer) chipsContainer.style.display = 'none';

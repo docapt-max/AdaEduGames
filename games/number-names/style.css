@@ -187,3 +187,47 @@
 .animate-popIn {
   animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
 }
+
+/* Scoreboard Shape Markers (Circle = Name the Number, Diamond = Write the Number) */
+.round-marker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  transition: transform 0.2s ease, opacity 0.2s ease, filter 0.2s ease;
+}
+
+@media (min-width: 768px) {
+  .round-marker {
+    width: 26px;
+    height: 26px;
+  }
+}
+
+.round-marker svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.round-marker--pending {
+  opacity: 0.42;
+}
+
+.round-marker--current {
+  opacity: 1;
+  transform: scale(1.16);
+  filter: drop-shadow(0 0 6px rgba(129, 140, 248, 0.75));
+}
+
+.round-marker--correct {
+  opacity: 1;
+  filter: drop-shadow(0 0 6px rgba(16, 185, 129, 0.55));
+}
+
+.round-marker--wrong {
+  opacity: 1;
+  filter: drop-shadow(0 0 6px rgba(244, 63, 94, 0.55));
+}

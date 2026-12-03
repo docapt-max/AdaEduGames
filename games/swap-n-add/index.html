@@ -96,7 +96,7 @@
     </div>
 
     <!-- Palm-Safe Handwriting Canvas Section -->
-    <div id="drawPanel" class="drawing-panel w-full max-w-[720px] flex flex-col items-center" role="region" aria-label="Handwriting canvas">
+    <div id="drawPanel" class="drawing-panel w-full max-w-[432px] flex flex-col items-center" role="region" aria-label="Handwriting canvas">
       <!-- Action Bar Strictly ABOVE Canvas (Matches GreaterthanLesserthanGame) -->
       <div class="w-full flex items-center justify-between gap-3 mb-2.5 select-none px-1">
         <div class="flex items-center gap-2 bg-slate-800/90 py-1.5 px-3.5 rounded-full border border-slate-600 shadow-sm" title="Number read">
@@ -121,7 +121,6 @@
       <div id="canvasCard"
         class="canvas-container relative w-full bg-slate-800/95 rounded-2xl border-4 border-indigo-400/90 shadow-[0_4px_20px_rgba(0,0,0,0.5),0_0_15px_rgba(99,102,241,0.3)] overflow-hidden transition-all">
         <canvas id="writeCanvas" class="write-canvas relative z-10 w-full h-full cursor-crosshair"></canvas>
-        <div class="canvas-guideline" aria-hidden="true"></div>
         <div class="canvas-divider" aria-hidden="true"></div>
         <div id="canvasPlaceholder" class="canvas-placeholder"></div>
       </div>

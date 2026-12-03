@@ -12,11 +12,28 @@ const TENS = [
   '', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'
 ];
 
+const LEVELS_BY_DIGITS = {
+  1: [],
+  2: [
+    { id: '10', label: '10 Multiple', sub: '10, 20, 30…' },
+    { id: '5', label: '5 Multiple', sub: '10, 15, 20…' },
+    { id: 'all', label: 'All', sub: '10 to 99' }
+  ],
+  3: [
+    { id: '100', label: '100 Multiple', sub: '100, 200…' },
+    { id: '10', label: '10 Multiple', sub: '100, 110…' },
+    { id: '5', label: '5 Multiple', sub: '100, 105…' },
+    { id: 'all', label: 'All', sub: '100 to 1000' }
+  ]
+};
+
 const settings = {
-  digits: 3 // 1 (0..9), 2 (10..99), 3 (100..1000)
+  digits: 3,    // 1 (0..9), 2 (10..99), 3 (100..1000)
+  level: 'all'  // 2 digits: '10'|'5'|'all'; 3 digits: '100'|'10'|'5'|'all'
 };
 
 let pendingDigits = 3;
+let pendingLevel = 'all';
 
 // Game Session State
 let rounds = [];          // [{ num: number, words: string, mode: 'num-to-word' | 'word-to-num' }]
@@ -39,6 +56,8 @@ const btnWrongEl = document.getElementById('btn-wrong');
 
 const settingsModalEl = document.getElementById('settings-modal');
 const settingsHintEl = document.getElementById('settings-hint');
+const levelSettingGroupEl = document.getElementById('level-setting-group');
+const levelOptionsGridEl = document.getElementById('level-options-grid');
 
 // Convert 0..1000 to English number words (e.g. 302 -> "three hundred and two")
 function numberToWords(n) {
@@ -69,6 +88,46 @@ function randomInt(min, max) {
   return Math.floor(Math.random() * (max - min + 1)) + min;
 }
 
+function normalizeLevelForDigits(digits, level) {
+  const levels = LEVELS_BY_DIGITS[digits] || [];
+  if (levels.length === 0) return 'all';
+  const validIds = levels.map((l) => l.id);
+  if (validIds.includes(level)) return level;
+  if (digits === 2 && level === '100') return '10';
+  return validIds[validIds.length - 1];
+}
+
+function getLevelConfig(digits, level) {
+  const levels = LEVELS_BY_DIGITS[digits] || [];
+  return levels.find((l) => l.id === level) || null;
+}
+
+function getNumberPool(digits, level) {
+  const { min, max } = getRangeForDigits(digits);
+  let step = 1;
+  if (digits > 1) {
+    if (level === '100') step = 100;
+    else if (level === '10') step = 10;
+    else if (level === '5') step = 5;
+  }
+  const pool = [];
+  for (let n = min; n <= max; n += 1) {
+    if (n % step === 0) {
+      pool.push(n);
+    }
+  }
+  return pool;
+}
+
+function shuffleArray(items) {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
 // Persistent Settings
 function loadSettings() {
   try {
@@ -76,34 +135,46 @@ function loadSettings() {
     if ([1, 2, 3].includes(savedDigits)) {
       settings.digits = savedDigits;
     }
+    const savedLevel = localStorage.getItem('number_names_level');
+    if (savedLevel) {
+      settings.level = normalizeLevelForDigits(settings.digits, savedLevel);
+    }
   } catch (e) {
     console.warn('Could not load Number Names settings', e);
   }
   pendingDigits = settings.digits;
+  pendingLevel = settings.level;
 }
 
 function saveSettings() {
   try {
     localStorage.setItem('number_names_digits', String(settings.digits));
+    localStorage.setItem('number_names_level', settings.level);
   } catch (e) {
     console.warn('Could not save Number Names settings', e);
   }
 }
 
-// Generate 10 unique numbers and alternate modes (5 Number->Name, 5 Name->Number)
-function buildRounds(digits) {
-  const { min, max } = getRangeForDigits(digits);
-  const picked = new Set();
+// Generate 10 rounds and alternate modes (5 Number->Name, 5 Name->Number)
+function buildRounds(digits, level) {
+  const shuffledPool = shuffleArray(getNumberPool(digits, level));
+  let nums;
 
-  while (picked.size < TOTAL_ROUNDS) {
-    picked.add(randomInt(min, max));
-  }
-
-  // Shuffle picked numbers cleanly (Fisher-Yates)
-  const nums = Array.from(picked);
-  for (let i = nums.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [nums[i], nums[j]] = [nums[j], nums[i]];
+  if (shuffledPool.length >= TOTAL_ROUNDS) {
+    nums = shuffledPool.slice(0, TOTAL_ROUNDS);
+  } else {
+    // Pool has fewer than 10 items (e.g. 2-digit multiples of 10 has 9 numbers: 10..90).
+    // Include every number once, then fill remaining slots without adjacent repeats.
+    nums = [...shuffledPool];
+    while (nums.length < TOTAL_ROUNDS) {
+      const targetParity = nums.length % 2;
+      const candidates = nums
+        .map((val, idx) => ({ val, idx }))
+        .filter(({ val, idx }) => val !== nums[nums.length - 1] && idx % 2 !== targetParity);
+      const fallback = shuffledPool.filter((val) => val !== nums[nums.length - 1]);
+      const pickFrom = candidates.length > 0 ? candidates.map((c) => c.val) : fallback;
+      nums.push(pickFrom[randomInt(0, pickFrom.length - 1)]);
+    }
   }
 
   return nums.map((num, idx) => ({
@@ -118,7 +189,7 @@ function startGame() {
   const existingModal = document.getElementById('game-over-modal');
   if (existingModal) existingModal.remove();
 
-  rounds = buildRounds(settings.digits);
+  rounds = buildRounds(settings.digits, settings.level);
   currentRoundIdx = 0;
   roundResults = [];
   phase = 'AWAITING_GRADE';
@@ -131,12 +202,13 @@ function startGame() {
 
 function updateModePill() {
   if (!modePillEl) return;
-  const label = settings.digits === 1
-    ? '1 Digit (0–9)'
-    : settings.digits === 2
-      ? '2 Digits (10–99)'
-      : '3 Digits (100–1000)';
-  modePillEl.textContent = label;
+  if (settings.digits === 1) {
+    modePillEl.textContent = '1 Digit (0–9)';
+    return;
+  }
+  const digitLabel = settings.digits === 2 ? '2 Digits' : '3 Digits';
+  const levelCfg = getLevelConfig(settings.digits, settings.level);
+  modePillEl.textContent = levelCfg ? `${digitLabel} • ${levelCfg.label}` : digitLabel;
 }
 
 function renderRound(animate = true) {
@@ -218,18 +290,53 @@ function updateControlsUI() {
   }
 }
 
+function createRoundMarkerSvg(mode, status) {
+  const palette = {
+    correct: { fill: '#10b981', stroke: '#6ee7b7', strokeWidth: '1.8' },
+    wrong: { fill: '#f43f5e', stroke: '#fda4af', strokeWidth: '1.8' },
+    current: { fill: 'rgba(99, 102, 241, 0.38)', stroke: '#a5b4fc', strokeWidth: '2.2' },
+    pending: { fill: 'rgba(148, 163, 184, 0.2)', stroke: 'rgba(226, 232, 240, 0.55)', strokeWidth: '1.8' }
+  }[status];
+
+  const isCircle = mode === 'num-to-word';
+  const outerShape = isCircle
+    ? `<circle cx="12" cy="12" r="9.5" fill="${palette.fill}" stroke="${palette.stroke}" stroke-width="${palette.strokeWidth}" />`
+    : `<polygon points="12,1.3 22.7,12 12,22.7 1.3,12" fill="${palette.fill}" stroke="${palette.stroke}" stroke-width="${palette.strokeWidth}" stroke-linejoin="round" />`;
+
+  let innerMark = '';
+  if (status === 'correct') {
+    innerMark = isCircle
+      ? '<path d="M7.5 12.2 L10.6 15.3 L16.8 8.8" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />'
+      : '<path d="M8.1 12.3 L10.7 14.9 L15.9 9.4" fill="none" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" />';
+  } else if (status === 'wrong') {
+    innerMark = isCircle
+      ? '<path d="M8.6 8.6 L15.4 15.4 M15.4 8.6 L8.6 15.4" fill="none" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" />'
+      : '<path d="M9.1 9.1 L14.9 14.9 M14.9 9.1 L9.1 14.9" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" />';
+  }
+
+  return `<svg viewBox="0 0 24 24" aria-hidden="true">${outerShape}${innerMark}</svg>`;
+}
+
 function updateScoreboardUI() {
   if (!scoreboardEl) return;
   scoreboardEl.innerHTML = '';
 
   for (let i = 0; i < TOTAL_ROUNDS; i += 1) {
-    const marker = document.createElement('span');
+    const round = rounds[i];
+    const mode = round ? round.mode : (i % 2 === 0 ? 'num-to-word' : 'word-to-num');
+    let status = 'pending';
     if (i < roundResults.length) {
-      marker.innerText = roundResults[i] ? '✅' : '❌';
-    } else {
-      marker.innerText = '⚪';
-      marker.style.opacity = (i === currentRoundIdx && phase !== 'GAME_OVER') ? '0.85' : '0.3';
+      status = roundResults[i] ? 'correct' : 'wrong';
+    } else if (i === currentRoundIdx && phase !== 'GAME_OVER') {
+      status = 'current';
     }
+
+    const marker = document.createElement('span');
+    marker.className = `round-marker round-marker--${status}`;
+    const modeLabel = mode === 'num-to-word' ? 'Name the number' : 'Write the number';
+    marker.title = `Round ${i + 1}: ${modeLabel}`;
+    marker.setAttribute('aria-label', `Round ${i + 1}: ${modeLabel}, ${status}`);
+    marker.innerHTML = createRoundMarkerSvg(mode, status);
     scoreboardEl.appendChild(marker);
   }
 }
@@ -331,6 +438,7 @@ function endGame() {
 // Settings Modal Handlers
 function openSettingsModal() {
   pendingDigits = settings.digits;
+  pendingLevel = normalizeLevelForDigits(pendingDigits, settings.level);
   updateSettingsUI();
   if (settingsModalEl) {
     settingsModalEl.classList.remove('hidden');
@@ -345,16 +453,28 @@ function closeSettingsModal() {
 
 function selectDigitSetting(d) {
   pendingDigits = d;
+  if (d > 1) {
+    pendingLevel = normalizeLevelForDigits(d, pendingLevel);
+  }
   updateSettingsUI();
 }
 
-function getSettingsHintText(digits) {
+function selectLevelSetting(levelId) {
+  pendingLevel = levelId;
+  updateSettingsUI();
+}
+
+function getSettingsHintText(digits, level) {
   const rangeStr = digits === 1
     ? '0 to 9'
     : digits === 2
       ? '10 to 99'
       : '100 to 1000 (1000 included)';
-  return `🔢 <b>${digits} Digit${digits > 1 ? 's' : ''}</b> (${rangeStr})<br>10 alternating rounds: 5 write-the-name &amp; 5 write-the-number.`;
+  const levelCfg = getLevelConfig(digits, level);
+  const levelLine = levelCfg
+    ? ` • <b>${levelCfg.label}</b> (${levelCfg.sub})`
+    : ' • No sub-levels';
+  return `🔢 <b>${digits} Digit${digits > 1 ? 's' : ''}</b> (${rangeStr})${levelLine}<br>10 alternating rounds: 5 circles (name the number) &amp; 5 diamonds (write the number).`;
 }
 
 function updateSettingsUI() {
@@ -365,13 +485,39 @@ function updateSettingsUI() {
     }
   });
 
+  const levels = LEVELS_BY_DIGITS[pendingDigits] || [];
+  if (levelSettingGroupEl && levelOptionsGridEl) {
+    if (levels.length === 0) {
+      levelSettingGroupEl.classList.add('hidden');
+      levelOptionsGridEl.innerHTML = '';
+    } else {
+      levelSettingGroupEl.classList.remove('hidden');
+      levelOptionsGridEl.className = `grid gap-2 ${levels.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`;
+      levelOptionsGridEl.innerHTML = '';
+
+      levels.forEach((lvl) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = `opt-level-${lvl.id}`;
+        btn.className = `setting-pill flex flex-col items-center justify-center py-2.5 px-2 rounded-2xl border-2 transition-all cursor-pointer${pendingLevel === lvl.id ? ' setting-pill-active' : ''}`;
+        btn.onclick = () => selectLevelSetting(lvl.id);
+        btn.innerHTML = `
+          <span class="text-sm font-black">${lvl.label}</span>
+          <span class="text-[11px] text-indigo-200/80 font-medium mt-0.5">${lvl.sub}</span>
+        `;
+        levelOptionsGridEl.appendChild(btn);
+      });
+    }
+  }
+
   if (settingsHintEl) {
-    settingsHintEl.innerHTML = getSettingsHintText(pendingDigits);
+    settingsHintEl.innerHTML = getSettingsHintText(pendingDigits, pendingLevel);
   }
 }
 
 function saveAndApplySettings() {
   settings.digits = pendingDigits;
+  settings.level = normalizeLevelForDigits(pendingDigits, pendingLevel);
   saveSettings();
   closeSettingsModal();
   startGame();

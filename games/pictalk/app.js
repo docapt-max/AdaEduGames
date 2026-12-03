@@ -81,7 +81,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let currentSceneIndex = -1;
   let currentQuestions = [];
   let currentQuestionIndex = -1; // -1 = Look-First mode
-  let isSheetCollapsed = false;
+  let isSheetOpen = false;
 
   // Zoom & Pan state
   let isZoomed = false;
@@ -109,6 +109,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const resetPanBtn = document.getElementById("reset-pan-btn");
 
   const questionPanel = document.getElementById("question-panel");
+  const sheetHeader = document.getElementById("sheet-header");
+  const sheetPullChip = document.getElementById("sheet-pull-chip");
   const sheetToggleBtn = document.getElementById("sheet-toggle-btn");
   const sheetHandleBtn = document.getElementById("sheet-handle-btn");
 
@@ -168,13 +170,17 @@ document.addEventListener("DOMContentLoaded", () => {
     return copy.slice(0, Math.min(count, copy.length));
   }
 
-  function setSheetCollapsed(collapsed) {
-    isSheetCollapsed = collapsed;
+  function setSheetOpen(open) {
+    isSheetOpen = Boolean(open);
     if (questionPanel) {
-      questionPanel.classList.toggle("is-collapsed", collapsed);
+      questionPanel.classList.toggle("is-closed", !isSheetOpen);
+      questionPanel.setAttribute("aria-hidden", String(!isSheetOpen));
+    }
+    if (sheetPullChip) {
+      sheetPullChip.classList.toggle("is-hidden", isSheetOpen);
     }
     if (sheetToggleBtn) {
-      sheetToggleBtn.textContent = collapsed ? "Show ⌃" : "Hide ⌄";
+      sheetToggleBtn.textContent = isSheetOpen ? "Hide ⌄" : "Show ⌃";
     }
     if (isZoomed) {
       window.requestAnimationFrame(() => applyImageTransform());
@@ -193,7 +199,7 @@ document.addEventListener("DOMContentLoaded", () => {
       sceneBadge.textContent = scene.title || "PicTalk";
     }
 
-    setSheetCollapsed(false);
+    setSheetOpen(false);
     resetZoom();
     showLookFirstMode();
   }
@@ -242,7 +248,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // 3. One-at-a-Time Question Card in Bottom Sheet
   function startQuestions() {
     stopCountdown();
-    setSheetCollapsed(false);
+    setSheetOpen(true);
     currentQuestionIndex = 0;
     renderCurrentQuestion();
   }
@@ -291,7 +297,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const total = currentQuestions.length;
     if (currentQuestionIndex < total - 1) {
       currentQuestionIndex += 1;
-      setSheetCollapsed(false);
+      setSheetOpen(true);
       renderCurrentQuestion();
     }
   }
@@ -299,7 +305,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function showPrevQuestion() {
     if (currentQuestionIndex > 0) {
       currentQuestionIndex -= 1;
-      setSheetCollapsed(false);
+      setSheetOpen(true);
       renderCurrentQuestion();
     }
   }
@@ -358,14 +364,75 @@ document.addEventListener("DOMContentLoaded", () => {
 
     if (sheetToggleBtn) {
       sheetToggleBtn.addEventListener("click", () => {
-        setSheetCollapsed(!isSheetCollapsed);
+        setSheetOpen(!isSheetOpen);
       });
     }
 
     if (sheetHandleBtn) {
       sheetHandleBtn.addEventListener("click", () => {
-        setSheetCollapsed(!isSheetCollapsed);
+        setSheetOpen(!isSheetOpen);
       });
+    }
+
+    // Middle-bottom arrow chip: swipe up (or tap) to open bottom sheet
+    if (sheetPullChip) {
+      let pullStartY = 0;
+      let pullTracking = false;
+
+      sheetPullChip.addEventListener("pointerdown", (e) => {
+        e.stopPropagation();
+        pullStartY = e.clientY;
+        pullTracking = true;
+        try { sheetPullChip.setPointerCapture(e.pointerId); } catch (_) {}
+      });
+
+      sheetPullChip.addEventListener("pointermove", (e) => {
+        if (!pullTracking) return;
+        const dy = pullStartY - e.clientY; // positive = swipe up
+        if (dy >= 18) {
+          pullTracking = false;
+          setSheetOpen(true);
+        }
+      });
+
+      const endPull = () => {
+        pullTracking = false;
+      };
+      sheetPullChip.addEventListener("pointerup", endPull);
+      sheetPullChip.addEventListener("pointercancel", endPull);
+
+      sheetPullChip.addEventListener("click", (e) => {
+        e.stopPropagation();
+        setSheetOpen(true);
+      });
+    }
+
+    // Swipe down on bottom sheet header to close it
+    if (sheetHeader) {
+      let closeStartY = 0;
+      let closeTracking = false;
+
+      sheetHeader.addEventListener("pointerdown", (e) => {
+        if (!isSheetOpen) return;
+        if (e.target.closest("a, button") && !e.target.closest("#sheet-handle-btn")) return;
+        closeStartY = e.clientY;
+        closeTracking = true;
+      });
+
+      sheetHeader.addEventListener("pointermove", (e) => {
+        if (!closeTracking) return;
+        const dy = e.clientY - closeStartY; // positive = swipe down
+        if (dy >= 28) {
+          closeTracking = false;
+          setSheetOpen(false);
+        }
+      });
+
+      const endClose = () => {
+        closeTracking = false;
+      };
+      sheetHeader.addEventListener("pointerup", endClose);
+      sheetHeader.addEventListener("pointercancel", endClose);
     }
 
     timerToggleBtn.addEventListener("click", () => {
@@ -381,9 +448,21 @@ document.addEventListener("DOMContentLoaded", () => {
       resetZoom();
     });
 
+    let edgeSwipeStartY = 0;
+    let edgeSwipeTracking = false;
+
     imageContainer.addEventListener("pointerdown", (e) => {
-      if (e.target.closest("#reset-pan-btn")) return;
-      if (!isZoomed) return;
+      if (e.target.closest("#reset-pan-btn, #sheet-pull-chip")) return;
+
+      if (!isZoomed) {
+        const rect = imageContainer.getBoundingClientRect();
+        if (!isSheetOpen && e.clientY >= rect.bottom - 56) {
+          edgeSwipeStartY = e.clientY;
+          edgeSwipeTracking = true;
+        }
+        return;
+      }
+
       isDragging = true;
       dragMoved = false;
       dragStartX = e.clientX;
@@ -395,6 +474,14 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     imageContainer.addEventListener("pointermove", (e) => {
+      if (edgeSwipeTracking && !isZoomed && !isSheetOpen) {
+        if (edgeSwipeStartY - e.clientY >= 24) {
+          edgeSwipeTracking = false;
+          dragMoved = true;
+          setSheetOpen(true);
+        }
+        return;
+      }
       if (!isDragging || !isZoomed) return;
       const dx = e.clientX - dragStartX;
       const dy = e.clientY - dragStartY;
@@ -407,6 +494,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     function endDrag() {
+      edgeSwipeTracking = false;
       if (!isDragging) return;
       isDragging = false;
       imageContainer.classList.remove("dragging");
@@ -416,14 +504,9 @@ document.addEventListener("DOMContentLoaded", () => {
     imageContainer.addEventListener("pointercancel", endDrag);
 
     imageContainer.addEventListener("click", (e) => {
-      if (e.target.closest("#reset-pan-btn")) return;
+      if (e.target.closest("#reset-pan-btn, #sheet-pull-chip")) return;
       if (dragMoved) {
         dragMoved = false;
-        return;
-      }
-
-      if (currentQuestionIndex === -1) {
-        startQuestions();
         return;
       }
 

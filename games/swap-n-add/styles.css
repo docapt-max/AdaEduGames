@@ -95,27 +95,6 @@
   user-select: none;
 }
 
-.canvas-guideline {
-  position: absolute;
-  left: 14px;
-  right: 14px;
-  top: 50%;
-  height: 1px;
-  border-top: 1.5px dashed rgba(148, 163, 184, 0.16);
-  pointer-events: none;
-}
-
-.canvas-guideline::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: clamp(36px, 5.5vh, 54px);
-  height: 1.5px;
-  background: rgba(148, 163, 184, 0.18);
-  pointer-events: none;
-}
-
 .canvas-divider {
   position: absolute;
   left: 50%;

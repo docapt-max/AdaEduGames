@@ -1,9 +1,9 @@
-// Count Up Game — Counting 0 to 1000
-// Matches GreaterthanLesserthanGame design philosophy
+// Count Up Game — Counting 0 to 1000 with Handwriting Recognition
+// Harmonized with Swap n Add & Greater or Lesser Design System
 
 const settings = {
-  digits: 1,        // 1 (0..10), 2 (10..100), 3 (100..1000)
-  seriesLength: 10, // Default 10
+  digits: 1,         // 1 (0..10), 2 (10..100), 3 (100..1000)
+  seriesLength: 10,  // Default 10
   difficulty: 'easy' // 'easy', 'medium', 'hard'
 };
 
@@ -14,10 +14,13 @@ let pendingDifficulty = 'easy';
 // Game Session State
 let startNumber = 0;
 let currentStep = 0;      // 0 = initial anchor number; 1..seriesLength = child answers
-let phase = 'AWAITING_NEXT'; // 'AWAITING_NEXT' | 'AWAITING_GRADE' | 'TRANSITIONING' | 'GAME_OVER'
+let phase = 'AWAITING_NEXT'; // 'AWAITING_NEXT' | 'AWAITING_ANSWER' | 'TRANSITIONING' | 'GAME_OVER'
 let visibleIndices = new Set();
 let stepResults = [];     // Array of true/false for steps 1..seriesLength
 let trailHistory = [];    // Past steps pushed upward as numbers advance
+let recognizedAnswer = '';
+let activeBoxCount = 2;
+let nextPromptTimer = null;
 
 // DOM Elements
 const scoreboardEl = document.getElementById('scoreboard');
@@ -28,10 +31,14 @@ const activeCardEl = document.getElementById('active-card');
 const activeDisplayEl = document.getElementById('active-number-display');
 const peekBtnEl = document.getElementById('peek-btn');
 const turnPromptEl = document.getElementById('turn-prompt');
-const btnNextEl = document.getElementById('btn-next');
-const btnCorrectEl = document.getElementById('btn-correct');
-const btnWrongEl = document.getElementById('btn-wrong');
-const playAreaEl = document.getElementById('play-area');
+const drawPanelEl = document.getElementById('drawPanel');
+const canvasCardEl = document.getElementById('canvasCard');
+const writeCanvasEl = document.getElementById('writeCanvas');
+const canvasDividersEl = document.getElementById('canvasDividers');
+const recognizedValueEl = document.getElementById('recognizedValue');
+const clearCanvasBtnEl = document.getElementById('clearCanvasBtn');
+const canvasSubmitBtnEl = document.getElementById('canvasSubmitBtn');
+const nextBtnEl = document.getElementById('next-btn');
 
 const settingsModalEl = document.getElementById('settings-modal');
 const settingsHintEl = document.getElementById('settings-hint');
@@ -86,19 +93,16 @@ function generateVisibilitySet(length, difficulty) {
   const set = new Set([0]); // First number always shows up
 
   if (difficulty === 'easy') {
-    // First and every alternate number shows up (0, 2, 4, 6, ...)
     for (let i = 2; i <= length; i += 2) {
       set.add(i);
     }
   } else if (difficulty === 'medium') {
-    // First and every 3rd to 5th number shows up randomly
     let idx = 0;
     while (idx <= length) {
       idx += randomInt(3, 5);
       if (idx <= length) set.add(idx);
     }
   } else {
-    // Hard: First and every 12th to 15th number shows up randomly
     let idx = 0;
     while (idx <= length) {
       idx += randomInt(12, 15);
@@ -109,14 +113,914 @@ function generateVisibilitySet(length, difficulty) {
   return set;
 }
 
-// Pick random starting number inside [min, max] (10, 100, 1000 included)
 function pickStartNumber(digits) {
   const { min, max } = getRangeForDigits(digits);
   return randomInt(min, max);
 }
 
+// =========================================================
+// TensorFlow.js + MNIST CNN Digit Recognition Engine
+// =========================================================
+const mnistCNN = (() => {
+  let model = null;
+  let isReady = false;
+  let isLoading = false;
+
+  const offCanvas = typeof document !== 'undefined' ? document.createElement('canvas') : null;
+  if (offCanvas) {
+    offCanvas.width = 28;
+    offCanvas.height = 28;
+  }
+  const offCtx = offCanvas ? offCanvas.getContext('2d', { willReadFrequently: true }) : null;
+
+  async function init() {
+    if (isReady || isLoading) return;
+    isLoading = true;
+
+    if (typeof tf === 'undefined') {
+      isLoading = false;
+      return;
+    }
+
+    try {
+      await tf.ready();
+
+      if (window.MNIST_MODEL_JSON && window.MNIST_WEIGHTS_BASE64) {
+        try {
+          const binStr = window.atob(window.MNIST_WEIGHTS_BASE64);
+          const len = binStr.length;
+          const bytes = new Uint8Array(len);
+          for (let i = 0; i < len; i += 1) {
+            bytes[i] = binStr.charCodeAt(i);
+          }
+          const memoryHandler = {
+            load: async () => ({
+              modelTopology: window.MNIST_MODEL_JSON.modelTopology,
+              weightsManifest: window.MNIST_MODEL_JSON.weightsManifest,
+              weightSpecs: window.MNIST_MODEL_JSON.weightsManifest[0].weights,
+              weightData: bytes.buffer,
+              format: window.MNIST_MODEL_JSON.format || 'layers-model'
+            })
+          };
+          model = await tf.loadLayersModel(memoryHandler);
+          isReady = true;
+        } catch (memErr) {
+          console.warn('Memory model load fallback:', memErr);
+        }
+      }
+
+      if (!model) {
+        model = await tf.loadLayersModel('../swap-n-add/model/model.json');
+        isReady = true;
+      }
+
+      if (model) {
+        tf.tidy(() => {
+          const dummy = tf.zeros([1, 28, 28, 1]);
+          model.predict(dummy);
+        });
+      }
+    } catch (err) {
+      console.error('MNIST CNN initialization error:', err);
+    } finally {
+      isLoading = false;
+    }
+  }
+
+  function isAvailable() {
+    return isReady && model !== null && offCtx !== null;
+  }
+
+  function strokesTo28x28(strokes) {
+    if (!strokes || strokes.length === 0 || !offCtx) return null;
+
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    let totalPts = 0;
+
+    for (const stroke of strokes) {
+      for (const p of stroke) {
+        if (p.x < minX) minX = p.x;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.y > maxY) maxY = p.y;
+        totalPts += 1;
+      }
+    }
+    if (totalPts < 2) return null;
+
+    const w = maxX - minX;
+    const h = maxY - minY;
+    if (w < 4 && h < 4) return null;
+
+    offCtx.fillStyle = '#000000';
+    offCtx.fillRect(0, 0, 28, 28);
+
+    const maxDim = Math.max(w, h, 1);
+    const scale = 20.0 / maxDim;
+    const scaledW = w * scale;
+    const scaledH = h * scale;
+
+    const dx = (28 - scaledW) / 2 - minX * scale;
+    const dy = (28 - scaledH) / 2 - minY * scale;
+
+    offCtx.strokeStyle = '#ffffff';
+    offCtx.lineWidth = 2.4;
+    offCtx.lineCap = 'round';
+    offCtx.lineJoin = 'round';
+
+    for (const stroke of strokes) {
+      if (stroke.length < 2) {
+        if (stroke.length === 1) {
+          offCtx.beginPath();
+          offCtx.arc(stroke[0].x * scale + dx, stroke[0].y * scale + dy, 1.2, 0, Math.PI * 2);
+          offCtx.fillStyle = '#ffffff';
+          offCtx.fill();
+        }
+        continue;
+      }
+      offCtx.beginPath();
+      offCtx.moveTo(stroke[0].x * scale + dx, stroke[0].y * scale + dy);
+      for (let i = 1; i < stroke.length; i += 1) {
+        offCtx.lineTo(stroke[i].x * scale + dx, stroke[i].y * scale + dy);
+      }
+      offCtx.stroke();
+    }
+
+    const imgData = offCtx.getImageData(0, 0, 28, 28);
+    const data = imgData.data;
+    let totalMass = 0;
+    let massX = 0;
+    let massY = 0;
+
+    for (let y = 0; y < 28; y += 1) {
+      for (let x = 0; x < 28; x += 1) {
+        const val = data[(y * 28 + x) * 4];
+        if (val > 10) {
+          totalMass += val;
+          massX += x * val;
+          massY += y * val;
+        }
+      }
+    }
+
+    if (totalMass > 0) {
+      const comX = massX / totalMass;
+      const comY = massY / totalMass;
+      const shiftX = Math.round(14 - comX);
+      const shiftY = Math.round(14 - comY);
+
+      if ((shiftX !== 0 || shiftY !== 0) && Math.abs(shiftX) <= 3 && Math.abs(shiftY) <= 3) {
+        const shiftedCanvas = document.createElement('canvas');
+        shiftedCanvas.width = 28;
+        shiftedCanvas.height = 28;
+        const sCtx = shiftedCanvas.getContext('2d');
+        sCtx.fillStyle = '#000000';
+        sCtx.fillRect(0, 0, 28, 28);
+        sCtx.drawImage(offCanvas, shiftX, shiftY);
+        const shiftedData = sCtx.getImageData(0, 0, 28, 28).data;
+        const floatArr = new Float32Array(28 * 28);
+        for (let i = 0; i < 28 * 28; i += 1) {
+          floatArr[i] = shiftedData[i * 4] / 255.0;
+        }
+        return floatArr;
+      }
+    }
+
+    const floatArr = new Float32Array(28 * 28);
+    for (let i = 0; i < 28 * 28; i += 1) {
+      floatArr[i] = data[i * 4] / 255.0;
+    }
+    return floatArr;
+  }
+
+  function predictDigit(strokes) {
+    if (!isAvailable()) return null;
+    const floatData = strokesTo28x28(strokes);
+    if (!floatData) return null;
+
+    return tf.tidy(() => {
+      const tensor = tf.tensor4d(floatData, [1, 28, 28, 1]);
+      const output = model.predict(tensor);
+      const probs = output.dataSync();
+      let bestIdx = 0;
+      let bestProb = probs[0];
+      for (let i = 1; i < 10; i += 1) {
+        if (probs[i] > bestProb) {
+          bestProb = probs[i];
+          bestIdx = i;
+        }
+      }
+      if (bestProb < 0.40) return null;
+      return { digit: bestIdx, confidence: bestProb };
+    });
+  }
+
+  return { init, isAvailable, predictDigit };
+})();
+
+// =========================================================
+// Handwriting Digit Recognition Engine ($P+ Point-Cloud Fallback)
+// =========================================================
+const recognizer = (() => {
+  function ls(a, b, n) {
+    if (n <= 1) return [a];
+    const res = [];
+    const denom = n - 1;
+    for (let i = 0; i < n; i += 1) {
+      res.push(a + ((b - a) * i) / denom);
+    }
+    return res;
+  }
+
+  function resampleSingle(points, n = 36) {
+    if (!points || points.length <= 1) {
+      return points && points.length === 1 ? Array(n).fill(points[0]) : Array(n).fill({ x: 0.5, y: 0.5 });
+    }
+    let totalLen = 0;
+    for (let i = 0; i < points.length - 1; i += 1) {
+      totalLen += Math.hypot(points[i + 1].x - points[i].x, points[i + 1].y - points[i].y);
+    }
+    if (totalLen === 0) return Array(n).fill(points[0]);
+    const interval = totalLen / (n - 1);
+    const res = [{ x: points[0].x, y: points[0].y }];
+    let d = 0;
+    const pts = points.map((p) => ({ x: p.x, y: p.y }));
+    let i = 0;
+    while (i < pts.length - 1 && res.length < n) {
+      const dx = pts[i + 1].x - pts[i].x;
+      const dy = pts[i + 1].y - pts[i].y;
+      const seg = Math.hypot(dx, dy);
+      if (d + seg >= interval) {
+        const t = (interval - d) / seg;
+        const nx = pts[i].x + t * dx;
+        const ny = pts[i].y + t * dy;
+        res.push({ x: nx, y: ny });
+        pts[i] = { x: nx, y: ny };
+        d = 0;
+      } else {
+        d += seg;
+        i += 1;
+      }
+    }
+    while (res.length < n) {
+      res.push({ x: pts[pts.length - 1].x, y: pts[pts.length - 1].y });
+    }
+    return res;
+  }
+
+  function resampleStrokes(strokes, totalPts = 36) {
+    if (!strokes || strokes.length === 0) return Array(totalPts).fill({ x: 0.5, y: 0.5 });
+    const lengths = strokes.map((s) => {
+      if (!s || s.length < 2) return 1e-4;
+      let l = 0;
+      for (let i = 0; i < s.length - 1; i += 1) {
+        l += Math.hypot(s[i + 1].x - s[i].x, s[i + 1].y - s[i].y);
+      }
+      return Math.max(l, 1e-4);
+    });
+    const totalLen = lengths.reduce((sum, l) => sum + l, 0);
+    const counts = lengths.map((l) => Math.max(4, Math.round((totalPts * l) / totalLen)));
+    const sumCounts = counts.reduce((sum, c) => sum + c, 0);
+    const diff = sumCounts - totalPts;
+    let maxIdx = 0;
+    for (let i = 1; i < counts.length; i += 1) {
+      if (counts[i] > counts[maxIdx]) maxIdx = i;
+    }
+    counts[maxIdx] = Math.max(4, counts[maxIdx] - diff);
+
+    const result = [];
+    for (let i = 0; i < strokes.length; i += 1) {
+      result.push(...resampleSingle(strokes[i], counts[i]));
+    }
+    return result;
+  }
+
+  function normalizePoints(points) {
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    points.forEach((p) => {
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.y > maxY) maxY = p.y;
+    });
+    const w = Math.max(maxX - minX, 1e-4);
+    const h = Math.max(maxY - minY, 1e-4);
+    return {
+      pts: points.map((p) => ({ x: (p.x - minX) / w, y: (p.y - minY) / h })),
+      w, h, aspect: w / h, minX, maxX, minY, maxY
+    };
+  }
+
+  function normalizePtsOnly(points) {
+    return normalizePoints(points).pts;
+  }
+
+  function pointCloudDist(pts1, pts2) {
+    let d1 = 0;
+    for (let i = 0; i < pts1.length; i += 1) {
+      let minD = Infinity;
+      for (let j = 0; j < pts2.length; j += 1) {
+        const d = (pts1[i].x - pts2[j].x) ** 2 + (pts1[i].y - pts2[j].y) ** 2;
+        if (d < minD) minD = d;
+      }
+      d1 += Math.sqrt(minD);
+    }
+    let d2 = 0;
+    for (let j = 0; j < pts2.length; j += 1) {
+      let minD = Infinity;
+      for (let i = 0; i < pts1.length; i += 1) {
+        const d = (pts2[j].x - pts1[i].x) ** 2 + (pts2[j].y - pts1[i].y) ** 2;
+        if (d < minD) minD = d;
+      }
+      d2 += Math.sqrt(minD);
+    }
+    return (d1 + d2) / (pts1.length + pts2.length);
+  }
+
+  function buildTemplates() {
+    const tpls = {};
+    const pts0_1 = ls(0, 2 * Math.PI, 36).map((t) => ({ x: 0.5 + 0.45 * Math.sin(t), y: 0.5 - 0.48 * Math.cos(t) }));
+    tpls[0] = [resampleSingle(normalizePtsOnly(pts0_1), 36)];
+
+    const pts1_1 = ls(0, 1, 36).map((t) => ({ x: 0.5, y: t }));
+    const pts1_2 = ls(0, 1, 10).map((t) => ({ x: 0.2 + 0.3 * t, y: 0.2 - 0.2 * t })).concat(ls(0, 1, 26).map((t) => ({ x: 0.5, y: t })));
+    tpls[1] = [resampleSingle(normalizePtsOnly(pts1_1), 36), resampleSingle(normalizePtsOnly(pts1_2), 36)];
+
+    const pts2_1 = ls(-Math.PI * 0.85, Math.PI * 0.15, 14).map((t) => ({ x: 0.5 + 0.38 * Math.cos(t), y: 0.26 + 0.24 * Math.sin(t) })).concat(
+      ls(0, 1, 12).map((t) => ({ x: 0.82 - 0.72 * t, y: 0.38 + 0.57 * t })),
+      ls(0, 1, 10).map((t) => ({ x: 0.10 + 0.85 * t, y: 0.96 }))
+    );
+    const pts2_2 = ls(-Math.PI * 0.85, Math.PI * 0.15, 14).map((t) => ({ x: 0.5 + 0.38 * Math.cos(t), y: 0.26 + 0.24 * Math.sin(t) })).concat(
+      ls(0, 1, 10).map((t) => ({ x: 0.82 - 0.65 * t, y: 0.38 + 0.52 * t })),
+      ls(Math.PI * 0.5, -Math.PI * 1.0, 6).map((t) => ({ x: 0.17 + 0.12 * Math.cos(t), y: 0.90 + 0.08 * Math.sin(t) })),
+      ls(0, 1, 8).map((t) => ({ x: 0.2 + 0.75 * t, y: 0.95 }))
+    );
+    tpls[2] = [resampleSingle(normalizePtsOnly(pts2_1), 36), resampleSingle(normalizePtsOnly(pts2_2), 36)];
+
+    const pts3_1 = ls(-Math.PI * 0.8, Math.PI * 0.5, 12).map((t) => ({ x: 0.5 + 0.38 * Math.cos(t), y: 0.26 + 0.22 * Math.sin(t) })).concat(
+      ls(0, 1, 4).map((t) => ({ x: 0.5 - 0.15 * t, y: 0.48 })),
+      ls(0, 1, 4).map((t) => ({ x: 0.35 + 0.15 * t, y: 0.48 })),
+      ls(-Math.PI * 0.5, Math.PI * 0.8, 14).map((t) => ({ x: 0.5 + 0.40 * Math.cos(t), y: 0.72 + 0.24 * Math.sin(t) }))
+    );
+    const pts3_2 = ls(0, 1, 8).map((t) => ({ x: 0.15 + 0.75 * t, y: 0.05 })).concat(
+      ls(0, 1, 10).map((t) => ({ x: 0.90 - 0.48 * t, y: 0.05 + 0.42 * t })),
+      ls(-Math.PI * 0.45, Math.PI * 0.8, 18).map((t) => ({ x: 0.48 + 0.42 * Math.cos(t), y: 0.70 + 0.26 * Math.sin(t) }))
+    );
+    tpls[3] = [resampleSingle(normalizePtsOnly(pts3_1), 36), resampleSingle(normalizePtsOnly(pts3_2), 36)];
+
+    const s4_a1 = ls(0, 1, 14).map((t) => ({ x: 0.75 - 0.65 * t, y: 0.05 + 0.60 * t })).concat(ls(0, 1, 14).map((t) => ({ x: 0.10 + 0.85 * t, y: 0.65 })));
+    const s4_a2 = ls(0, 1, 18).map((t) => ({ x: 0.75, y: 0.08 + 0.87 * t }));
+    const s4_b = ls(0, 1, 12).map((t) => ({ x: 0.75 - 0.65 * t, y: 0.05 + 0.60 * t })).concat(
+      ls(0, 1, 12).map((t) => ({ x: 0.10 + 0.85 * t, y: 0.65 })),
+      ls(0, 1, 8).map((t) => ({ x: 0.95 - 0.20 * t, y: 0.65 - 0.55 * t })),
+      ls(0, 1, 12).map((t) => ({ x: 0.75, y: 0.10 + 0.85 * t }))
+    );
+    tpls[4] = [resampleStrokes([normalizePtsOnly(s4_a1), normalizePtsOnly(s4_a2)], 36), resampleSingle(normalizePtsOnly(s4_b), 36)];
+
+    const pts5_1 = ls(0, 1, 8).map((t) => ({ x: 0.85 - 0.65 * t, y: 0.05 })).concat(
+      ls(0, 1, 8).map((t) => ({ x: 0.20, y: 0.05 + 0.40 * t })),
+      ls(-Math.PI * 0.6, Math.PI * 0.75, 20).map((t) => ({ x: 0.48 + 0.42 * Math.cos(t), y: 0.70 + 0.26 * Math.sin(t) }))
+    );
+    const s5_2_stem_belly = ls(0, 1, 8).map((t) => ({ x: 0.20, y: 0.08 + 0.38 * t })).concat(
+      ls(-Math.PI * 0.6, Math.PI * 0.75, 20).map((t) => ({ x: 0.48 + 0.42 * Math.cos(t), y: 0.70 + 0.26 * Math.sin(t) }))
+    );
+    const s5_2_top_bar = ls(0, 1, 10).map((t) => ({ x: 0.18 + 0.70 * t, y: 0.08 }));
+    tpls[5] = [resampleSingle(normalizePtsOnly(pts5_1), 36), resampleStrokes([normalizePtsOnly(s5_2_stem_belly), normalizePtsOnly(s5_2_top_bar)], 36)];
+
+    const pts6_a = ls(0, 1, 14).map((t) => ({ x: 0.75 - 0.55 * t, y: 0.05 + 0.52 * t })).concat(
+      ls(Math.PI * 0.95, Math.PI * 2.95, 22).map((t) => ({ x: 0.50 + 0.34 * Math.cos(t), y: 0.74 + 0.22 * Math.sin(t) }))
+    );
+    const pts6_b = ls(0, Math.PI, 14).map((t) => ({ x: 0.50 + 0.32 * Math.cos(t), y: 0.28 - 0.24 * Math.sin(t) })).concat(
+      ls(0, 1, 8).map((t) => ({ x: 0.18, y: 0.28 + 0.35 * t })),
+      ls(Math.PI * 0.95, Math.PI * 2.95, 18).map((t) => ({ x: 0.50 + 0.34 * Math.cos(t), y: 0.74 + 0.22 * Math.sin(t) }))
+    );
+    const pts6_c = ls(0, 1, 14).map((t) => ({ x: 0.50 - 0.32 * t, y: 0.05 + 0.55 * t })).concat(
+      ls(Math.PI * 0.9, Math.PI * 2.95, 22).map((t) => ({ x: 0.48 + 0.32 * Math.cos(t), y: 0.75 + 0.22 * Math.sin(t) }))
+    );
+    tpls[6] = [
+      resampleSingle(normalizePtsOnly(pts6_a), 36),
+      resampleSingle(normalizePtsOnly(pts6_b), 36),
+      resampleSingle(normalizePtsOnly(pts6_c), 36)
+    ];
+
+    const pts7_1 = ls(0, 1, 14).map((t) => ({ x: 0.10 + 0.85 * t, y: 0.05 })).concat(ls(0, 1, 22).map((t) => ({ x: 0.92 - 0.65 * t, y: 0.05 + 0.90 * t })));
+    const pts7_2 = ls(0, 1, 5).map((t) => ({ x: 0.15, y: 0.20 - 0.15 * t })).concat(
+      ls(0, 1, 12).map((t) => ({ x: 0.15 + 0.80 * t, y: 0.05 })),
+      ls(0, 1, 20).map((t) => ({ x: 0.92 - 0.65 * t, y: 0.05 + 0.90 * t }))
+    );
+    tpls[7] = [resampleSingle(normalizePtsOnly(pts7_1), 36), resampleSingle(normalizePtsOnly(pts7_2), 36)];
+
+    const pts8_1 = ls(0, 2 * Math.PI, 36).map((t) => ({ x: 0.5 + 0.44 * Math.sin(2 * t), y: 0.5 - 0.46 * Math.cos(t) }));
+    const s8_top = ls(0, 2 * Math.PI, 18).map((t) => ({ x: 0.5 + 0.38 * Math.sin(t), y: 0.27 - 0.24 * Math.cos(t) }));
+    const s8_bot = ls(0, 2 * Math.PI, 18).map((t) => ({ x: 0.5 - 0.44 * Math.sin(t), y: 0.73 + 0.25 * Math.cos(t) }));
+    tpls[8] = [resampleSingle(normalizePtsOnly(pts8_1), 36), resampleStrokes([normalizePtsOnly(s8_top), normalizePtsOnly(s8_bot)], 36)];
+
+    const pts9_1 = ls(-Math.PI * 0.5, Math.PI * 1.5, 20).map((t) => ({ x: 0.50 + 0.38 * Math.cos(t), y: 0.30 + 0.26 * Math.sin(t) })).concat(
+      ls(0, 1, 16).map((t) => ({ x: 0.88 - 0.05 * t, y: 0.30 + 0.66 * t }))
+    );
+    const pts9_2 = ls(-Math.PI * 0.5, Math.PI * 1.5, 20).map((t) => ({ x: 0.50 + 0.38 * Math.cos(t), y: 0.30 + 0.26 * Math.sin(t) })).concat(
+      ls(0, 1, 10).map((t) => ({ x: 0.88, y: 0.30 + 0.58 * t })),
+      ls(0, 1, 6).map((t) => ({ x: 0.88 - 0.35 * t, y: 0.90 + 0.08 * t }))
+    );
+    tpls[9] = [resampleSingle(normalizePtsOnly(pts9_1), 36), resampleSingle(normalizePtsOnly(pts9_2), 36)];
+
+    return tpls;
+  }
+
+  const templates = buildTemplates();
+
+  function extractFeatures(pts, strokes) {
+    const firstPt = pts[0];
+    const lastPt = pts[pts.length - 1];
+    const closure = Math.hypot(firstPt.x - lastPt.x, firstPt.y - lastPt.y);
+
+    let topLeft = 0, topRight = 0, midLeft = 0, midCenter = 0, midRight = 0, botLeft = 0, botRight = 0, botCenter = 0;
+    const botDeep = [], topDeep = [];
+
+    pts.forEach((p) => {
+      if (p.x < 0.45 && p.y < 0.40) topLeft += 1;
+      if (p.x > 0.55 && p.y < 0.40) topRight += 1;
+      if (p.x < 0.35 && p.y >= 0.35 && p.y <= 0.65) midLeft += 1;
+      if (p.x >= 0.35 && p.x <= 0.65 && p.y >= 0.35 && p.y <= 0.65) midCenter += 1;
+      if (p.x > 0.65 && p.y >= 0.35 && p.y <= 0.65) midRight += 1;
+      if (p.x < 0.45 && p.y > 0.65) botLeft += 1;
+      if (p.x > 0.55 && p.y > 0.65) botRight += 1;
+      if (p.x >= 0.35 && p.x <= 0.65 && p.y > 0.75) botCenter += 1;
+      if (p.y > 0.82) botDeep.push(p);
+      if (p.y < 0.20) topDeep.push(p);
+    });
+
+    const botMinX = botDeep.length > 0 ? Math.min(...botDeep.map((p) => p.x)) : 0.5;
+    const botMaxX = botDeep.length > 0 ? Math.max(...botDeep.map((p) => p.x)) : 0.5;
+    const botWidth = botDeep.length > 0 ? botMaxX - botMinX : 0;
+
+    const topMinX = topDeep.length > 0 ? Math.min(...topDeep.map((p) => p.x)) : 0.5;
+    const topMaxX = topDeep.length > 0 ? Math.max(...topDeep.map((p) => p.x)) : 0.5;
+    const topWidth = topDeep.length > 0 ? topMaxX - topMinX : 0;
+
+    const topRightArc = pts.filter((p) => p.x > 0.50 && p.y >= 0.12 && p.y <= 0.32).length;
+    const topLeftStem = pts.filter((p) => p.x < 0.35 && p.y >= 0.15 && p.y <= 0.48).length;
+    const midLeftCross = pts.filter((p) => p.x < 0.30 && p.y >= 0.48 && p.y <= 0.78).length;
+    const botHalfLeft = pts.filter((p) => p.x < 0.35 && p.y > 0.55).length;
+
+    const topBarPts = pts.filter((p) => p.y < 0.18);
+    let hasTopBar = false;
+    if (topBarPts.length >= 3) {
+      const tbMinX = Math.min(...topBarPts.map((p) => p.x));
+      const tbMaxX = Math.max(...topBarPts.map((p) => p.x));
+      if (tbMinX < 0.35 && tbMaxX > 0.65) hasTopBar = true;
+    }
+
+    let has6BottomLoop = false;
+    if (strokes.length === 1 && closure > 0.35) {
+      const stemLimit = Math.max(1, Math.floor(pts.length * 0.6));
+      let minDToStem = 1.0;
+      for (let i = 0; i < stemLimit; i += 1) {
+        const d = Math.hypot(lastPt.x - pts[i].x, lastPt.y - pts[i].y);
+        if (d < minDToStem) minDToStem = d;
+      }
+      const hasDeepBot = pts.some((p) => p.y > 0.80);
+      const hasRightSide = pts.some((p) => p.x > 0.60 && p.y > 0.45);
+      if (minDToStem < 0.22 && hasDeepBot && hasRightSide) has6BottomLoop = true;
+    }
+
+    let isClosed = false;
+    if (strokes.length === 1) {
+      const s0 = strokes[0];
+      if (Math.hypot(s0[0].x - s0[s0.length - 1].x, s0[0].y - s0[s0.length - 1].y) < 0.35) isClosed = true;
+    } else if (strokes.length === 2) {
+      const s0 = strokes[0], s1 = strokes[1];
+      const c0 = Math.hypot(s0[0].x - s0[s0.length - 1].x, s0[0].y - s0[s0.length - 1].y);
+      const c1 = Math.hypot(s1[0].x - s1[s1.length - 1].x, s1[0].y - s1[s1.length - 1].y);
+      if (c0 < 0.35 && c1 < 0.35) isClosed = true;
+    }
+
+    return {
+      firstPt, lastPt, closure, topLeft, topRight, midLeft, midCenter, midRight,
+      botLeft, botRight, botCenter, botDeepCount: botDeep.length, botMinX, botMaxX,
+      botWidth, topDeepCount: topDeep.length, topMinX, topMaxX, topWidth,
+      topRightArc, topLeftStem, midLeftCross, botHalfLeft, hasTopBar, has6BottomLoop, isClosed
+    };
+  }
+
+  function recognizeSingleDigitFromStrokes(strokes) {
+    if (!strokes || strokes.length === 0) return null;
+    const allPts = strokes.flat();
+    if (allPts.length < 2) return null;
+
+    const normInfo = normalizePoints(allPts);
+    const { aspect, w, h } = normInfo;
+
+    if (w < 12 && h < 12) return null;
+    if (aspect > 1.6) return null;
+    if (h >= 20 && aspect < 0.38) return 1;
+    if (aspect < 0.20) return null;
+
+    const normStrokes = strokes.map((s) =>
+      s.map((p) => ({ x: (p.x - normInfo.minX) / normInfo.w, y: (p.y - normInfo.minY) / normInfo.h }))
+    );
+
+    let normTotalLen = 0;
+    normStrokes.forEach((ns) => {
+      for (let i = 0; i < ns.length - 1; i += 1) {
+        normTotalLen += Math.hypot(ns[i + 1].x - ns[i].x, ns[i + 1].y - ns[i].y);
+      }
+    });
+    if (normTotalLen > 5.2) return null;
+
+    const resampled = resampleStrokes(normStrokes, 36);
+    const feat = extractFeatures(resampled, normStrokes);
+    const scores = {};
+
+    for (let d = 0; d <= 9; d += 1) {
+      const variants = templates[d] || [];
+      let bestDScore = Infinity;
+
+      for (let v = 0; v < variants.length; v += 1) {
+        let dist = pointCloudDist(resampled, variants[v]);
+
+        if (d === 0) {
+          dist += feat.isClosed ? -0.05 : 0.25;
+          dist += feat.midCenter <= 1 ? -0.03 : 0.25;
+          dist += (feat.topWidth > 0.50 && feat.botWidth > 0.50) ? -0.03 : 0.15;
+        } else if (d === 1) {
+          dist += aspect < 0.42 ? -0.08 : 0.30;
+        } else if (d === 2) {
+          if (feat.isClosed) dist += 0.30;
+          if (feat.lastPt.x < 0.45 || feat.lastPt.y < 0.65) dist += 0.20;
+          dist += (feat.botDeepCount >= 3 && feat.botMinX < 0.35 && feat.botMaxX > 0.65) ? -0.05 : 0.20;
+          if (feat.botLeft < 2) dist += 0.18;
+        } else if (d === 3) {
+          if (feat.isClosed) dist += 0.30;
+          if (feat.midLeft >= 3) dist += 0.25;
+          else if (feat.midLeft <= 1) dist -= 0.04;
+          if (feat.topLeftStem >= 3) dist += 0.25;
+          dist += feat.lastPt.x < 0.60 ? -0.03 : 0.15;
+          if (feat.topRight >= 2 && feat.botRight >= 2) dist -= 0.03;
+        } else if (d === 4) {
+          dist += feat.midLeftCross >= 2 ? -0.06 : 0.25;
+          if (feat.botDeepCount > 0 && feat.botMinX > 0.45) dist -= 0.04;
+          else if (feat.botDeepCount > 0 && feat.botMinX < 0.35) dist += 0.25;
+          if (feat.isClosed) dist += 0.25;
+          if (feat.botRight >= 2) dist -= 0.03;
+        } else if (d === 5) {
+          dist += feat.topLeftStem >= 2 ? -0.04 : 0.20;
+          dist += feat.topRightArc === 0 ? -0.04 : 0.25;
+          if (feat.has6BottomLoop) dist += 0.35;
+          if (!feat.hasTopBar && feat.botRight >= 2 && feat.midLeft >= 2) dist += 0.25;
+          if (feat.isClosed) dist += 0.30;
+          if (feat.botRight === 0) dist += 0.20;
+        } else if (d === 6) {
+          if (strokes.length > 1) dist += 0.20;
+          if (feat.has6BottomLoop) dist -= 0.08;
+          dist += (feat.botLeft >= 2 && feat.botRight >= 2) ? -0.05 : 0.25;
+          dist += feat.botDeepCount >= 3 ? -0.03 : 0.20;
+          if (feat.isClosed) dist += 0.25;
+          if (!feat.has6BottomLoop && feat.lastPt.y > 0.82 && feat.lastPt.x < 0.40) dist += 0.25;
+        } else if (d === 7) {
+          dist += feat.topWidth > 0.55 ? -0.05 : 0.25;
+          dist += feat.botRight <= 1 ? -0.06 : 0.30;
+          dist += (feat.botDeepCount > 0 && feat.botMaxX < 0.65) ? -0.04 : 0.20;
+        } else if (d === 8) {
+          if (!feat.isClosed && feat.closure > 0.45) dist += 0.30;
+          else if (feat.isClosed) dist -= 0.04;
+          dist += feat.midCenter >= 2 ? -0.03 : 0.25;
+          dist += feat.topRightArc >= 2 ? -0.03 : 0.25;
+          dist += feat.midLeft >= 2 ? -0.03 : 0.25;
+          if (feat.topWidth < 0.45) dist += 0.25;
+        } else if (d === 9) {
+          dist += feat.botRight >= 2 ? -0.05 : 0.35;
+          dist += feat.botHalfLeft <= 1 ? -0.06 : 0.35;
+          dist += feat.topWidth > 0.50 ? -0.04 : 0.20;
+          if (feat.topLeft >= 2 && feat.topRight >= 2) dist -= 0.03;
+        }
+
+        if (dist < bestDScore) bestDScore = dist;
+      }
+      scores[d] = bestDScore;
+    }
+
+    const sortedScores = Object.entries(scores)
+      .map(([digit, s]) => ({ digit: Number(digit), score: s }))
+      .sort((a, b) => a.score - b.score);
+
+    const best = sortedScores[0];
+    const second = sortedScores.length > 1 ? sortedScores[1] : { score: Infinity };
+
+    if (best.score > 0.15) return null;
+    if (best.score > 0.10 && (second.score - best.score) < 0.02) return null;
+    return best.digit;
+  }
+
+  function recognizeStrokes(strokes) {
+    if (!strokes || strokes.length === 0) return null;
+    const validStrokes = strokes.filter((s) => {
+      if (!s || s.length < 2) return false;
+      let len = 0;
+      for (let i = 0; i < s.length - 1; i += 1) {
+        len += Math.hypot(s[i + 1].x - s[i].x, s[i + 1].y - s[i].y);
+      }
+      return len > 6;
+    });
+    if (validStrokes.length === 0) return null;
+    const digit = recognizeSingleDigitFromStrokes(validStrokes);
+    return digit !== null ? digit : null;
+  }
+
+  return { recognizeStrokes };
+})();
+
+// =========================================================
+// Handwriting Canvas Setup & Pointer Interaction
+// =========================================================
+let canvasCtx = null;
+let canvasStrokes = [];
+let currentStroke = [];
+let isDrawing = false;
+let activePenId = null;
+let cssCanvasWidth = 432;
+let cssCanvasHeight = 180;
+
+function initCanvas() {
+  if (!writeCanvasEl) return;
+  canvasCtx = writeCanvasEl.getContext('2d');
+  resizeCanvas();
+  window.addEventListener('resize', () => resizeCanvas());
+
+  writeCanvasEl.addEventListener('pointerdown', (e) => {
+    if (phase !== 'AWAITING_ANSWER') return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+    if (e.pointerType === 'pen') {
+      activePenId = e.pointerId;
+    } else if (activePenId !== null && e.pointerType === 'touch') {
+      return;
+    }
+
+    e.preventDefault();
+    try {
+      writeCanvasEl.setPointerCapture(e.pointerId);
+    } catch {
+      // Fallback
+    }
+
+    isDrawing = true;
+    const rect = writeCanvasEl.getBoundingClientRect();
+    const pt = { x: e.clientX - rect.left, y: e.clientY - rect.top, t: performance.now() };
+    currentStroke = [pt];
+
+    if (canvasCtx) {
+      canvasCtx.beginPath();
+      canvasCtx.arc(pt.x, pt.y, 3.5, 0, Math.PI * 2);
+      canvasCtx.fillStyle = '#38bdf8';
+      canvasCtx.fill();
+    }
+  });
+
+  writeCanvasEl.addEventListener('pointermove', (e) => {
+    if (!isDrawing) return;
+    if (activePenId !== null && e.pointerType === 'touch') return;
+
+    e.preventDefault();
+    const rect = writeCanvasEl.getBoundingClientRect();
+    const pt = { x: e.clientX - rect.left, y: e.clientY - rect.top, t: performance.now() };
+    currentStroke.push(pt);
+
+    if (canvasCtx && currentStroke.length >= 2) {
+      const p1 = currentStroke[currentStroke.length - 2];
+      const p2 = currentStroke[currentStroke.length - 1];
+
+      canvasCtx.beginPath();
+      canvasCtx.strokeStyle = '#38bdf8';
+      canvasCtx.lineWidth = 7.5;
+      canvasCtx.lineCap = 'round';
+      canvasCtx.lineJoin = 'round';
+      canvasCtx.shadowColor = 'rgba(56, 189, 248, 0.45)';
+      canvasCtx.shadowBlur = 4;
+
+      canvasCtx.moveTo(p1.x, p1.y);
+      canvasCtx.lineTo(p2.x, p2.y);
+      canvasCtx.stroke();
+    }
+  });
+
+  const finishStroke = (e) => {
+    if (!isDrawing) return;
+    if (e.pointerId === activePenId) {
+      activePenId = null;
+    }
+
+    isDrawing = false;
+    try {
+      writeCanvasEl.releasePointerCapture(e.pointerId);
+    } catch {
+      // Fallback
+    }
+
+    if (currentStroke.length >= 2) {
+      canvasStrokes.push(currentStroke);
+      currentStroke = [];
+      evaluateHandwriting();
+    }
+  };
+
+  writeCanvasEl.addEventListener('pointerup', finishStroke);
+  writeCanvasEl.addEventListener('pointercancel', finishStroke);
+}
+
+function resizeCanvas() {
+  if (!writeCanvasEl || !canvasCtx) return;
+  const rect = writeCanvasEl.getBoundingClientRect();
+  cssCanvasWidth = rect.width || 432;
+  cssCanvasHeight = rect.height || 180;
+
+  const dpr = window.devicePixelRatio || 1;
+  writeCanvasEl.width = cssCanvasWidth * dpr;
+  writeCanvasEl.height = cssCanvasHeight * dpr;
+
+  canvasCtx.setTransform(1, 0, 0, 1, 0, 0);
+  canvasCtx.scale(dpr, dpr);
+
+  redrawCanvas();
+}
+
+function redrawCanvas() {
+  if (!canvasCtx) return;
+  canvasCtx.clearRect(0, 0, cssCanvasWidth, cssCanvasHeight);
+  if (canvasStrokes.length === 0) return;
+
+  canvasCtx.strokeStyle = '#38bdf8';
+  canvasCtx.lineWidth = 7.5;
+  canvasCtx.lineCap = 'round';
+  canvasCtx.lineJoin = 'round';
+  canvasCtx.shadowColor = 'rgba(56, 189, 248, 0.45)';
+  canvasCtx.shadowBlur = 4;
+
+  canvasStrokes.forEach((stroke) => {
+    if (stroke.length < 2) return;
+    canvasCtx.beginPath();
+    canvasCtx.moveTo(stroke[0].x, stroke[0].y);
+    for (let i = 1; i < stroke.length; i += 1) {
+      canvasCtx.lineTo(stroke[i].x, stroke[i].y);
+    }
+    canvasCtx.stroke();
+  });
+}
+
+function updateWritingBoxLayout(expectedNum) {
+  const digitLen = String(expectedNum).length;
+  activeBoxCount = digitLen <= 2 ? 2 : Math.min(4, digitLen);
+
+  if (drawPanelEl) {
+    drawPanelEl.classList.remove('max-w-[432px]', 'max-w-[500px]', 'max-w-[560px]');
+    if (activeBoxCount === 2) drawPanelEl.classList.add('max-w-[432px]');
+    else if (activeBoxCount === 3) drawPanelEl.classList.add('max-w-[500px]');
+    else drawPanelEl.classList.add('max-w-[560px]');
+  }
+
+  if (canvasDividersEl) {
+    canvasDividersEl.innerHTML = '';
+    for (let i = 1; i < activeBoxCount; i += 1) {
+      const div = document.createElement('div');
+      div.className = 'canvas-divider';
+      div.style.left = `${(i * 100) / activeBoxCount}%`;
+      canvasDividersEl.appendChild(div);
+    }
+  }
+
+  resizeCanvas();
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(() => resizeCanvas());
+  }
+}
+
+function clearWritingCanvas() {
+  canvasStrokes = [];
+  currentStroke = [];
+  isDrawing = false;
+  recognizedAnswer = '';
+
+  if (canvasCtx) {
+    canvasCtx.clearRect(0, 0, cssCanvasWidth, cssCanvasHeight);
+  }
+  if (canvasCardEl) {
+    canvasCardEl.classList.remove('canvas-success', 'canvas-shake');
+  }
+  if (recognizedValueEl) {
+    recognizedValueEl.textContent = '—';
+  }
+}
+
+function evaluateHandwriting() {
+  if (phase !== 'AWAITING_ANSWER') return;
+
+  if (canvasStrokes.length === 0) {
+    recognizedAnswer = '';
+    if (recognizedValueEl) recognizedValueEl.textContent = '—';
+    return;
+  }
+
+  const liveWidth = (writeCanvasEl && writeCanvasEl.getBoundingClientRect().width) || cssCanvasWidth;
+  cssCanvasWidth = liveWidth;
+  const colWidth = liveWidth / activeBoxCount;
+  const boxes = Array.from({ length: activeBoxCount }, () => []);
+
+  for (const stroke of canvasStrokes) {
+    if (!stroke || stroke.length === 0) continue;
+    let sMinX = Infinity, sMaxX = -Infinity, sMinY = Infinity, sMaxY = -Infinity;
+    for (const p of stroke) {
+      if (p.x < sMinX) sMinX = p.x;
+      if (p.x > sMaxX) sMaxX = p.x;
+      if (p.y < sMinY) sMinY = p.y;
+      if (p.y > sMaxY) sMaxY = p.y;
+    }
+    if (stroke.length < 2 && (sMaxX - sMinX) < 4 && (sMaxY - sMinY) < 4) continue;
+
+    const strokeCenterX = (sMinX + sMaxX) / 2;
+    const boxIdx = Math.min(activeBoxCount - 1, Math.max(0, Math.floor(strokeCenterX / colWidth)));
+    boxes[boxIdx].push(stroke);
+  }
+
+  function recognizeBox(strokes) {
+    if (!strokes || strokes.length === 0) return null;
+    if (mnistCNN.isAvailable()) {
+      const res = mnistCNN.predictDigit(strokes);
+      if (res !== null) return res.digit;
+    }
+    return recognizer.recognizeStrokes(strokes);
+  }
+
+  let finalAnswer = '';
+  for (let i = 0; i < activeBoxCount; i += 1) {
+    if (boxes[i].length > 0) {
+      const digit = recognizeBox(boxes[i]);
+      if (digit !== null) {
+        finalAnswer += String(digit);
+      }
+    }
+  }
+
+  recognizedAnswer = finalAnswer;
+  if (recognizedValueEl) {
+    recognizedValueEl.textContent = finalAnswer !== '' ? finalAnswer : '—';
+  }
+}
+
+function nudgeAnswerRequired() {
+  if (!canvasCardEl) return;
+  canvasCardEl.classList.remove('canvas-shake');
+  void canvasCardEl.offsetWidth;
+  canvasCardEl.classList.add('canvas-shake');
+  setTimeout(() => {
+    if (canvasCardEl) canvasCardEl.classList.remove('canvas-shake');
+  }, 380);
+}
+
+// =========================================================
+// Game Flow
+// =========================================================
+function clearPendingNextTimer() {
+  if (nextPromptTimer !== null) {
+    clearTimeout(nextPromptTimer);
+    nextPromptTimer = null;
+  }
+}
+
+function hideNextOverlay() {
+  if (nextBtnEl) {
+    nextBtnEl.classList.add('hidden');
+    nextBtnEl.style.display = 'none';
+    nextBtnEl.style.animation = 'none';
+  }
+  if (scoreboardEl) {
+    scoreboardEl.classList.remove('scoreboard-active-tap');
+  }
+}
+
+function showNextOverlay() {
+  if (phase === 'GAME_OVER') return;
+  phase = 'AWAITING_NEXT';
+  updateControlsUI();
+
+  if (nextBtnEl) {
+    nextBtnEl.classList.remove('hidden');
+    nextBtnEl.style.display = 'inline-flex';
+    nextBtnEl.style.animation = 'none';
+    void nextBtnEl.offsetWidth;
+    nextBtnEl.style.animation = 'overlayPopIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards';
+    nextBtnEl.textContent = (currentStep >= settings.seriesLength) ? 'See Results 🎉' : 'Next ➡️';
+  }
+  if (scoreboardEl) {
+    scoreboardEl.classList.add('scoreboard-active-tap');
+  }
+}
+
 // Start / Reset Game
 function startGame() {
+  clearPendingNextTimer();
   const existingModal = document.getElementById('game-over-modal');
   if (existingModal) existingModal.remove();
 
@@ -127,11 +1031,14 @@ function startGame() {
   trailHistory = [];
   visibleIndices = generateVisibilitySet(settings.seriesLength, settings.difficulty);
 
+  updateWritingBoxLayout(startNumber + 1);
+  clearWritingCanvas();
   updateModePill();
   renderTrail();
   renderActiveCard(false);
   updateScoreboardUI();
   updateControlsUI();
+  showNextOverlay();
 }
 
 function updateModePill() {
@@ -170,11 +1077,9 @@ function renderActiveCard(animate = true, peekOverride = false) {
   }
 
   if (stepBadgeEl) {
-    if (currentStep === 0) {
-      stepBadgeEl.textContent = 'Start';
-    } else {
-      stepBadgeEl.textContent = `Step ${currentStep} of ${settings.seriesLength}`;
-    }
+    stepBadgeEl.textContent = currentStep === 0
+      ? 'Start'
+      : `Step ${currentStep} of ${settings.seriesLength}`;
   }
 }
 
@@ -182,16 +1087,14 @@ function renderTrail() {
   if (!historyTrailEl) return;
   historyTrailEl.innerHTML = '';
 
-  // Keep up to 5 most recent items above the center card, fading upward progressively
   const maxVisibleTrail = 5;
   const recent = trailHistory.slice(-maxVisibleTrail);
   const fadeOpacities = [0.68, 0.44, 0.25, 0.12, 0.04];
   const scales = [0.92, 0.84, 0.76, 0.68, 0.60];
 
-  // Iterate from newest (bottom of column-reverse) to oldest (top)
   for (let i = recent.length - 1; i >= 0; i -= 1) {
     const item = recent[i];
-    const age = recent.length - 1 - i; // 0 = just moved up
+    const age = recent.length - 1 - i;
     const div = document.createElement('div');
     div.className = 'trail-item';
     if (!item.shown) div.classList.add('trail-item--hidden');
@@ -207,20 +1110,17 @@ function renderTrail() {
 }
 
 function updateControlsUI() {
-  if (phase === 'AWAITING_NEXT') {
-    btnNextEl.disabled = false;
-    btnCorrectEl.disabled = true;
-    btnWrongEl.disabled = true;
-    turnPromptEl.textContent = 'Write the next number, then tap Next';
-  } else if (phase === 'AWAITING_GRADE') {
-    btnNextEl.disabled = true;
-    btnCorrectEl.disabled = false;
-    btnWrongEl.disabled = false;
-    turnPromptEl.textContent = 'Adult check: Tap Correct or Wrong';
-  } else {
-    btnNextEl.disabled = true;
-    btnCorrectEl.disabled = true;
-    btnWrongEl.disabled = true;
+  const canWrite = phase === 'AWAITING_ANSWER';
+  if (clearCanvasBtnEl) clearCanvasBtnEl.disabled = !canWrite;
+  if (canvasSubmitBtnEl) canvasSubmitBtnEl.disabled = !canWrite;
+
+  if (!turnPromptEl) return;
+  if (phase === 'AWAITING_ANSWER') {
+    turnPromptEl.className = 'text-sm md:text-base font-extrabold text-indigo-200/90 mt-2 mb-2 text-center select-none min-h-[28px] flex items-center justify-center';
+    turnPromptEl.textContent = 'Write the number in the box, then tap Submit';
+  } else if (phase === 'AWAITING_NEXT' && currentStep === 0) {
+    turnPromptEl.className = 'text-sm md:text-base font-extrabold text-indigo-200/90 mt-2 mb-2 text-center select-none min-h-[28px] flex items-center justify-center';
+    turnPromptEl.textContent = `Starting at ${startNumber} — tap Next to begin`;
   }
 }
 
@@ -251,10 +1151,26 @@ function updateScoreboardUI() {
   }
 }
 
+function handleNextButtonTap() {
+  if (phase !== 'AWAITING_NEXT') return;
+  if (currentStep >= settings.seriesLength) {
+    endGame();
+  } else {
+    advanceStep();
+  }
+}
+
+function handleScoreboardTap() {
+  handleNextButtonTap();
+}
+
 // Child presses Next: current number moves up into fading trail, next number enters center
 function advanceStep() {
   if (phase !== 'AWAITING_NEXT') return;
   if (currentStep >= settings.seriesLength) return;
+
+  clearPendingNextTimer();
+  hideNextOverlay();
 
   const prevResult = currentStep === 0 ? null : stepResults[currentStep - 1];
   const wasGraded = currentStep > 0 && stepResults.length >= currentStep;
@@ -265,41 +1181,62 @@ function advanceStep() {
   });
 
   currentStep += 1;
-  phase = 'AWAITING_GRADE';
+  phase = 'AWAITING_ANSWER';
 
+  updateWritingBoxLayout(startNumber + currentStep);
+  clearWritingCanvas();
   renderTrail();
   renderActiveCard(true);
+  updateScoreboardUI();
   updateControlsUI();
 }
 
-// Adult chooses Correct or Wrong
-function gradeStep(isCorrect) {
-  if (phase !== 'AWAITING_GRADE') return;
-  phase = 'TRANSITIONING';
+// Child writes number and taps Submit
+function submitWritingAnswer() {
+  if (phase !== 'AWAITING_ANSWER') return;
 
+  if (recognizedAnswer === '' && canvasStrokes.length > 0) {
+    evaluateHandwriting();
+  }
+
+  if (recognizedAnswer === '') {
+    nudgeAnswerRequired();
+    return;
+  }
+
+  phase = 'TRANSITIONING';
+  updateControlsUI();
+
+  const expectedNum = startNumber + currentStep;
+  const isCorrect = Number(recognizedAnswer) === expectedNum;
   stepResults.push(isCorrect);
-  // Reveal the number as soon as the adult grades it so it appears clearly as it goes up
+
   renderActiveCard(false, true);
   activeCardEl.classList.add(isCorrect ? 'box-correct' : 'box-wrong');
 
+  if (canvasCardEl) {
+    canvasCardEl.classList.remove('canvas-success', 'canvas-shake');
+    canvasCardEl.classList.add(isCorrect ? 'canvas-success' : 'canvas-shake');
+  }
+
+  if (turnPromptEl) {
+    turnPromptEl.className = 'mt-2 mb-2 text-center select-none min-h-[28px] flex items-center justify-center';
+    turnPromptEl.innerHTML = isCorrect
+      ? `<span class="feedback-pill feedback-pill--correct">✓ ${expectedNum}</span>`
+      : `<span class="feedback-pill feedback-pill--wrong">✗ Read ${recognizedAnswer} • Answer is ${expectedNum}</span>`;
+  }
+
   showEmojiFeedback(isCorrect);
   updateScoreboardUI();
-  updateControlsUI();
 
-  if (currentStep >= settings.seriesLength) {
-    setTimeout(() => {
-      endGame();
-    }, 650);
-  } else {
-    setTimeout(() => {
-      activeCardEl.classList.remove('box-correct', 'box-wrong');
-      phase = 'AWAITING_NEXT';
-      updateControlsUI();
-    }, 450);
-  }
+  clearPendingNextTimer();
+  nextPromptTimer = setTimeout(() => {
+    nextPromptTimer = null;
+    showNextOverlay();
+  }, 450);
 }
 
-// Emoji Feedback Animation (Matches GreaterthanLesserthanGame)
+// Emoji Feedback Animation (Matches Greater or Lesser & Swap n Add)
 function showEmojiFeedback(isCorrect) {
   const emoji = document.createElement('div');
   emoji.classList.add('emoji-feedback');
@@ -320,6 +1257,8 @@ function showEmojiFeedback(isCorrect) {
 
 // Game Over Modal (Matches GreaterthanLesserthanGame)
 function endGame() {
+  clearPendingNextTimer();
+  hideNextOverlay();
   phase = 'GAME_OVER';
   updateControlsUI();
 
@@ -447,11 +1386,13 @@ if (settingsModalEl) {
 // Discreet Adult Hold-to-Peek on mystery '?' cards
 if (peekBtnEl) {
   const startPeek = (e) => {
+    if (phase !== 'AWAITING_ANSWER') return;
     e.preventDefault();
     e.stopPropagation();
     renderActiveCard(false, true);
   };
   const endPeek = (e) => {
+    if (phase !== 'AWAITING_ANSWER') return;
     e.preventDefault();
     e.stopPropagation();
     renderActiveCard(false, false);
@@ -464,14 +1405,22 @@ if (peekBtnEl) {
 
 // Keyboard shortcuts for convenience
 window.addEventListener('keydown', (e) => {
-  if (settingsModalEl && !settingsModalEl.classList.contains('hidden')) return;
-  if (e.key === 'Enter' || e.key === 'ArrowRight') {
-    if (phase === 'AWAITING_NEXT') advanceStep();
+  if (settingsModalEl && !settingsModalEl.classList.contains('hidden')) {
+    if (e.key === 'Escape') closeSettingsModal();
+    return;
+  }
+  if (e.key === 'Enter') {
+    if (phase === 'AWAITING_ANSWER') submitWritingAnswer();
+    else if (phase === 'AWAITING_NEXT') handleNextButtonTap();
+  } else if (e.key === 'ArrowRight') {
+    if (phase === 'AWAITING_NEXT') handleNextButtonTap();
   }
 });
 
 // Initialize on load
 window.onload = () => {
   loadSettings();
+  initCanvas();
+  mnistCNN.init();
   startGame();
 };

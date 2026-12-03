@@ -71,7 +71,8 @@
         </div>
 
         <!-- Centered Scoreboard Pill -->
-        <div id="scoreboard"
+        <div id="scoreboard" onclick="handleScoreboardTap()" role="button" tabindex="0" aria-label="Scoreboard"
+            title="Tap to continue when highlighted"
             class="flex items-center justify-center gap-1.5 md:gap-2 text-base md:text-lg bg-slate-800/90 py-1 px-3.5 md:py-1.5 md:px-5 rounded-full border border-slate-600 shadow-md select-none backdrop-blur-sm transition-all mb-1">
             <!-- Score indicators injected by JS -->
         </div>
@@ -101,35 +102,52 @@
             </div>
         </div>
 
-        <!-- Prompt Status Line (Minimal, zero clutter) -->
-        <div id="turn-prompt" class="text-sm md:text-base font-extrabold text-indigo-200/90 mt-2.5 mb-2 text-center select-none">
-            Write the next number, then tap Next
+        <!-- Prompt / Feedback Status Line (Minimal, zero clutter) -->
+        <div id="turn-prompt" class="text-sm md:text-base font-extrabold text-indigo-200/90 mt-2 mb-2 text-center select-none min-h-[28px] flex items-center justify-center">
+            Tap Next to start counting!
         </div>
 
-        <!-- Controls Row: Adult Correct/Wrong & Next Button -->
-        <div class="controls-row w-full max-w-[680px] flex items-center justify-center gap-3 md:gap-4 mb-1 shrink-0">
-            <!-- Adult Grade: Wrong -->
-            <button id="btn-wrong" type="button" onclick="gradeStep(false)" disabled
-                class="grade-btn grade-btn-wrong min-h-[54px] flex-1 max-w-[180px] px-5 py-2.5 rounded-full text-base md:text-lg font-black border-2 transition-all flex items-center justify-center gap-2">
-                <span>❌</span> Wrong
-            </button>
+        <!-- Handwriting Canvas Section (Matches Swap n Add Writing Box) -->
+        <div id="drawPanel" class="drawing-panel w-full max-w-[432px] flex flex-col items-center shrink-0 mb-1" role="region" aria-label="Handwriting canvas">
+            <!-- Action Bar Strictly ABOVE Canvas -->
+            <div class="w-full flex items-center justify-between gap-3 mb-2 select-none px-1">
+                <div class="flex items-center gap-2 bg-slate-800/90 py-1.5 px-3.5 rounded-full border border-slate-600 shadow-sm" title="Number read">
+                    <span class="text-xs md:text-sm font-bold text-slate-400">Read:</span>
+                    <span id="recognizedValue" class="text-lg md:text-xl font-black text-sky-400 min-w-[28px] text-center leading-none">—</span>
+                </div>
 
-            <!-- Next Button -->
-            <button id="btn-next" type="button" onclick="advanceStep()"
-                class="next-action-btn min-h-[56px] flex-[1.3] max-w-[230px] px-7 py-3 rounded-full text-lg md:text-xl font-black text-white bg-gradient-to-r from-emerald-500 via-indigo-500 to-purple-600 hover:from-emerald-400 hover:to-purple-500 border-2 border-indigo-300 shadow-[0_0_28px_rgba(99,102,241,0.65),0_8px_20px_rgba(0,0,0,0.5)] transition-all flex items-center justify-center gap-2 whitespace-nowrap">
-                Next ➡️
-            </button>
+                <div class="flex items-center gap-2.5 md:gap-3">
+                    <button id="clearCanvasBtn" type="button" onclick="clearWritingCanvas()" aria-label="Clear drawing" title="Clear canvas"
+                        class="px-4 py-1.5 md:px-5 md:py-2 bg-slate-800/90 hover:bg-slate-700 active:bg-slate-900 active:scale-95 text-indigo-200 hover:text-white text-xs md:text-sm font-extrabold rounded-full border border-indigo-400/50 shadow-sm transition-all flex items-center gap-1.5 cursor-pointer select-none">
+                        <span>⌫</span> Clear
+                    </button>
 
-            <!-- Adult Grade: Correct -->
-            <button id="btn-correct" type="button" onclick="gradeStep(true)" disabled
-                class="grade-btn grade-btn-correct min-h-[54px] flex-1 max-w-[180px] px-5 py-2.5 rounded-full text-base md:text-lg font-black border-2 transition-all flex items-center justify-center gap-2">
-                <span>✅</span> Correct
-            </button>
+                    <button id="canvasSubmitBtn" type="button" onclick="submitWritingAnswer()" aria-label="Submit answer" title="Submit answer"
+                        class="px-5 py-1.5 md:px-6 md:py-2 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-95 text-white text-xs md:text-sm font-black rounded-full border border-emerald-400/70 shadow-[0_2px_12px_rgba(16,185,129,0.35)] transition-all flex items-center gap-1.5 cursor-pointer select-none">
+                        <span>✓</span> Submit
+                    </button>
+                </div>
+            </div>
+
+            <!-- Writing Surface (Divided by vertical dotted line(s) for place values) -->
+            <div id="canvasCard"
+                class="canvas-container relative w-full bg-slate-800/95 rounded-2xl border-4 border-indigo-400/90 shadow-[0_4px_20px_rgba(0,0,0,0.5),0_0_15px_rgba(99,102,241,0.3)] overflow-hidden transition-all">
+                <canvas id="writeCanvas" class="write-canvas relative z-10 w-full h-full cursor-crosshair"></canvas>
+                <div id="canvasDividers" class="canvas-dividers" aria-hidden="true">
+                    <div class="canvas-divider" style="left: 50%;"></div>
+                </div>
+            </div>
         </div>
     </main>
 
     <!-- Bottom Spacer -->
     <div class="w-full h-1.5 shrink-0"></div>
+
+    <!-- Overlay Next Button (Floats in lower center so layout never jumps) -->
+    <button id="next-btn" type="button" onclick="handleNextButtonTap()"
+        class="hidden px-8 py-2.5 md:px-11 md:py-3 rounded-full text-lg md:text-xl font-black text-white bg-gradient-to-r from-emerald-500 via-indigo-500 to-purple-600 hover:from-emerald-400 hover:to-purple-500 border-2 border-indigo-300 shadow-[0_0_35px_rgba(99,102,241,0.75),0_8px_25px_rgba(0,0,0,0.6)] cursor-pointer select-none items-center justify-center whitespace-nowrap">
+        Next ➡️
+    </button>
 
     <!-- Settings Modal (Matches GreaterthanLesserthanGame Settings Modal) -->
     <div id="settings-modal"
@@ -214,6 +232,13 @@
         </div>
     </div>
 
+    <script src="../swap-n-add/tf.min.js"></script>
+    <script>
+        if (typeof tf === 'undefined') {
+            document.write('<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"><\/script>');
+        }
+    </script>
+    <script src="../swap-n-add/model/mnist_embedded.js"></script>
     <script src="game.js"></script>
 </body>
 
