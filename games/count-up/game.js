@@ -17,10 +17,12 @@ let currentStep = 0;      // 0 = initial anchor number; 1..seriesLength = child 
 let phase = 'AWAITING_NEXT'; // 'AWAITING_NEXT' | 'AWAITING_ANSWER' | 'TRANSITIONING' | 'GAME_OVER'
 let visibleIndices = new Set();
 let stepResults = [];     // Array of true/false for steps 1..seriesLength
+let stepLogs = [];        // Detailed logs for end-of-game review
 let trailHistory = [];    // Past steps pushed upward as numbers advance
 let recognizedAnswer = '';
 let activeBoxCount = 2;
 let nextPromptTimer = null;
+let reviewIndex = 0;
 
 // DOM Elements
 const scoreboardEl = document.getElementById('scoreboard');
@@ -1023,11 +1025,15 @@ function startGame() {
   clearPendingNextTimer();
   const existingModal = document.getElementById('game-over-modal');
   if (existingModal) existingModal.remove();
+  const existingReviewBar = document.getElementById('review-bar');
+  if (existingReviewBar) existingReviewBar.remove();
 
   startNumber = pickStartNumber(settings.digits);
   currentStep = 0;
+  reviewIndex = 0;
   phase = 'AWAITING_NEXT';
   stepResults = [];
+  stepLogs = [];
   trailHistory = [];
   visibleIndices = generateVisibilitySet(settings.seriesLength, settings.difficulty);
 
@@ -1133,9 +1139,24 @@ function updateScoreboardUI() {
       const marker = document.createElement('span');
       if (i < stepResults.length) {
         marker.innerText = stepResults[i] ? '✅' : '❌';
+        if (phase === 'GAME_OVER' || phase === 'REVIEW') {
+          marker.style.cursor = 'pointer';
+          marker.title = `Tap to inspect Step ${i + 1}`;
+          marker.className = 'inline-flex items-center justify-center rounded-full px-0.5 transition-all';
+          if (phase === 'REVIEW' && i === reviewIndex) {
+            marker.style.transform = 'scale(1.28)';
+            marker.style.boxShadow = '0 0 0 2px #818cf8';
+            marker.style.background = 'rgba(99, 102, 241, 0.35)';
+          }
+          marker.onclick = (e) => {
+            e.stopPropagation();
+            if (phase === 'REVIEW') renderReviewStep(i);
+            else enterReviewMode(i);
+          };
+        }
       } else {
         marker.innerText = '⚪';
-        marker.style.opacity = (i === stepResults.length && phase !== 'GAME_OVER') ? '0.75' : '0.3';
+        marker.style.opacity = (i === stepResults.length && phase !== 'GAME_OVER' && phase !== 'REVIEW') ? '0.75' : '0.3';
       }
       scoreboardEl.appendChild(marker);
     }
@@ -1210,6 +1231,14 @@ function submitWritingAnswer() {
   const expectedNum = startNumber + currentStep;
   const isCorrect = Number(recognizedAnswer) === expectedNum;
   stepResults.push(isCorrect);
+  stepLogs.push({
+    step: currentStep,
+    expected: expectedNum,
+    entered: recognizedAnswer,
+    isCorrect,
+    wasMystery: !visibleIndices.has(currentStep),
+    strokes: canvasStrokes.map((s) => s.map((p) => ({ x: p.x, y: p.y })))
+  });
 
   renderActiveCard(false, true);
   activeCardEl.classList.add(isCorrect ? 'box-correct' : 'box-wrong');
@@ -1255,12 +1284,99 @@ function showEmojiFeedback(isCorrect) {
   }, 2000);
 }
 
+function enterReviewMode(startIdx = 0) {
+  if (!stepLogs.length) return;
+  const modal = document.getElementById('game-over-modal');
+  if (modal) modal.remove();
+  phase = 'REVIEW';
+  reviewIndex = Math.max(0, Math.min(startIdx, stepLogs.length - 1));
+  updateControlsUI();
+  renderReviewStep(reviewIndex);
+}
+
+function exitReviewMode() {
+  const bar = document.getElementById('review-bar');
+  if (bar) bar.remove();
+  endGame();
+}
+
+function renderReviewStep(idx) {
+  const entry = stepLogs[idx];
+  if (!entry) return;
+  reviewIndex = idx;
+  currentStep = entry.step;
+
+  const savedTrail = trailHistory;
+  const reviewTrail = [{ value: startNumber, shown: true, result: null }];
+  for (let i = 0; i < idx; i += 1) {
+    const prev = stepLogs[i];
+    reviewTrail.push({ value: prev.expected, shown: true, result: prev.isCorrect });
+  }
+  trailHistory = reviewTrail;
+  renderTrail();
+  trailHistory = savedTrail;
+
+  renderActiveCard(false, true);
+  activeCardEl.classList.remove('box-correct', 'box-wrong');
+  activeCardEl.classList.add(entry.isCorrect ? 'box-correct' : 'box-wrong');
+  if (peekBtnEl) peekBtnEl.classList.add('hidden');
+
+  updateWritingBoxLayout(entry.expected);
+  canvasStrokes = Array.isArray(entry.strokes)
+    ? entry.strokes.map((s) => s.map((p) => ({ x: p.x, y: p.y })))
+    : [];
+  currentStroke = [];
+  redrawCanvas();
+
+  if (recognizedValueEl) recognizedValueEl.textContent = entry.entered || '—';
+  if (canvasCardEl) {
+    canvasCardEl.classList.remove('canvas-success', 'canvas-shake');
+    canvasCardEl.classList.add(entry.isCorrect ? 'canvas-success' : 'canvas-shake');
+  }
+
+  if (turnPromptEl) {
+    turnPromptEl.className = 'mt-2 mb-2 text-center select-none min-h-[28px] flex items-center justify-center';
+    turnPromptEl.innerHTML = entry.isCorrect
+      ? `<span class="feedback-pill feedback-pill--correct">✓ ${entry.expected}</span>`
+      : `<span class="feedback-pill feedback-pill--wrong">✗ Read ${entry.entered} • Answer is ${entry.expected}</span>`;
+  }
+
+  let reviewBar = document.getElementById('review-bar');
+  if (!reviewBar) {
+    reviewBar = document.createElement('div');
+    reviewBar.id = 'review-bar';
+    reviewBar.className = 'fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex flex-wrap items-center justify-center gap-2 bg-slate-900/95 border-2 border-indigo-400/70 rounded-full px-3 py-1.5 shadow-[0_8px_28px_rgba(0,0,0,0.7)] backdrop-blur-md max-w-[95vw]';
+    document.body.appendChild(reviewBar);
+  }
+
+  const ansColor = entry.isCorrect ? 'text-emerald-300' : 'text-rose-300';
+  reviewBar.innerHTML = `
+    <button type="button" onclick="renderReviewStep(${idx - 1})" ${idx <= 0 ? 'disabled' : ''}
+      class="px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-xs md:text-sm font-black text-white cursor-pointer">⬅️</button>
+    <div class="px-2 text-xs md:text-sm font-bold text-slate-200 text-center">
+      <span class="text-indigo-300 font-black">Step ${entry.step}:</span>
+      <span class="${ansColor}">You: <b>${entry.entered}</b></span>
+      <span class="text-slate-400 mx-1">•</span>
+      <span class="text-emerald-300">Answer: <b>${entry.expected}</b></span>
+    </div>
+    <button type="button" onclick="renderReviewStep(${idx + 1})" ${idx >= stepLogs.length - 1 ? 'disabled' : ''}
+      class="px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-xs md:text-sm font-black text-white cursor-pointer">➡️</button>
+    <button type="button" onclick="exitReviewMode()"
+      class="px-3.5 py-1.5 rounded-full bg-indigo-600 hover:bg-indigo-500 text-xs md:text-sm font-black text-white cursor-pointer">📊 Score Card</button>
+  `;
+
+  updateScoreboardUI();
+}
+
 // Game Over Modal (Matches GreaterthanLesserthanGame)
 function endGame() {
   clearPendingNextTimer();
   hideNextOverlay();
+  const existingReviewBar = document.getElementById('review-bar');
+  if (existingReviewBar) existingReviewBar.remove();
   phase = 'GAME_OVER';
   updateControlsUI();
+  updateScoreboardUI();
 
   const existing = document.getElementById('game-over-modal');
   if (existing) existing.remove();
@@ -1280,6 +1396,7 @@ function endGame() {
     <div class="text-sm md:text-base text-indigo-200 font-bold mb-2">Counted ${startNumber} → ${endNum}</div>
     <div class="text-2xl md:text-3xl text-emerald-400 font-extrabold mb-6">Score: ${score} / ${total}</div>
     <div class="flex flex-col gap-3">
+      <button type="button" onclick="enterReviewMode(0)" class="w-full min-h-[52px] py-3.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer flex items-center justify-center">Review 🔍</button>
       <button type="button" onclick="startGame()" class="w-full min-h-[52px] py-3.5 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer flex items-center justify-center">Play Again 🔄</button>
       <a href="../../index.html" class="w-full min-h-[52px] py-3.5 bg-slate-700 hover:bg-slate-600 active:bg-slate-800 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer flex items-center justify-center no-underline">🏠 All Games</a>
     </div>

@@ -23,7 +23,7 @@ body {
 }
 
 /* Optimized Touch Targets & Touch Feel for iPad 10.2" Landscape */
-button, .chip-btn, .setting-pill, #btn-clear-canvas, #btn-submit-canvas, #lvl-btn-0, #lvl-btn-05, #lvl-btn-1, #lvl-btn-2, #settings-btn {
+button, .chip-btn, .setting-pill, #btn-clear-canvas, #btn-submit-canvas, #lvl-btn-1, #lvl-btn-2, #lvl-btn-3, #lvl-btn-4, #settings-btn {
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
     -webkit-touch-callout: none;
@@ -606,6 +606,74 @@ button, .chip-btn, .setting-pill, #btn-clear-canvas, #btn-submit-canvas, #lvl-bt
     animation: shapePopIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
 }
 
+/* Level 4 Layout: Reduce breadth (width) of left & right display canvases by 33% */
+#play-area.level4-layout #left-column,
+#play-area.level4-layout #right-column {
+    flex: 0 1 24%;
+    max-width: 256px;
+    min-width: 140px;
+}
+
+#play-area.level4-layout .number-display {
+    font-size: clamp(2.1rem, 6.2vw, 5rem);
+}
+
+/* Level 4 1-Digit Cubes Mode: Same bottom baseline across number & writing boxes, tighter horizontal gap, no cube box chrome */
+#play-area.level4-cubes-mode {
+    align-items: flex-end;
+    gap: 0.5rem;
+    padding-bottom: 18px;
+}
+
+@media (min-width: 768px) {
+    #play-area.level4-cubes-mode {
+        gap: 0.75rem;
+    }
+}
+
+#play-area.level4-cubes-mode #left-column,
+#play-area.level4-cubes-mode #right-column {
+    flex: 0 1 200px;
+    max-width: 200px;
+    min-width: 176px;
+    max-height: 520px;
+    justify-content: flex-end;
+    align-self: flex-end;
+}
+
+#play-area.level4-cubes-mode #center-col {
+    align-self: flex-end !important;
+    justify-content: flex-end !important;
+    margin-bottom: 0 !important;
+}
+
+#play-area.level4-cubes-mode #left-container,
+#play-area.level4-cubes-mode #right-container {
+    background: transparent !important;
+    border-color: transparent !important;
+    border-width: 0 !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+}
+
+#play-area.level4-cubes-mode .vertical-unit-stack-wrapper {
+    justify-content: flex-end;
+    padding: 0.25rem 0.5rem 0.1rem;
+}
+
+#play-area.level4-cubes-mode .vertical-unit-stack {
+    justify-content: flex-start;
+    gap: 2px;
+    padding: 0;
+}
+
+#play-area.level4-cubes-mode .unit-stack-icon {
+    width: clamp(32px, 5vw, 48px);
+    height: clamp(16px, 3.1vh, 30px);
+    max-height: none;
+    flex-shrink: 0;
+}
+
 /* Handwriting Canvas & Writing Area (Level 1) */
 #canvas-card, #handwriting-canvas {
     touch-action: none;
@@ -620,6 +688,31 @@ button, .chip-btn, .setting-pill, #btn-clear-canvas, #btn-submit-canvas, #lvl-bt
     inset: 0;
     pointer-events: none;
     z-index: 0;
+}
+
+#canvas-guide-dots.is-hidden {
+    display: none;
+}
+
+.guide-dots-swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 9999px;
+    background: linear-gradient(135deg, #3b82f6 50%, #f97316 50%);
+    box-shadow: 0 0 6px rgba(59, 130, 246, 0.55);
+    flex-shrink: 0;
+}
+
+.guide-dots-toggle.is-off {
+    border-color: rgba(148, 163, 184, 0.35);
+    color: #94a3b8;
+    opacity: 0.85;
+}
+
+.guide-dots-toggle.is-off .guide-dots-swatch {
+    opacity: 0.35;
+    filter: grayscale(0.8);
+    box-shadow: none;
 }
 
 .guide-dot {

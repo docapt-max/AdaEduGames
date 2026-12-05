@@ -1,12 +1,17 @@
 // Game Configuration and State
 const MAX_ATTEMPTS = 10;
-const MAX_WRONG_ANSWERS = 3;
 
-let currentLevel = 0; // Default to Level 0 (starts before Level 1)
+let currentLevel = 1; // Default to Level 1 (Big & Small)
 let currentAttempt = 0;
 let score = 0;
 let wrongAnswers = 0;
 let attemptHistory = [];
+let roundLogs = [];
+let currentShapeName = 'shape';
+let currentRoundVisual = null;
+let isReviewMode = false;
+let reviewIndex = 0;
+let lastGameOverThreeStrikes = false;
 let roundPool = [];
 let lastButtonPressed = null;
 let consecutiveButtonCount = 0;
@@ -19,11 +24,7 @@ let roundGeneration = 0;
 let nextPromptTimer = null;
 let activeChipFlightCancel = null;
 
-// Level 0 Variables & Settings (Default: Big & Small Mode)
-const level0Settings = {
-    mode: 'big-small' // 'big-small' (default) or 'greater-lesser'
-};
-let pendingLevel0Mode = 'big-small';
+// Level 1 & 2 Variables (Big & Small / Greater & Lesser)
 let level0Targets = { left: '', right: '' };
 let level0TargetSymbol = null; // '<' or '>' in greater-lesser mode
 let placedChips = { left: null, right: null };
@@ -46,6 +47,7 @@ const level2Settings = {
 
 let pendingDigits = 1;
 let pendingDifficulty = 'easy';
+let showGuideDots = true;
 
 // DOM Elements
 const leftContainer = document.getElementById('left-container');
@@ -57,10 +59,10 @@ const centerCol = document.getElementById('center-col');
 const chipsContainer = document.getElementById('chips-container');
 const questionSentence = document.getElementById('question-sentence');
 const playArea = document.getElementById('play-area');
-const lvlBtn0 = document.getElementById('lvl-btn-0');
-const lvlBtn05 = document.getElementById('lvl-btn-05');
 const lvlBtn1 = document.getElementById('lvl-btn-1');
 const lvlBtn2 = document.getElementById('lvl-btn-2');
+const lvlBtn3 = document.getElementById('lvl-btn-3');
+const lvlBtn4 = document.getElementById('lvl-btn-4');
 const leftColumn = document.getElementById('left-column');
 const rightColumn = document.getElementById('right-column');
 const level05PromptContainer = document.getElementById('level05-prompt-container');
@@ -225,14 +227,14 @@ function updateLevelButtonsUI() {
     const activeClasses = 'px-3.5 py-1 md:px-4 md:py-1.5 min-h-[38px] rounded-full text-xs md:text-sm font-extrabold transition-all cursor-pointer bg-indigo-600 text-white shadow-md flex items-center justify-center';
     const inactiveClasses = 'px-3.5 py-1 md:px-4 md:py-1.5 min-h-[38px] rounded-full text-xs md:text-sm font-extrabold transition-all cursor-pointer text-slate-300 hover:text-white flex items-center justify-center';
 
-    if (lvlBtn0) lvlBtn0.className = (currentLevel === 0) ? activeClasses : inactiveClasses;
-    if (lvlBtn05) lvlBtn05.className = (currentLevel === 0.5) ? activeClasses : inactiveClasses;
     if (lvlBtn1) lvlBtn1.className = (currentLevel === 1) ? activeClasses : inactiveClasses;
     if (lvlBtn2) lvlBtn2.className = (currentLevel === 2) ? activeClasses : inactiveClasses;
-    if (settingsBtn) settingsBtn.style.display = (currentLevel === 0 || currentLevel === 1) ? 'inline-flex' : 'none';
+    if (lvlBtn3) lvlBtn3.className = (currentLevel === 3) ? activeClasses : inactiveClasses;
+    if (lvlBtn4) lvlBtn4.className = (currentLevel === 4) ? activeClasses : inactiveClasses;
+    if (settingsBtn) settingsBtn.style.display = (currentLevel === 4) ? 'inline-flex' : 'none';
 }
 
-// Switch between Level 0, Level 1, and Level 2
+// Switch between Level 1, Level 2, Level 3, and Level 4
 function switchLevel(lvl) {
     if (currentLevel === lvl) return;
     currentLevel = lvl;
@@ -251,48 +253,66 @@ function loadSettings() {
         if (['easy', 'medium', 'hard'].includes(savedDiff)) {
             level2Settings.difficulty = savedDiff;
         }
-        const savedL0Mode = localStorage.getItem('gt_lt_l0_mode');
-        if (['big-small', 'greater-lesser'].includes(savedL0Mode)) {
-            level0Settings.mode = savedL0Mode;
+        const savedGuideDots = localStorage.getItem('gt_lt_guide_dots');
+        if (savedGuideDots === '0' || savedGuideDots === 'false') {
+            showGuideDots = false;
+        } else if (savedGuideDots === '1' || savedGuideDots === 'true') {
+            showGuideDots = true;
         }
     } catch (e) {
         console.warn('Could not load settings from localStorage', e);
     }
     pendingDigits = level2Settings.digits;
     pendingDifficulty = level2Settings.difficulty;
-    pendingLevel0Mode = level0Settings.mode;
+    applyGuideDotsUI();
 }
+
+function applyGuideDotsUI() {
+    const guideDotsEl = document.getElementById('canvas-guide-dots');
+    const toggleBtn = document.getElementById('btn-toggle-guide-dots');
+    const toggleLabel = document.getElementById('guide-dots-toggle-label');
+    if (guideDotsEl) {
+        guideDotsEl.classList.toggle('is-hidden', !showGuideDots);
+        guideDotsEl.style.display = showGuideDots ? '' : 'none';
+    }
+    if (toggleBtn) {
+        toggleBtn.setAttribute('aria-pressed', showGuideDots ? 'true' : 'false');
+        toggleBtn.classList.toggle('is-off', !showGuideDots);
+    }
+    if (toggleLabel) {
+        toggleLabel.textContent = showGuideDots ? 'Dots: On' : 'Dots: Off';
+    }
+}
+
+function toggleGuideDots() {
+    showGuideDots = !showGuideDots;
+    try {
+        localStorage.setItem('gt_lt_guide_dots', showGuideDots ? '1' : '0');
+    } catch (e) {
+        console.warn('Could not save guide dots preference', e);
+    }
+    applyGuideDotsUI();
+}
+window.toggleGuideDots = toggleGuideDots;
 
 function saveSettings() {
     try {
         localStorage.setItem('gt_lt_l2_digits', level2Settings.digits);
         localStorage.setItem('gt_lt_l2_difficulty', level2Settings.difficulty);
-        localStorage.setItem('gt_lt_l0_mode', level0Settings.mode);
     } catch (e) {
         console.warn('Could not save settings to localStorage', e);
     }
 }
 
-// Settings Modal UI Handlers
+// Settings Modal UI Handlers (Level 4 only)
 function openSettingsModal() {
+    if (currentLevel !== 4) return;
     const modalTitle = document.getElementById('settings-title');
-    const contentL0 = document.getElementById('settings-content-level0');
-    const contentL1 = document.getElementById('settings-content-level1');
+    if (modalTitle) modalTitle.textContent = 'Level 4 Settings';
 
-    if (currentLevel === 0) {
-        if (modalTitle) modalTitle.textContent = 'Level 0 Settings';
-        if (contentL0) contentL0.classList.remove('hidden');
-        if (contentL1) contentL1.classList.add('hidden');
-        pendingLevel0Mode = level0Settings.mode;
-        updateLevel0SettingsUI();
-    } else {
-        if (modalTitle) modalTitle.textContent = 'Level 1 Settings';
-        if (contentL0) contentL0.classList.add('hidden');
-        if (contentL1) contentL1.classList.remove('hidden');
-        pendingDigits = level2Settings.digits;
-        pendingDifficulty = level2Settings.difficulty;
-        updateSettingsUI();
-    }
+    pendingDigits = level2Settings.digits;
+    pendingDifficulty = level2Settings.difficulty;
+    updateSettingsUI();
 
     if (settingsModal) {
         settingsModal.classList.remove('hidden');
@@ -302,49 +322,6 @@ function openSettingsModal() {
 function closeSettingsModal() {
     if (settingsModal) {
         settingsModal.classList.add('hidden');
-    }
-}
-
-// Level 0 Settings Handlers
-function selectLevel0ModeSetting(mode) {
-    pendingLevel0Mode = mode;
-    updateLevel0SettingsUI();
-}
-
-function updateLevel0SettingsUI() {
-    const btnBigSmall = document.getElementById('opt-l0-big-small');
-    const btnGreaterLesser = document.getElementById('opt-l0-greater-lesser');
-    const hintL0 = document.getElementById('settings-hint-level0');
-
-    if (btnBigSmall) {
-        if (pendingLevel0Mode === 'big-small') {
-            btnBigSmall.classList.add('setting-pill-active');
-        } else {
-            btnBigSmall.classList.remove('setting-pill-active');
-        }
-    }
-    if (btnGreaterLesser) {
-        if (pendingLevel0Mode === 'greater-lesser') {
-            btnGreaterLesser.classList.add('setting-pill-active');
-        } else {
-            btnGreaterLesser.classList.remove('setting-pill-active');
-        }
-    }
-    if (hintL0) {
-        if (pendingLevel0Mode === 'big-small') {
-            hintL0.innerHTML = '🔤 <b>Big &amp; Small Mode (Default)</b>: Two boxes contain shapes with stark size contrast. Child taps <b>big</b> or <b>small</b> and then taps a box to send it there.';
-        } else {
-            hintL0.innerHTML = '📐 <b>Greater &amp; Lesser Mode</b>: Child compares the shapes in both boxes, taps the correct symbol (<b>&gt;</b> or <b>&lt;</b>), and taps the center box to place it!';
-        }
-    }
-}
-
-function saveAndApplyLevel0Settings() {
-    level0Settings.mode = pendingLevel0Mode;
-    saveSettings();
-    closeSettingsModal();
-    if (currentLevel === 0) {
-        startGame();
     }
 }
 
@@ -423,7 +400,7 @@ function saveAndApplySettings() {
     level2Settings.difficulty = pendingDifficulty;
     saveSettings();
     closeSettingsModal();
-    if (currentLevel === 1) {
+    if (currentLevel === 4) {
         startGame();
     }
 }
@@ -680,7 +657,7 @@ function getShapeSizes(lvl = currentLevel, shapeType = null) {
     // For 2D shapes (circle, square, etc.), area scales as ratio^2: 0.38^2 = 0.1444 => >= 85.5% difference
     // For the bar, length ratio 0.28 gives 56px vs 190px (distinct bar, 4.5:1 aspect ratio, never a dot)
     let linearRatio;
-    if (lvl === 0) {
+    if (lvl === 1 || lvl === 2) {
         linearRatio = (shapeType === 'straight-line') ? 0.28 : 0.38;
     } else {
         linearRatio = (shapeType === 'straight-line') ? 0.46 : 0.48;
@@ -722,6 +699,13 @@ function startGame() {
     score = 0;
     wrongAnswers = 0;
     attemptHistory = [];
+    roundLogs = [];
+    currentRoundVisual = null;
+    isReviewMode = false;
+    reviewIndex = 0;
+    lastGameOverThreeStrikes = false;
+    const existingReviewBar = document.getElementById('review-bar');
+    if (existingReviewBar) existingReviewBar.remove();
     lastButtonPressed = null;
     consecutiveButtonCount = 0;
     consecutivePointsFromCurrentButton = 0;
@@ -759,7 +743,12 @@ function startGame() {
     const canvasActionBar = document.getElementById('canvas-action-bar');
     const canvasCard = document.getElementById('canvas-card');
 
-    if (currentLevel === 0) {
+    if (playArea && playArea.classList) {
+        playArea.classList.toggle('level4-layout', currentLevel === 4);
+        playArea.classList.toggle('level4-cubes-mode', currentLevel === 4 && level2Settings.digits === 1);
+    }
+
+    if (currentLevel === 1 || currentLevel === 2) {
         if (leftColumn) leftColumn.style.display = 'flex';
         if (rightColumn) rightColumn.style.display = 'flex';
         if (level05PromptContainer) level05PromptContainer.style.display = 'none';
@@ -767,10 +756,10 @@ function startGame() {
         chipsContainer.style.display = 'flex';
         if (smallBoxLeft) smallBoxLeft.style.display = 'none';
         if (smallBoxRight) smallBoxRight.style.display = 'none';
-        if (settingsBtn) settingsBtn.style.display = 'inline-flex';
+        if (settingsBtn) settingsBtn.style.display = 'none';
         if (window.HandwritingCanvas) window.HandwritingCanvas.disable();
 
-        if (level0Settings.mode === 'greater-lesser') {
+        if (currentLevel === 2) {
             if (centerCol) {
                 centerCol.style.display = 'flex';
                 centerCol.classList.add('center-col-level0');
@@ -789,8 +778,8 @@ function startGame() {
             if (centerSlot) centerSlot.style.display = 'none';
         }
         roundPool = generateBalancedPool(['left-small', 'left-big']);
-    } else if (currentLevel === 0.5) {
-        // Level 0.5: Child is presented with "greater than", "lesser than", or "equal to" text and writes the symbol
+    } else if (currentLevel === 3) {
+        // Level 3: Child is presented with "greater than", "lesser than", or "equal to" text and writes the symbol
         if (leftColumn) leftColumn.style.display = 'none';
         if (rightColumn) rightColumn.style.display = 'none';
         if (smallBoxLeft) smallBoxLeft.style.display = 'none';
@@ -817,15 +806,19 @@ function startGame() {
             window.HandwritingCanvas.resize();
         }
         roundPool = generateBalancedPool(['greater than', 'lesser than', 'equal to']);
-    } else if (currentLevel === 1) {
-        // Level 1: Quantities / Numbers (<, >) with Handwriting Recognition Canvas & Settings
+    } else {
+        // Level 4: Quantities / Numbers (<, >) with Handwriting Recognition Canvas & Settings
         if (leftColumn) leftColumn.style.display = 'flex';
         if (rightColumn) rightColumn.style.display = 'flex';
         if (level05PromptContainer) level05PromptContainer.style.display = 'none';
         if (centerCol) {
             centerCol.style.display = 'flex';
             centerCol.classList.remove('center-col-level05');
-            if (level2Settings.digits === 1) {
+            if (playArea && playArea.classList) {
+        playArea.classList.toggle('level4-cubes-mode', level2Settings.digits === 1);
+    }
+
+    if (level2Settings.digits === 1) {
                 centerCol.classList.remove('center-col-level0');
             } else {
                 centerCol.classList.add('center-col-level0');
@@ -848,30 +841,32 @@ function startGame() {
             window.HandwritingCanvas.resize();
         }
         roundPool = generateBalancedPool(['<', '>']);
-    } else {
-        // Level 2: Geometric Shapes (bigger / smaller)
-        if (leftColumn) leftColumn.style.display = 'flex';
-        if (rightColumn) rightColumn.style.display = 'flex';
-        if (level05PromptContainer) level05PromptContainer.style.display = 'none';
-        if (centerCol) {
-            centerCol.style.display = 'none';
-            centerCol.classList.remove('center-col-level0', 'center-col-level05');
-        }
-        if (centerSlot) centerSlot.style.display = 'none';
-
-        questionSentence.style.display = 'block';
-        chipsContainer.style.display = 'flex';
-        if (smallBoxLeft) smallBoxLeft.style.display = 'none';
-        if (smallBoxRight) smallBoxRight.style.display = 'none';
-        if (settingsBtn) settingsBtn.style.display = 'none';
-        if (window.HandwritingCanvas) window.HandwritingCanvas.disable();
-        roundPool = generateBalancedPool(['bigger', 'smaller']);
     }
 
     updateLevelButtonsUI();
+    applyGuideDotsUI();
     updateScoreboardUI();
     updateLivesUI();
     nextRound();
+}
+
+const SMALL_BOX_BASE_CLASS = 'self-center shrink-0 mt-1.5 md:mt-2 w-44 h-32 md:w-48 md:h-36 bg-slate-800/95 rounded-2xl border-4 border-indigo-400/90 shadow-[0_4px_20px_rgba(0,0,0,0.5),0_0_15px_rgba(99,102,241,0.3)] flex items-center justify-center text-5xl md:text-6xl font-black text-indigo-100 select-none z-10 transition-all';
+
+function resetSmallNumberBoxes() {
+    if (smallBoxLeft) smallBoxLeft.className = SMALL_BOX_BASE_CLASS;
+    if (smallBoxRight) smallBoxRight.className = SMALL_BOX_BASE_CLASS;
+}
+
+function applySmallNumberBoxesFeedback(isCorrect) {
+    const addClasses = isCorrect
+        ? ['border-emerald-400', 'bg-emerald-500/20', 'text-emerald-300', 'shadow-[0_0_20px_rgba(16,185,129,0.5)]']
+        : ['border-rose-400', 'bg-rose-500/20', 'text-rose-300', 'shadow-[0_0_20px_rgba(244,63,94,0.5)]'];
+    [smallBoxLeft, smallBoxRight].forEach((box) => {
+        if (!box) return;
+        box.className = SMALL_BOX_BASE_CLASS;
+        box.classList.remove('border-indigo-400/90');
+        box.classList.add(...addClasses);
+    });
 }
 
 // Setup a new round for the active level
@@ -899,43 +894,39 @@ function nextRound() {
         centerSlot.className = 'level0-center-drop-slot';
         centerSlot.onclick = null;
         centerSlot.innerHTML = `<span class="text-xs md:text-sm font-extrabold text-indigo-300/80 pointer-events-none select-none text-center px-2">Tap Here</span>`;
-        if (currentLevel === 0 && level0Settings.mode === 'greater-lesser') {
+        if (currentLevel === 2) {
             centerSlot.style.display = 'flex';
         } else {
             centerSlot.style.display = 'none';
         }
     }
 
-    if (smallBoxLeft) {
-        smallBoxLeft.className = 'self-end mt-1.5 md:mt-2 px-4 py-1 md:px-5 md:py-1.5 min-w-[76px] md:min-w-[88px] h-11 md:h-12 bg-slate-800/95 rounded-2xl border-4 border-indigo-400/90 shadow-[0_4px_16px_rgba(0,0,0,0.4),0_0_15px_rgba(99,102,241,0.3)] flex items-center justify-center text-2xl md:text-3xl font-black text-indigo-100 select-none z-10 transition-all';
-    }
-    if (smallBoxRight) {
-        smallBoxRight.className = 'self-start mt-1.5 md:mt-2 px-4 py-1 md:px-5 md:py-1.5 min-w-[76px] md:min-w-[88px] h-11 md:h-12 bg-slate-800/95 rounded-2xl border-4 border-indigo-400/90 shadow-[0_4px_16px_rgba(0,0,0,0.4),0_0_15px_rgba(99,102,241,0.3)] flex items-center justify-center text-2xl md:text-3xl font-black text-indigo-100 select-none z-10 transition-all';
-    }
+    resetSmallNumberBoxes();
 
-    if (currentLevel === 0) {
+    if (currentLevel === 1 || currentLevel === 2) {
         setupLevel0Round();
-    } else if (currentLevel === 0.5) {
+    } else if (currentLevel === 3) {
         setupLevel05Round();
-    } else if (currentLevel === 1) {
-        setupLevel1Round();
     } else {
-        setupLevel2Round();
+        setupLevel1Round();
     }
+    updateLivesUI();
 }
 
-// Setup Level 0: Geometric Shapes Comparison (Big-Small Mode or Greater-Lesser Mode)
+// Setup Level 1 (Big & Small) or Level 2 (Greater & Lesser): Geometric Shapes Comparison
 function setupLevel0Round() {
     // 1. Pick geometric shape (circle, square, rectangle, bar, triangle, pentagon)
-    const shape = SHAPES[Math.floor(Math.random() * SHAPES.length)];
+    const shapeIdx = Math.floor(Math.random() * SHAPES.length);
+    const shape = SHAPES[shapeIdx];
+    currentShapeName = shape.name;
 
     // 2. Pick 2 different colors
     const shuffledColors = [...SHAPE_COLORS].sort(() => Math.random() - 0.5);
     const leftColor = shuffledColors[0];
     const rightColor = shuffledColors[1];
 
-    // 3. Determine sizes (Level 0: minimum 85% 2D surface area difference)
-    const { bigSize, smallSize } = getShapeSizes(0, shape.type);
+    // 3. Determine sizes (Level 1 & 2: minimum 85% 2D surface area difference)
+    const { bigSize, smallSize } = getShapeSizes(currentLevel, shape.type);
 
     // 4. Target from balanced pool
     const poolTarget = roundPool[currentAttempt] || (Math.random() < 0.5 ? 'left-small' : 'left-big');
@@ -953,6 +944,14 @@ function setupLevel0Round() {
         level0TargetSymbol = '>';
     }
 
+    currentRoundVisual = {
+        shapeIdx,
+        leftHex: leftColor.hex,
+        rightHex: rightColor.hex,
+        leftSize,
+        rightSize
+    };
+
     placedChips = { left: null, right: null };
     selectedChip = null;
     selectedLevel0Sign = null;
@@ -960,7 +959,7 @@ function setupLevel0Round() {
     placedLevel0Sign = null;
     document.querySelectorAll('.flying-chip-ghost').forEach(el => el.remove());
 
-    if (level0Settings.mode === 'greater-lesser') {
+    if (currentLevel === 2) {
         // --- GREATER & LESSER MODE ---
         // Render Shapes centered in boxes without top drop slots
         const leftWrapper = document.createElement('div');
@@ -1075,7 +1074,7 @@ function updateLevel0DestinationHints() {
     const rightSlot = document.getElementById('drop-slot-right');
     const centerSlot = document.getElementById('level0-center-slot');
 
-    if (level0Settings.mode === 'greater-lesser') {
+    if (currentLevel === 2) {
         if (centerSlot) {
             centerSlot.classList.toggle('slot-target-ready', Boolean(selectedLevel0Sign));
         }
@@ -1337,6 +1336,19 @@ function checkLevel0Answer() {
     }
 
     attemptHistory.push(isCorrect);
+    roundLogs.push({
+        round: currentAttempt + 1,
+        level: 1,
+        isCorrect,
+        prompt: `Big & Small (${currentShapeName})`,
+        childAnswer: `Left: ${placedChips.left || '—'}, Right: ${placedChips.right || '—'}`,
+        correctAnswer: `Left: ${level0Targets.left}, Right: ${level0Targets.right}`,
+        visual: currentRoundVisual ? { ...currentRoundVisual } : null,
+        placedLeft: placedChips.left,
+        placedRight: placedChips.right,
+        targetLeft: level0Targets.left,
+        targetRight: level0Targets.right
+    });
     showEmojiFeedback(isCorrect);
     updateScoreboardUI();
     updateLivesUI(!isCorrect);
@@ -1435,6 +1447,17 @@ function checkLevel0SignAnswer() {
     }
 
     attemptHistory.push(isCorrect);
+    roundLogs.push({
+        round: currentAttempt + 1,
+        level: 2,
+        isCorrect,
+        prompt: `Left (${level0Targets.left} ${currentShapeName}) ___ Right (${level0Targets.right} ${currentShapeName})`,
+        childAnswer: placedLevel0Sign || '—',
+        correctAnswer: level0TargetSymbol,
+        visual: currentRoundVisual ? { ...currentRoundVisual } : null,
+        placedSign: placedLevel0Sign,
+        targetSymbol: level0TargetSymbol
+    });
     showEmojiFeedback(isCorrect);
     updateScoreboardUI();
     updateLivesUI(!isCorrect);
@@ -1514,7 +1537,20 @@ function handleLevel05Guess(symbol) {
         }
     }
 
+    const capturedStrokes = window.HandwritingCanvas && typeof window.HandwritingCanvas.getStrokes === 'function'
+        ? window.HandwritingCanvas.getStrokes()
+        : [];
     attemptHistory.push(isCorrect);
+    roundLogs.push({
+        round: currentAttempt + 1,
+        level: 3,
+        isCorrect,
+        prompt: `"${level05Target}"`,
+        childAnswer: symbol || '—',
+        correctAnswer: level05Target === 'greater than' ? '>' : (level05Target === 'lesser than' ? '<' : '='),
+        targetText: level05Target,
+        strokes: capturedStrokes
+    });
     showEmojiFeedback(isCorrect);
     updateScoreboardUI();
     updateLivesUI(!isCorrect);
@@ -1529,6 +1565,10 @@ function setupLevel1Round() {
     const generated = generateLevel2Numbers(targetOperator);
     leftCount = generated.left;
     rightCount = generated.right;
+
+    if (playArea && playArea.classList) {
+        playArea.classList.toggle('level4-cubes-mode', level2Settings.digits === 1);
+    }
 
     if (level2Settings.digits === 1) {
         // 1 Digit Mode: Non-distracting unit cubes stacked vertically (one.png) + small boxes
@@ -1752,14 +1792,7 @@ function handleLevel1Guess(operator) {
 
     if (isCorrect) {
         score++;
-        if (smallBoxLeft) {
-            smallBoxLeft.classList.remove('border-indigo-400/90');
-            smallBoxLeft.classList.add('border-emerald-400', 'bg-emerald-500/20', 'text-emerald-300', 'shadow-[0_0_20px_rgba(16,185,129,0.5)]');
-        }
-        if (smallBoxRight) {
-            smallBoxRight.classList.remove('border-indigo-400/90');
-            smallBoxRight.classList.add('border-emerald-400', 'bg-emerald-500/20', 'text-emerald-300', 'shadow-[0_0_20px_rgba(16,185,129,0.5)]');
-        }
+        applySmallNumberBoxesFeedback(true);
         if (level2Settings.digits !== 1) {
             leftContainer.classList.remove('border-slate-600');
             leftContainer.classList.add('border-emerald-400', 'shadow-[0_0_20px_rgba(16,185,129,0.4)]');
@@ -1768,14 +1801,7 @@ function handleLevel1Guess(operator) {
         }
     } else {
         wrongAnswers++;
-        if (smallBoxLeft) {
-            smallBoxLeft.classList.remove('border-indigo-400/90');
-            smallBoxLeft.classList.add('border-rose-400', 'bg-rose-500/20', 'text-rose-300', 'shadow-[0_0_20px_rgba(244,63,94,0.5)]');
-        }
-        if (smallBoxRight) {
-            smallBoxRight.classList.remove('border-indigo-400/90');
-            smallBoxRight.classList.add('border-rose-400', 'bg-rose-500/20', 'text-rose-300', 'shadow-[0_0_20px_rgba(244,63,94,0.5)]');
-        }
+        applySmallNumberBoxesFeedback(false);
         if (level2Settings.digits !== 1) {
             leftContainer.classList.remove('border-slate-600');
             leftContainer.classList.add('border-rose-400', 'shadow-[0_0_20px_rgba(244,63,94,0.4)]');
@@ -1783,7 +1809,22 @@ function handleLevel1Guess(operator) {
             rightContainer.classList.add('border-rose-400', 'shadow-[0_0_20px_rgba(244,63,94,0.4)]');
         }
     }
+    const capturedStrokes = window.HandwritingCanvas && typeof window.HandwritingCanvas.getStrokes === 'function'
+        ? window.HandwritingCanvas.getStrokes()
+        : [];
     attemptHistory.push(isCorrect);
+    roundLogs.push({
+        round: currentAttempt + 1,
+        level: 4,
+        isCorrect,
+        prompt: `${leftCount} ___ ${rightCount}`,
+        childAnswer: operator || '—',
+        correctAnswer: leftCount < rightCount ? '<' : (leftCount > rightCount ? '>' : '='),
+        leftCount,
+        rightCount,
+        digits: level2Settings.digits,
+        strokes: capturedStrokes
+    });
 
     updateScoreboardUI();
     updateLivesUI(!isCorrect);
@@ -1858,7 +1899,7 @@ function showNextPrompt() {
         nextBtn.style.animation = 'none';
         void nextBtn.offsetWidth;
         nextBtn.style.animation = 'overlayPopIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards';
-        if (wrongAnswers >= MAX_WRONG_ANSWERS || currentAttempt >= MAX_ATTEMPTS) {
+        if (currentAttempt >= MAX_ATTEMPTS) {
             nextBtn.innerHTML = 'See Results 🎉';
         } else {
             nextBtn.innerHTML = 'Next ➡️';
@@ -1885,9 +1926,7 @@ function goToNextRound() {
         scoreboard.classList.remove('scoreboard-active-tap');
     }
 
-    if (wrongAnswers >= MAX_WRONG_ANSWERS) {
-        endGame(true);
-    } else if (currentAttempt >= MAX_ATTEMPTS) {
+    if (currentAttempt >= MAX_ATTEMPTS) {
         endGame(false);
     } else {
         isAnsweringBlocked = false;
@@ -1918,10 +1957,29 @@ function showEmojiFeedback(isCorrect) {
 // Update the bottom scoreboard display (shared across all levels)
 function updateScoreboardUI() {
     scoreboard.innerHTML = '';
+    const hasModal = Boolean(document.getElementById('game-over-modal'));
     for (let i = 0; i < MAX_ATTEMPTS; i++) {
         const marker = document.createElement('span');
         if (i < attemptHistory.length) {
             marker.innerText = attemptHistory[i] ? '✅' : '❌';
+            if (isReviewMode || hasModal) {
+                marker.style.cursor = 'pointer';
+                marker.title = `Tap to inspect Round ${i + 1}`;
+                marker.className = 'inline-flex items-center justify-center rounded-full px-0.5 transition-all';
+                if (isReviewMode && i === reviewIndex) {
+                    marker.style.transform = 'scale(1.28)';
+                    marker.style.boxShadow = '0 0 0 2px #818cf8';
+                    marker.style.background = 'rgba(99, 102, 241, 0.35)';
+                }
+                marker.onclick = (e) => {
+                    e.stopPropagation();
+                    if (isReviewMode) {
+                        renderReviewRound(i);
+                    } else {
+                        enterReviewMode(i);
+                    }
+                };
+            }
         } else {
             marker.innerText = '⚪';
             marker.style.opacity = '0.3';
@@ -1930,32 +1988,237 @@ function updateScoreboardUI() {
     }
 }
 
-// Update the 3 hearts / chances display on top left
-function updateLivesUI(justLostLife = false) {
+function enterReviewMode(startIdx = 0) {
+    if (!roundLogs.length) return;
+    isReviewMode = true;
+    reviewIndex = Math.max(0, Math.min(startIdx, roundLogs.length - 1));
+
+    const modal = document.getElementById('game-over-modal');
+    if (modal) modal.remove();
+
+    renderReviewRound(reviewIndex);
+}
+
+function exitReviewMode() {
+    isReviewMode = false;
+    const bar = document.getElementById('review-bar');
+    if (bar) bar.remove();
+    endGame(lastGameOverThreeStrikes);
+}
+
+function renderReviewRound(idx) {
+    const entry = roundLogs[idx];
+    if (!entry) return;
+    reviewIndex = idx;
+
+    leftContainer.innerHTML = '';
+    rightContainer.innerHTML = '';
+    leftContainer.onclick = null;
+    rightContainer.onclick = null;
+    leftContainer.className = 'relative flex-1 w-full game-board bg-slate-800 rounded-3xl overflow-hidden border-4 border-slate-600 flex items-center justify-center';
+    rightContainer.className = 'relative flex-1 w-full game-board bg-slate-800 rounded-3xl overflow-hidden border-4 border-slate-600 flex items-center justify-center';
+    if (chipsContainer) chipsContainer.style.display = 'none';
+    questionSentence.style.display = 'none';
+
+    const centerSlot = document.getElementById('level0-center-slot');
+    const btnClearCanvas = document.getElementById('btn-clear-canvas');
+    const btnSubmitCanvas = document.getElementById('btn-submit-canvas');
+    const canvasActionBar = document.getElementById('canvas-action-bar');
+    const canvasCard = document.getElementById('canvas-card');
+
+    if (playArea && playArea.classList) {
+        playArea.classList.toggle('level4-layout', entry.level === 4);
+        playArea.classList.toggle('level4-cubes-mode', entry.level === 4 && entry.digits === 1);
+    }
+
+    if (entry.level === 1 && entry.visual) {
+        if (leftColumn) leftColumn.style.display = 'flex';
+        if (rightColumn) rightColumn.style.display = 'flex';
+        if (level05PromptContainer) level05PromptContainer.style.display = 'none';
+        if (centerCol) centerCol.style.display = 'none';
+        if (centerSlot) centerSlot.style.display = 'none';
+        if (smallBoxLeft) smallBoxLeft.style.display = 'none';
+        if (smallBoxRight) smallBoxRight.style.display = 'none';
+
+        const shape = SHAPES[entry.visual.shapeIdx] || SHAPES[0];
+        const leftW = document.createElement('div');
+        leftW.className = 'shape-container pt-8 md:pt-10';
+        leftW.innerHTML = shape.render(entry.visual.leftHex, entry.visual.leftSize);
+        leftContainer.appendChild(leftW);
+
+        const rightW = document.createElement('div');
+        rightW.className = 'shape-container pt-8 md:pt-10';
+        rightW.innerHTML = shape.render(entry.visual.rightHex, entry.visual.rightSize);
+        rightContainer.appendChild(rightW);
+
+        const leftOk = entry.placedLeft === entry.targetLeft;
+        const rightOk = entry.placedRight === entry.targetRight;
+        leftContainer.classList.add(leftOk ? 'box-correct' : 'box-wrong');
+        rightContainer.classList.add(rightOk ? 'box-correct' : 'box-wrong');
+
+        const mkSlot = (val, ok) => {
+            const s = document.createElement('div');
+            s.className = 'level0-drop-slot';
+            s.innerHTML = `<div class="placed-chip px-6 py-1.5 rounded-full text-base font-black border-2 ${ok ? 'chip-correct' : 'chip-wrong'}">${val || '—'}</div>`;
+            return s;
+        };
+        leftContainer.appendChild(mkSlot(entry.placedLeft, leftOk));
+        rightContainer.appendChild(mkSlot(entry.placedRight, rightOk));
+    } else if (entry.level === 2 && entry.visual) {
+        if (leftColumn) leftColumn.style.display = 'flex';
+        if (rightColumn) rightColumn.style.display = 'flex';
+        if (level05PromptContainer) level05PromptContainer.style.display = 'none';
+        if (smallBoxLeft) smallBoxLeft.style.display = 'none';
+        if (smallBoxRight) smallBoxRight.style.display = 'none';
+        if (centerCol) {
+            centerCol.style.display = 'flex';
+            centerCol.classList.add('center-col-level0');
+            centerCol.classList.remove('center-col-level05');
+        }
+        if (canvasActionBar) canvasActionBar.style.display = 'none';
+        if (btnClearCanvas) btnClearCanvas.style.display = 'none';
+        if (btnSubmitCanvas) btnSubmitCanvas.style.display = 'none';
+        if (canvasCard) canvasCard.style.display = 'none';
+
+        const shape = SHAPES[entry.visual.shapeIdx] || SHAPES[0];
+        const leftW = document.createElement('div');
+        leftW.className = 'shape-container';
+        leftW.innerHTML = shape.render(entry.visual.leftHex, entry.visual.leftSize);
+        leftContainer.appendChild(leftW);
+
+        const rightW = document.createElement('div');
+        rightW.className = 'shape-container';
+        rightW.innerHTML = shape.render(entry.visual.rightHex, entry.visual.rightSize);
+        rightContainer.appendChild(rightW);
+
+        leftContainer.classList.add(entry.isCorrect ? 'box-correct' : 'box-wrong');
+        rightContainer.classList.add(entry.isCorrect ? 'box-correct' : 'box-wrong');
+
+        if (centerSlot) {
+            centerSlot.style.display = 'flex';
+            centerSlot.className = `level0-center-drop-slot ${entry.isCorrect ? 'slot-correct' : 'slot-wrong'}`;
+            const imgSrc = entry.placedSign === '>' ? 'media/GreaterThanSign.jpg' : 'media/LesserThanSign.jpg';
+            centerSlot.innerHTML = entry.placedSign
+                ? `<img src="${imgSrc}" class="sign-chip-img" alt="${entry.placedSign}">`
+                : '<span class="text-sm font-black">—</span>';
+        }
+    } else if (entry.level === 3) {
+        if (leftColumn) leftColumn.style.display = 'none';
+        if (rightColumn) rightColumn.style.display = 'none';
+        if (smallBoxLeft) smallBoxLeft.style.display = 'none';
+        if (smallBoxRight) smallBoxRight.style.display = 'none';
+        if (centerCol) {
+            centerCol.style.display = 'flex';
+            centerCol.classList.remove('center-col-level0');
+            centerCol.classList.add('center-col-level05');
+        }
+        if (level05PromptContainer) level05PromptContainer.style.display = 'flex';
+        const promptText = document.getElementById('level05-prompt-text');
+        if (promptText) {
+            promptText.textContent = entry.targetText;
+            promptText.className = `text-2xl md:text-4xl lg:text-5xl font-black px-7 py-3 rounded-2xl bg-slate-800/95 border-2 shadow-lg flex items-center justify-center text-center ${
+                entry.isCorrect ? 'border-emerald-400 text-emerald-300' : 'border-rose-400 text-rose-300'
+            }`;
+        }
+        if (canvasActionBar) canvasActionBar.style.display = 'none';
+        if (canvasCard) {
+            canvasCard.style.display = 'flex';
+            canvasCard.classList.remove('canvas-success', 'canvas-shake');
+            canvasCard.classList.add(entry.isCorrect ? 'canvas-success' : 'canvas-shake');
+        }
+        if (centerSlot) centerSlot.style.display = 'none';
+        if (window.HandwritingCanvas) {
+            window.HandwritingCanvas.disable();
+            window.HandwritingCanvas.resize();
+            if (typeof window.HandwritingCanvas.setStrokes === 'function') {
+                window.HandwritingCanvas.setStrokes(entry.strokes || []);
+            }
+        }
+    } else {
+        // Level 4
+        if (leftColumn) leftColumn.style.display = 'flex';
+        if (rightColumn) rightColumn.style.display = 'flex';
+        if (level05PromptContainer) level05PromptContainer.style.display = 'none';
+        if (centerCol) {
+            centerCol.style.display = 'flex';
+            centerCol.classList.remove('center-col-level05');
+            if (entry.digits === 1) centerCol.classList.remove('center-col-level0');
+            else centerCol.classList.add('center-col-level0');
+        }
+        if (canvasActionBar) canvasActionBar.style.display = 'none';
+        if (canvasCard) {
+            canvasCard.style.display = 'flex';
+            canvasCard.classList.remove('canvas-success', 'canvas-shake');
+            canvasCard.classList.add(entry.isCorrect ? 'canvas-success' : 'canvas-shake');
+        }
+        if (centerSlot) centerSlot.style.display = 'none';
+
+        if (entry.digits === 1) {
+            renderVerticalUnitStack(leftContainer, entry.leftCount, 'left');
+            renderVerticalUnitStack(rightContainer, entry.rightCount, 'right');
+            if (smallBoxLeft) { smallBoxLeft.style.display = 'flex'; smallBoxLeft.textContent = entry.leftCount; }
+            if (smallBoxRight) { smallBoxRight.style.display = 'flex'; smallBoxRight.textContent = entry.rightCount; }
+            applySmallNumberBoxesFeedback(entry.isCorrect);
+        } else {
+            renderNumberCard(leftContainer, entry.leftCount);
+            renderNumberCard(rightContainer, entry.rightCount);
+            if (smallBoxLeft) smallBoxLeft.style.display = 'none';
+            if (smallBoxRight) smallBoxRight.style.display = 'none';
+            leftContainer.classList.add(entry.isCorrect ? 'box-correct' : 'box-wrong');
+            rightContainer.classList.add(entry.isCorrect ? 'box-correct' : 'box-wrong');
+        }
+
+        if (window.HandwritingCanvas) {
+            window.HandwritingCanvas.disable();
+            window.HandwritingCanvas.resize();
+            if (typeof window.HandwritingCanvas.setStrokes === 'function') {
+                window.HandwritingCanvas.setStrokes(entry.strokes || []);
+            }
+        }
+    }
+
+    let reviewBar = document.getElementById('review-bar');
+    if (!reviewBar) {
+        reviewBar = document.createElement('div');
+        reviewBar.id = 'review-bar';
+        reviewBar.className = 'fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex flex-wrap items-center justify-center gap-2 bg-slate-900/95 border-2 border-indigo-400/70 rounded-full px-3 py-1.5 shadow-[0_8px_28px_rgba(0,0,0,0.7)] backdrop-blur-md max-w-[95vw]';
+        document.body.appendChild(reviewBar);
+    }
+
+    const ansColor = entry.isCorrect ? 'text-emerald-300' : 'text-rose-300';
+    reviewBar.innerHTML = `
+        <button type="button" onclick="renderReviewRound(${idx - 1})" ${idx <= 0 ? 'disabled' : ''}
+            class="px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-xs md:text-sm font-black text-white cursor-pointer">⬅️</button>
+        <div class="px-2 text-xs md:text-sm font-bold text-slate-200 text-center">
+            <span class="text-indigo-300 font-black">R${entry.round}:</span>
+            <span class="${ansColor}">You: <b>${entry.childAnswer}</b></span>
+            <span class="text-slate-400 mx-1">•</span>
+            <span class="text-emerald-300">Answer: <b>${entry.correctAnswer}</b></span>
+        </div>
+        <button type="button" onclick="renderReviewRound(${idx + 1})" ${idx >= roundLogs.length - 1 ? 'disabled' : ''}
+            class="px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-xs md:text-sm font-black text-white cursor-pointer">➡️</button>
+        <button type="button" onclick="exitReviewMode()"
+            class="px-3.5 py-1.5 rounded-full bg-indigo-600 hover:bg-indigo-500 text-xs md:text-sm font-black text-white cursor-pointer">📊 Score Card</button>
+    `;
+
+    updateScoreboardUI();
+}
+
+// Update the top-left round badge (all 10 rounds are always playable)
+function updateLivesUI() {
     const livesContainer = document.getElementById('lives-container');
     if (!livesContainer) return;
 
-    livesContainer.innerHTML = '';
-    const remainingLives = Math.max(0, MAX_WRONG_ANSWERS - wrongAnswers);
-
-    for (let i = 0; i < MAX_WRONG_ANSWERS; i++) {
-        const heart = document.createElement('span');
-        if (i < remainingLives) {
-            heart.innerText = '❤️';
-        } else {
-            heart.innerText = '💔';
-            if (justLostLife && i === remainingLives) {
-                heart.classList.add('heart-broken');
-            } else {
-                heart.classList.add('opacity-75');
-            }
-        }
-        livesContainer.appendChild(heart);
-    }
+    const displayRound = Math.min(currentAttempt + 1, MAX_ATTEMPTS);
+    livesContainer.textContent = `Round ${displayRound} of ${MAX_ATTEMPTS}`;
 }
 
 // Show Game Over modal centered over play area
 function endGame(isThreeStrikes = false) {
+    lastGameOverThreeStrikes = isThreeStrikes;
+    isReviewMode = false;
+    const existingReviewBar = document.getElementById('review-bar');
+    if (existingReviewBar) existingReviewBar.remove();
     roundGeneration += 1;
     clearPendingRoundTimers();
     isWaitingForNext = false;
@@ -1978,52 +2241,51 @@ function endGame(isThreeStrikes = false) {
 
     const gameOverModal = document.createElement('div');
     gameOverModal.id = 'game-over-modal';
-    gameOverModal.className = 'absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-center bg-slate-800/95 backdrop-blur-md p-6 md:p-8 rounded-3xl border-4 border-slate-600 shadow-[0_0_40px_rgba(0,0,0,0.85)] z-50 w-80 md:w-96';
+    gameOverModal.className = 'absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-center bg-slate-800/95 backdrop-blur-md p-5 md:p-7 rounded-3xl border-4 border-slate-600 shadow-[0_0_40px_rgba(0,0,0,0.85)] z-50 w-[92vw] max-w-md max-h-[90dvh] overflow-y-auto';
     gameOverModal.style.animation = 'popIn 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards';
 
     const title = isThreeStrikes ? 'Game Over!' : (score >= 8 ? '🎉 Amazing Job!' : '🎉 Game Over!');
     const reason = isThreeStrikes ? '<div class="text-rose-400 font-extrabold text-sm md:text-base uppercase tracking-wider mb-2">❌ 3 Wrong Answers</div>' : '';
 
     let nextLvlBtnHtml = '';
-    if (currentLevel === 0) {
-        nextLvlBtnHtml = `<button onclick="switchLevel(0.5)" class="w-full min-h-[52px] py-3.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer whitespace-nowrap flex items-center justify-center">Play Level 0.5 ➡️</button>`;
-    } else if (currentLevel === 0.5) {
+    if (currentLevel === 1) {
+        nextLvlBtnHtml = `<button onclick="switchLevel(2)" class="w-full min-h-[52px] py-3.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer whitespace-nowrap flex items-center justify-center">Play Level 2 ➡️</button>`;
+    } else if (currentLevel === 2) {
         nextLvlBtnHtml = `
-            <button onclick="switchLevel(1)" class="w-full min-h-[52px] py-3.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer whitespace-nowrap flex items-center justify-center">Play Level 1 ➡️</button>
-            <button onclick="switchLevel(0)" class="w-full min-h-[52px] py-3.5 bg-sky-600 hover:bg-sky-500 active:bg-sky-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer whitespace-nowrap flex items-center justify-center">Play Level 0 ⬅️</button>
+            <button onclick="switchLevel(3)" class="w-full min-h-[52px] py-3.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer whitespace-nowrap flex items-center justify-center">Play Level 3 ➡️</button>
+            <button onclick="switchLevel(1)" class="w-full min-h-[52px] py-3.5 bg-sky-600 hover:bg-sky-500 active:bg-sky-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer whitespace-nowrap flex items-center justify-center">Play Level 1 ⬅️</button>
         `;
-    } else if (currentLevel === 1) {
+    } else if (currentLevel === 3) {
         nextLvlBtnHtml = `
-            <button onclick="switchLevel(2)" class="w-full min-h-[52px] py-3.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer whitespace-nowrap flex items-center justify-center">Play Level 2 ➡️</button>
-            <button onclick="switchLevel(0.5)" class="w-full min-h-[52px] py-3.5 bg-sky-600 hover:bg-sky-500 active:bg-sky-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer whitespace-nowrap flex items-center justify-center">Play Level 0.5 ⬅️</button>
+            <button onclick="switchLevel(4)" class="w-full min-h-[52px] py-3.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer whitespace-nowrap flex items-center justify-center">Play Level 4 ➡️</button>
+            <button onclick="switchLevel(2)" class="w-full min-h-[52px] py-3.5 bg-sky-600 hover:bg-sky-500 active:bg-sky-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer whitespace-nowrap flex items-center justify-center">Play Level 2 ⬅️</button>
         `;
     } else {
         nextLvlBtnHtml = `
-            <button onclick="switchLevel(1)" class="w-full min-h-[52px] py-3.5 bg-sky-600 hover:bg-sky-500 active:bg-sky-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer whitespace-nowrap flex items-center justify-center">Play Level 1 ⬅️</button>
-            <button onclick="switchLevel(0.5)" class="w-full min-h-[52px] py-3.5 bg-slate-700 hover:bg-slate-600 active:bg-slate-800 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer whitespace-nowrap flex items-center justify-center">Play Level 0.5 ⬅️</button>
+            <button onclick="switchLevel(3)" class="w-full min-h-[52px] py-3.5 bg-sky-600 hover:bg-sky-500 active:bg-sky-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer whitespace-nowrap flex items-center justify-center">Play Level 3 ⬅️</button>
         `;
     }
 
     gameOverModal.innerHTML = `
-        <div class="text-3xl md:text-4xl font-black text-white mb-2 whitespace-nowrap">${title}</div>
+        <div class="text-3xl md:text-4xl font-black text-white mb-1 whitespace-nowrap">${title}</div>
         ${reason}
-        <div class="text-2xl md:text-3xl text-emerald-400 font-extrabold whitespace-nowrap mb-6">Score: ${score} / ${MAX_ATTEMPTS}</div>
-        <div class="flex flex-col gap-3">
-            <button onclick="startGame()" class="w-full min-h-[52px] py-3.5 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer whitespace-nowrap flex items-center justify-center">Play Again 🔄</button>
+        <div class="text-2xl md:text-3xl text-emerald-400 font-extrabold whitespace-nowrap mb-4">Score: ${score} / ${MAX_ATTEMPTS}</div>
+        <div class="flex flex-col gap-2.5">
+            <button type="button" onclick="enterReviewMode(0)" class="w-full min-h-[48px] py-3 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-95 rounded-2xl text-white text-lg font-bold shadow-xl transition-all cursor-pointer whitespace-nowrap flex items-center justify-center">Review 🔍</button>
+            <button onclick="startGame()" class="w-full min-h-[48px] py-3 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 active:scale-95 rounded-2xl text-white text-lg font-bold shadow-xl transition-all cursor-pointer whitespace-nowrap flex items-center justify-center">Play Again 🔄</button>
             ${nextLvlBtnHtml}
         </div>
     `;
 
     playArea.appendChild(gameOverModal);
+    updateScoreboardUI();
 }
 
 // Global callback for handwriting symbol recognition
 function onSymbolRecognized(symbol) {
-    if (currentLevel === 0.5) {
+    if (currentLevel === 3) {
         handleLevel05Guess(symbol);
-    } else if (currentLevel === 1) {
-        handleLevel1Guess(symbol);
-    } else if (currentLevel === 2) {
+    } else if (currentLevel === 4) {
         handleLevel1Guess(symbol);
     }
 }

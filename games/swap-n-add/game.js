@@ -36,6 +36,7 @@
     summarySubtitle: document.getElementById('summarySubtitle'),
     summaryScoreNumber: document.getElementById('summaryScoreNumber'),
     summaryList: document.getElementById('summaryList'),
+    reviewBtn: document.getElementById('reviewBtn'),
     playAgainBtn: document.getElementById('playAgainBtn'),
   };
 
@@ -49,6 +50,7 @@
     nextTimerId: null,
     gameOverEnteredAt: 0,
     activeAnimations: [],
+    reviewIndex: 0,
   };
 
   // Audio State (Silent by default to match GreaterthanLesserthanGame; toggleable via top-right pill)
@@ -186,6 +188,8 @@
         swapped: false,
         firstAnswer: null,
         secondAnswer: null,
+        firstStrokes: null,
+        secondStrokes: null,
         result: null,
       };
     });
@@ -1115,6 +1119,10 @@
     cardEl.classList.add(theme === 'blue' ? 'number-card--blue' : 'number-card--coral');
   }
 
+  function cloneStrokes(strokes) {
+    return Array.isArray(strokes) ? strokes.map((s) => s.map((p) => ({ x: p.x, y: p.y }))) : [];
+  }
+
   function renderScoreboard() {
     if (!dom.scoreboard) return;
     dom.scoreboard.innerHTML = '';
@@ -1124,11 +1132,41 @@
       const marker = document.createElement('span');
       if (round && round.result === 'tick') {
         marker.innerText = '✅';
+        if (state.phase === 'GAME_OVER' || state.phase === 'REVIEW') {
+          marker.style.cursor = 'pointer';
+          marker.title = `Tap to inspect Round ${i + 1}`;
+          marker.className = 'inline-flex items-center justify-center rounded-full px-0.5 transition-all';
+          if (state.phase === 'REVIEW' && i === state.reviewIndex) {
+            marker.style.transform = 'scale(1.28)';
+            marker.style.boxShadow = '0 0 0 2px #818cf8';
+            marker.style.background = 'rgba(99, 102, 241, 0.35)';
+          }
+          marker.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (state.phase === 'REVIEW') renderReviewRound(i);
+            else enterReviewMode(i);
+          });
+        }
       } else if (round && round.result === 'cross') {
         marker.innerText = '❌';
+        if (state.phase === 'GAME_OVER' || state.phase === 'REVIEW') {
+          marker.style.cursor = 'pointer';
+          marker.title = `Tap to inspect Round ${i + 1}`;
+          marker.className = 'inline-flex items-center justify-center rounded-full px-0.5 transition-all';
+          if (state.phase === 'REVIEW' && i === state.reviewIndex) {
+            marker.style.transform = 'scale(1.28)';
+            marker.style.boxShadow = '0 0 0 2px #818cf8';
+            marker.style.background = 'rgba(99, 102, 241, 0.35)';
+          }
+          marker.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (state.phase === 'REVIEW') renderReviewRound(i);
+            else enterReviewMode(i);
+          });
+        }
       } else {
         marker.innerText = '⚪';
-        marker.style.opacity = (i === state.currentRoundIndex && state.phase !== 'GAME_OVER') ? '0.75' : '0.3';
+        marker.style.opacity = (i === state.currentRoundIndex && state.phase !== 'GAME_OVER' && state.phase !== 'REVIEW') ? '0.75' : '0.3';
       }
       dom.scoreboard.appendChild(marker);
     }
@@ -1329,7 +1367,103 @@
     }, 450);
   }
 
+  function renderReviewRound(idx) {
+    const round = state.rounds[idx];
+    if (!round) return;
+    state.reviewIndex = idx;
+    state.currentRoundIndex = idx;
+
+    const showSwapped = round.secondAnswer !== null;
+    const leftVal = showSwapped ? round.y : round.x;
+    const leftTheme = showSwapped ? 'coral' : 'blue';
+    const rightVal = showSwapped ? round.x : round.y;
+    const rightTheme = showSwapped ? 'blue' : 'coral';
+
+    applyCardAppearance(dom.leftCard, dom.leftDigit, leftVal, leftTheme);
+    applyCardAppearance(dom.rightCard, dom.rightDigit, rightVal, rightTheme);
+
+    if (dom.canvasSubmitBtn) dom.canvasSubmitBtn.disabled = true;
+    if (dom.clearCanvasBtn) dom.clearCanvasBtn.disabled = true;
+
+    const reviewStrokes = showSwapped ? round.secondStrokes : round.firstStrokes;
+    const shownAnswer = showSwapped ? round.secondAnswer : round.firstAnswer;
+    canvasStrokes = cloneStrokes(reviewStrokes);
+    currentStroke = [];
+    redrawCanvas();
+    if (dom.recognizedValue) {
+      dom.recognizedValue.textContent = shownAnswer !== null ? String(shownAnswer) : '—';
+    }
+
+    const isTick = round.result === 'tick';
+    if (dom.canvasCard) {
+      dom.canvasCard.classList.remove('canvas-success', 'canvas-shake');
+      dom.canvasCard.classList.add(isTick ? 'canvas-success' : 'canvas-shake');
+    }
+
+    if (dom.feedbackBanner) {
+      dom.feedbackBanner.classList.remove('is-hidden', 'feedback-banner--correct', 'feedback-banner--wrong');
+      dom.feedbackBanner.classList.add(isTick ? 'feedback-banner--correct' : 'feedback-banner--wrong');
+      const firstStr = round.firstAnswer !== null ? round.firstAnswer : '—';
+      const secondStr = round.secondAnswer !== null ? ` • 2nd: ${round.secondAnswer}` : '';
+      dom.feedbackBanner.textContent = isTick
+        ? `✓ ${round.x} + ${round.y} = ${round.y} + ${round.x} = ${round.sum}`
+        : `✗ 1st: ${firstStr}${secondStr} • Answer: ${round.sum}`;
+    }
+
+    let reviewBar = document.getElementById('review-bar');
+    if (!reviewBar) {
+      reviewBar = document.createElement('div');
+      reviewBar.id = 'review-bar';
+      reviewBar.className = 'fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex flex-wrap items-center justify-center gap-2 bg-slate-900/95 border-2 border-indigo-400/70 rounded-full px-3 py-1.5 shadow-[0_8px_28px_rgba(0,0,0,0.7)] backdrop-blur-md max-w-[95vw]';
+      document.body.appendChild(reviewBar);
+    }
+
+    const prevBtnHtml = `<button type="button" id="revPrevBtn" ${idx <= 0 ? 'disabled' : ''} class="px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-xs md:text-sm font-black text-white cursor-pointer">⬅️</button>`;
+    const nextBtnHtml = `<button type="button" id="revNextBtn" ${idx >= TOTAL_ROUNDS - 1 ? 'disabled' : ''} class="px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-xs md:text-sm font-black text-white cursor-pointer">➡️</button>`;
+    const firstStr = round.firstAnswer !== null ? round.firstAnswer : '—';
+    const secondPart = round.secondAnswer !== null ? ` / 2nd: <b>${round.secondAnswer}</b>` : '';
+
+    reviewBar.innerHTML = `
+      ${prevBtnHtml}
+      <div class="px-2 text-xs md:text-sm font-bold text-slate-200 text-center">
+        <span class="text-indigo-300 font-black">R${idx + 1}:</span>
+        <span class="${isTick ? 'text-emerald-300' : 'text-rose-300'}">You: <b>${firstStr}</b>${secondPart}</span>
+        <span class="text-slate-400 mx-1">•</span>
+        <span class="text-emerald-300">Answer: <b>${round.sum}</b></span>
+      </div>
+      ${nextBtnHtml}
+      <button type="button" id="revBackBtn" class="px-3.5 py-1.5 rounded-full bg-indigo-600 hover:bg-indigo-500 text-xs md:text-sm font-black text-white cursor-pointer">📊 Score Card</button>
+    `;
+
+    const pBtn = document.getElementById('revPrevBtn');
+    const nBtn = document.getElementById('revNextBtn');
+    const bBtn = document.getElementById('revBackBtn');
+    if (pBtn) pBtn.addEventListener('click', () => renderReviewRound(idx - 1));
+    if (nBtn) nBtn.addEventListener('click', () => renderReviewRound(idx + 1));
+    if (bBtn) bBtn.addEventListener('click', () => exitReviewMode());
+
+    renderScoreboard();
+  }
+
+  function enterReviewMode(startIdx = 0) {
+    if (!state.rounds.length) return;
+    state.phase = 'REVIEW';
+    state.reviewIndex = Math.max(0, Math.min(startIdx, state.rounds.length - 1));
+    if (dom.summaryOverlay) dom.summaryOverlay.classList.add('is-hidden');
+    if (dom.nextBtn) dom.nextBtn.style.display = 'none';
+    if (dom.scoreboard) dom.scoreboard.classList.remove('scoreboard-active-tap');
+    renderReviewRound(state.reviewIndex);
+  }
+
+  function exitReviewMode() {
+    const bar = document.getElementById('review-bar');
+    if (bar) bar.remove();
+    showSummary();
+  }
+
   function showSummary() {
+    const bar = document.getElementById('review-bar');
+    if (bar) bar.remove();
     state.phase = 'GAME_OVER';
     state.gameOverEnteredAt = performance.now();
     renderScoreboard();
@@ -1352,12 +1486,13 @@
     state.rounds.forEach((round, idx) => {
       const li = document.createElement('li');
       const isTick = round.result === 'tick';
-      li.className = `summary-item ${isTick ? 'summary-item--tick' : 'summary-item--cross'}`;
+      li.className = `summary-item ${isTick ? 'summary-item--tick' : 'summary-item--cross'} cursor-pointer`;
       li.innerHTML = `
         <span class="summary-item__round">#${idx + 1}</span>
         <span class="summary-item__eq">${round.x} + ${round.y} = ${round.y} + ${round.x} = ${round.sum}</span>
         <span aria-label="${isTick ? 'Correct' : 'Incorrect'}">${isTick ? '✅' : '❌'}</span>
       `;
+      li.addEventListener('click', () => enterReviewMode(idx));
       dom.summaryList.appendChild(li);
     });
 
@@ -1366,6 +1501,8 @@
   }
 
   function startNewGame() {
+    const bar = document.getElementById('review-bar');
+    if (bar) bar.remove();
     clearTimeout(state.nextTimerId);
     state.nextTimerId = null;
     state.isWaitingForNext = false;
@@ -1421,6 +1558,7 @@
     const entered = Number(state.typedAnswer);
     if (state.phase === 'AWAITING_FIRST_ANSWER') {
       round.firstAnswer = entered;
+      round.firstStrokes = cloneStrokes(canvasStrokes);
       state.typedAnswer = '';
       if (entered === round.sum) {
         runSwapAnimation();
@@ -1429,6 +1567,7 @@
       }
     } else if (state.phase === 'AWAITING_SECOND_ANSWER') {
       round.secondAnswer = entered;
+      round.secondStrokes = cloneStrokes(canvasStrokes);
       state.typedAnswer = '';
       gradeRound(entered === round.sum);
     }
@@ -1485,6 +1624,7 @@
   bindCleanClick(dom.scoreboard, () => goToNextRound());
   bindCleanClick(dom.soundBtn, () => toggleSound());
   bindCleanClick(dom.restartBtn, () => startNewGame());
+  bindCleanClick(dom.reviewBtn, () => enterReviewMode(0));
   bindCleanClick(dom.playAgainBtn, () => startNewGame());
 
   // Initialize

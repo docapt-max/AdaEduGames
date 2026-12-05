@@ -188,6 +188,8 @@ function buildRounds(digits, level) {
 function startGame() {
   const existingModal = document.getElementById('game-over-modal');
   if (existingModal) existingModal.remove();
+  const existingReviewBar = document.getElementById('review-bar');
+  if (existingReviewBar) existingReviewBar.remove();
 
   rounds = buildRounds(settings.digits, settings.level);
   currentRoundIdx = 0;
@@ -334,11 +336,80 @@ function updateScoreboardUI() {
     const marker = document.createElement('span');
     marker.className = `round-marker round-marker--${status}`;
     const modeLabel = mode === 'num-to-word' ? 'Name the number' : 'Write the number';
-    marker.title = `Round ${i + 1}: ${modeLabel}`;
+    marker.title = (phase === 'GAME_OVER' || phase === 'REVIEW')
+      ? `Tap to inspect Round ${i + 1}: ${modeLabel}`
+      : `Round ${i + 1}: ${modeLabel}`;
     marker.setAttribute('aria-label', `Round ${i + 1}: ${modeLabel}, ${status}`);
     marker.innerHTML = createRoundMarkerSvg(mode, status);
+    if ((phase === 'GAME_OVER' || phase === 'REVIEW') && i < roundResults.length) {
+      marker.style.cursor = 'pointer';
+      if (phase === 'REVIEW' && i === currentRoundIdx) {
+        marker.style.transform = 'scale(1.22)';
+        marker.style.filter = 'drop-shadow(0 0 8px rgba(129, 140, 248, 0.95))';
+      }
+      marker.onclick = (e) => {
+        e.stopPropagation();
+        if (phase === 'REVIEW') renderReviewRound(i);
+        else enterReviewMode(i);
+      };
+    }
     scoreboardEl.appendChild(marker);
   }
+}
+
+function enterReviewMode(startIdx = 0) {
+  if (!roundResults.length) return;
+  const existing = document.getElementById('game-over-modal');
+  if (existing) existing.remove();
+  phase = 'REVIEW';
+  updateControlsUI();
+  renderReviewRound(Math.max(0, Math.min(startIdx, roundResults.length - 1)));
+}
+
+function exitReviewMode() {
+  const bar = document.getElementById('review-bar');
+  if (bar) bar.remove();
+  endGame();
+}
+
+function renderReviewRound(idx) {
+  const r = rounds[idx];
+  if (!r || idx >= roundResults.length) return;
+  currentRoundIdx = idx;
+  const isCorrect = roundResults[idx];
+
+  renderRound(false);
+  promptCardEl.classList.remove('box-correct', 'box-wrong');
+  promptCardEl.classList.add(isCorrect ? 'box-correct' : 'box-wrong');
+  showAnswerReveal(isCorrect);
+  if (peekBtnEl) peekBtnEl.classList.add('hidden');
+
+  let reviewBar = document.getElementById('review-bar');
+  if (!reviewBar) {
+    reviewBar = document.createElement('div');
+    reviewBar.id = 'review-bar';
+    reviewBar.className = 'fixed bottom-4 left-1/2 -translate-x-1/2 z-50 flex flex-wrap items-center justify-center gap-2 bg-slate-900/95 border-2 border-indigo-400/70 rounded-full px-3 py-1.5 shadow-[0_8px_28px_rgba(0,0,0,0.7)] backdrop-blur-md max-w-[95vw]';
+    document.body.appendChild(reviewBar);
+  }
+
+  const statusText = isCorrect
+    ? '<span class="text-emerald-300 font-black">✅ Correct</span>'
+    : '<span class="text-rose-300 font-black">❌ Wrong</span>';
+
+  reviewBar.innerHTML = `
+    <button type="button" onclick="renderReviewRound(${idx - 1})" ${idx <= 0 ? 'disabled' : ''}
+      class="px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-xs md:text-sm font-black text-white cursor-pointer">⬅️</button>
+    <div class="px-2 text-xs md:text-sm font-bold text-slate-200 text-center">
+      <span class="text-indigo-300 font-black">Round ${idx + 1}/${TOTAL_ROUNDS}:</span>
+      ${statusText}
+    </div>
+    <button type="button" onclick="renderReviewRound(${idx + 1})" ${idx >= roundResults.length - 1 ? 'disabled' : ''}
+      class="px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-xs md:text-sm font-black text-white cursor-pointer">➡️</button>
+    <button type="button" onclick="exitReviewMode()"
+      class="px-3.5 py-1.5 rounded-full bg-indigo-600 hover:bg-indigo-500 text-xs md:text-sm font-black text-white cursor-pointer">📊 Score Card</button>
+  `;
+
+  updateScoreboardUI();
 }
 
 // Adult grades the child's written work in their book
@@ -398,6 +469,8 @@ function showEmojiFeedback(isCorrect) {
 
 // Game Over Modal
 function endGame() {
+  const existingReviewBar = document.getElementById('review-bar');
+  if (existingReviewBar) existingReviewBar.remove();
   phase = 'GAME_OVER';
   updateControlsUI();
 
@@ -427,12 +500,14 @@ function endGame() {
       🔢→📝 Write Name: ${numToWordScore}/5 &nbsp;•&nbsp; 📝→🔢 Write Number: ${wordToNumScore}/5
     </div>
     <div class="flex flex-col gap-3">
+      <button type="button" onclick="enterReviewMode(0)" class="w-full min-h-[52px] py-3.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer flex items-center justify-center">Review 🔍</button>
       <button type="button" onclick="startGame()" class="w-full min-h-[52px] py-3.5 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer flex items-center justify-center">Play Again 🔄</button>
       <a href="../../index.html" class="w-full min-h-[52px] py-3.5 bg-slate-700 hover:bg-slate-600 active:bg-slate-800 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer flex items-center justify-center no-underline">🏠 All Games</a>
     </div>
   `;
 
   document.body.appendChild(modal);
+  updateScoreboardUI();
 }
 
 // Settings Modal Handlers

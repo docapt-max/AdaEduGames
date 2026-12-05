@@ -630,6 +630,26 @@ const HandwritingCanvas = (function () {
         onSymbolRecognizedCallback = fn;
     }
 
+    function getStrokes() {
+        return strokes.map((s) => s.map((p) => ({ x: p.x, y: p.y })));
+    }
+
+    function setStrokes(strokeList) {
+        if (evalTimer) {
+            clearTimeout(evalTimer);
+            evalTimer = null;
+        }
+        strokes = Array.isArray(strokeList)
+            ? strokeList.map((s) => s.map((p) => ({ x: p.x, y: p.y })))
+            : [];
+        currentStroke = [];
+        isDrawing = false;
+        redrawAllStrokes();
+        if (hint) {
+            hint.style.opacity = strokes.length > 0 ? '0' : '1';
+        }
+    }
+
     return {
         init,
         clear,
@@ -638,7 +658,9 @@ const HandwritingCanvas = (function () {
         disable,
         resize: resizeCanvas,
         recognize,
-        setOnSymbolRecognized
+        setOnSymbolRecognized,
+        getStrokes,
+        setStrokes
     };
 })();
 
