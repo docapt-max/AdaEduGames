@@ -765,7 +765,11 @@ function startGame() {
                 centerCol.classList.add('center-col-level0');
                 centerCol.classList.remove('center-col-level05');
             }
-            if (canvasActionBar) canvasActionBar.style.display = 'none';
+            if (canvasActionBar) {
+                canvasActionBar.style.display = 'none';
+                canvasActionBar.style.visibility = '';
+                canvasActionBar.style.pointerEvents = '';
+            }
             if (btnClearCanvas) btnClearCanvas.style.display = 'none';
             if (btnSubmitCanvas) btnSubmitCanvas.style.display = 'none';
             if (canvasCard) canvasCard.style.display = 'none';
@@ -794,7 +798,11 @@ function startGame() {
             centerCol.classList.add('center-col-level05');
         }
         if (level05PromptContainer) level05PromptContainer.style.display = 'flex';
-        if (canvasActionBar) canvasActionBar.style.display = 'flex';
+        if (canvasActionBar) {
+            canvasActionBar.style.display = 'flex';
+            canvasActionBar.style.visibility = '';
+            canvasActionBar.style.pointerEvents = '';
+        }
         if (btnClearCanvas) btnClearCanvas.style.display = 'flex';
         if (btnSubmitCanvas) btnSubmitCanvas.style.display = 'flex';
         if (canvasCard) canvasCard.style.display = 'flex';
@@ -824,7 +832,11 @@ function startGame() {
                 centerCol.classList.add('center-col-level0');
             }
         }
-        if (canvasActionBar) canvasActionBar.style.display = 'flex';
+        if (canvasActionBar) {
+            canvasActionBar.style.display = 'flex';
+            canvasActionBar.style.visibility = '';
+            canvasActionBar.style.pointerEvents = '';
+        }
         if (btnClearCanvas) btnClearCanvas.style.display = 'flex';
         if (btnSubmitCanvas) btnSubmitCanvas.style.display = 'flex';
         if (canvasCard) canvasCard.style.display = 'flex';
@@ -850,7 +862,7 @@ function startGame() {
     nextRound();
 }
 
-const SMALL_BOX_BASE_CLASS = 'self-center shrink-0 mt-1.5 md:mt-2 w-44 h-32 md:w-48 md:h-36 bg-slate-800/95 rounded-2xl border-4 border-indigo-400/90 shadow-[0_4px_20px_rgba(0,0,0,0.5),0_0_15px_rgba(99,102,241,0.3)] flex items-center justify-center text-5xl md:text-6xl font-black text-indigo-100 select-none z-10 transition-all';
+const SMALL_BOX_BASE_CLASS = 'self-center shrink-0 mt-1.5 md:mt-2 w-[136px] h-[100px] md:w-[148px] md:h-28 bg-transparent rounded-2xl border-4 border-transparent shadow-none flex items-center justify-center text-5xl md:text-6xl font-normal text-indigo-100 opacity-70 select-none z-10 transition-all';
 
 function resetSmallNumberBoxes() {
     if (smallBoxLeft) smallBoxLeft.className = SMALL_BOX_BASE_CLASS;
@@ -859,12 +871,12 @@ function resetSmallNumberBoxes() {
 
 function applySmallNumberBoxesFeedback(isCorrect) {
     const addClasses = isCorrect
-        ? ['border-emerald-400', 'bg-emerald-500/20', 'text-emerald-300', 'shadow-[0_0_20px_rgba(16,185,129,0.5)]']
-        : ['border-rose-400', 'bg-rose-500/20', 'text-rose-300', 'shadow-[0_0_20px_rgba(244,63,94,0.5)]'];
+        ? ['text-emerald-300', 'drop-shadow-[0_0_16px_rgba(16,185,129,0.65)]']
+        : ['text-rose-300', 'drop-shadow-[0_0_16px_rgba(244,63,94,0.65)]'];
     [smallBoxLeft, smallBoxRight].forEach((box) => {
         if (!box) return;
         box.className = SMALL_BOX_BASE_CLASS;
-        box.classList.remove('border-indigo-400/90');
+        box.classList.remove('text-indigo-100');
         box.classList.add(...addClasses);
     });
 }
@@ -2075,7 +2087,11 @@ function renderReviewRound(idx) {
             centerCol.classList.add('center-col-level0');
             centerCol.classList.remove('center-col-level05');
         }
-        if (canvasActionBar) canvasActionBar.style.display = 'none';
+        if (canvasActionBar) {
+            canvasActionBar.style.display = 'none';
+            canvasActionBar.style.visibility = '';
+            canvasActionBar.style.pointerEvents = '';
+        }
         if (btnClearCanvas) btnClearCanvas.style.display = 'none';
         if (btnSubmitCanvas) btnSubmitCanvas.style.display = 'none';
         if (canvasCard) canvasCard.style.display = 'none';
@@ -2120,7 +2136,11 @@ function renderReviewRound(idx) {
                 entry.isCorrect ? 'border-emerald-400 text-emerald-300' : 'border-rose-400 text-rose-300'
             }`;
         }
-        if (canvasActionBar) canvasActionBar.style.display = 'none';
+        if (canvasActionBar) {
+            canvasActionBar.style.display = 'none';
+            canvasActionBar.style.visibility = '';
+            canvasActionBar.style.pointerEvents = '';
+        }
         if (canvasCard) {
             canvasCard.style.display = 'flex';
             canvasCard.classList.remove('canvas-success', 'canvas-shake');
@@ -2145,7 +2165,17 @@ function renderReviewRound(idx) {
             if (entry.digits === 1) centerCol.classList.remove('center-col-level0');
             else centerCol.classList.add('center-col-level0');
         }
-        if (canvasActionBar) canvasActionBar.style.display = 'none';
+        if (canvasActionBar) {
+            if (entry.digits === 1) {
+                canvasActionBar.style.display = 'flex';
+                canvasActionBar.style.visibility = 'hidden';
+                canvasActionBar.style.pointerEvents = 'none';
+            } else {
+                canvasActionBar.style.display = 'none';
+                canvasActionBar.style.visibility = '';
+                canvasActionBar.style.pointerEvents = '';
+            }
+        }
         if (canvasCard) {
             canvasCard.style.display = 'flex';
             canvasCard.classList.remove('canvas-success', 'canvas-shake');
