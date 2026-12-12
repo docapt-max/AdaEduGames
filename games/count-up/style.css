@@ -224,8 +224,7 @@
   animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
 }
 
-/* Handwriting Canvas Boxes (Separate Read & Clear per Digit) */
-#clearCanvasBtn:disabled,
+/* Handwriting Canvas Box (Single Blue Box with In-Canvas Read & Clear per Digit) */
 #canvasSubmitBtn:disabled,
 .digit-clear-btn:disabled {
   opacity: 0.42;
@@ -241,18 +240,48 @@
   grid-template-columns: repeat(var(--box-count, 2), minmax(0, 1fr));
 }
 
-.digit-box-col {
-  display: flex;
-  flex-direction: column;
+.digit-canvas-slot {
+  position: relative;
+  width: 100%;
+  height: clamp(162px, 26.5vh, 230px);
   min-width: 0;
-}
-
-.digit-canvas-card {
-  height: clamp(135px, 22vh, 195px);
   touch-action: none;
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
+}
+
+.digit-slot-header {
+  position: absolute;
+  top: 7px;
+  left: 8px;
+  right: 8px;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  pointer-events: none;
+}
+
+.digit-read-pill {
+  pointer-events: none;
+}
+
+.digit-clear-btn {
+  pointer-events: auto;
+}
+
+.digit-canvas-slot:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  right: 0;
+  width: 0;
+  border-right: 1.5px dashed rgba(129, 140, 248, 0.45);
+  pointer-events: none;
+  z-index: 20;
 }
 
 .write-canvas {

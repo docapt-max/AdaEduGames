@@ -35,7 +35,6 @@ const peekBtnEl = document.getElementById('peek-btn');
 const turnPromptEl = document.getElementById('turn-prompt');
 const drawPanelEl = document.getElementById('drawPanel');
 const digitBoxesGridEl = document.getElementById('digitBoxesGrid');
-const clearCanvasBtnEl = document.getElementById('clearCanvasBtn');
 const canvasSubmitBtnEl = document.getElementById('canvasSubmitBtn');
 const nextBtnEl = document.getElementById('next-btn');
 
@@ -742,47 +741,43 @@ function initCanvas() {
 }
 
 function createDigitBox(idx) {
-  const colEl = document.createElement('div');
-  colEl.className = 'digit-box-col';
+  const slotEl = document.createElement('div');
+  slotEl.className = 'digit-canvas-slot';
 
-  const topRow = document.createElement('div');
-  topRow.className = 'flex items-center justify-between gap-1.5 mb-1.5 px-0.5 select-none';
+  const slotHeader = document.createElement('div');
+  slotHeader.className = 'digit-slot-header select-none';
 
   const readPill = document.createElement('div');
-  readPill.className = 'digit-read-pill flex items-center gap-1.5 bg-slate-800/90 py-1 px-2.5 rounded-full border border-slate-600 shadow-sm min-w-0';
+  readPill.className = 'digit-read-pill flex items-center justify-center bg-slate-900/80 min-w-[28px] h-7 px-2 rounded-full border border-slate-600/80 shadow-sm backdrop-blur-sm';
   readPill.title = `Digit ${idx + 1} read`;
-  readPill.innerHTML = `<span class="text-[11px] md:text-xs font-bold text-slate-400">Read:</span>`;
 
   const readEl = document.createElement('span');
-  readEl.className = 'text-sm md:text-base font-black text-sky-400 min-w-[16px] text-center leading-none';
+  readEl.className = 'text-sm md:text-base font-black text-sky-400 leading-none';
   readEl.textContent = '—';
   readPill.appendChild(readEl);
 
   const clearBtnEl = document.createElement('button');
   clearBtnEl.type = 'button';
-  clearBtnEl.className = 'digit-clear-btn px-2.5 py-1 bg-slate-800/90 hover:bg-slate-700 active:bg-slate-900 active:scale-95 text-indigo-200 hover:text-white text-[11px] md:text-xs font-extrabold rounded-full border border-indigo-400/50 shadow-sm transition-all flex items-center gap-1 cursor-pointer select-none shrink-0';
+  clearBtnEl.className = 'digit-clear-btn min-w-[28px] h-7 px-2 bg-slate-900/85 hover:bg-slate-700 active:bg-slate-900 active:scale-95 text-indigo-200 hover:text-white text-xs md:text-sm font-extrabold rounded-full border border-indigo-400/50 shadow-sm transition-all flex items-center justify-center cursor-pointer select-none shrink-0 backdrop-blur-sm';
   clearBtnEl.setAttribute('aria-label', `Clear digit ${idx + 1}`);
   clearBtnEl.title = `Clear digit ${idx + 1}`;
-  clearBtnEl.innerHTML = '<span>⌫</span> Clear';
+  clearBtnEl.innerHTML = '<span>⌫</span>';
+  clearBtnEl.addEventListener('pointerdown', (e) => e.stopPropagation());
   clearBtnEl.onclick = () => clearDigitBox(idx);
 
-  topRow.appendChild(readPill);
-  topRow.appendChild(clearBtnEl);
-
-  const cardEl = document.createElement('div');
-  cardEl.className = 'digit-canvas-card relative w-full bg-slate-800/95 rounded-2xl border-4 border-indigo-400/90 shadow-[0_4px_20px_rgba(0,0,0,0.5),0_0_15px_rgba(99,102,241,0.3)] overflow-hidden transition-all';
+  slotHeader.appendChild(readPill);
+  slotHeader.appendChild(clearBtnEl);
 
   const canvasEl = document.createElement('canvas');
   canvasEl.className = 'write-canvas relative z-10 w-full h-full cursor-crosshair';
-  cardEl.appendChild(canvasEl);
 
-  colEl.appendChild(topRow);
-  colEl.appendChild(cardEl);
+  slotEl.appendChild(slotHeader);
+  slotEl.appendChild(canvasEl);
 
   const box = {
     idx,
-    colEl,
-    cardEl,
+    slotEl,
+    slotHeader,
     canvasEl,
     ctx: canvasEl.getContext('2d'),
     readEl,
@@ -791,8 +786,8 @@ function createDigitBox(idx) {
     currentStroke: [],
     isDrawing: false,
     activePenId: null,
-    cssWidth: 180,
-    cssHeight: 160,
+    cssWidth: 216,
+    cssHeight: 190,
     recognizedDigit: ''
   };
 
@@ -924,25 +919,38 @@ function redrawDigitBox(box) {
   });
 }
 
+function clearUnifiedCanvasFeedback() {
+  if (digitBoxesGridEl) {
+    digitBoxesGridEl.classList.remove('canvas-success', 'canvas-shake');
+  }
+}
+
+function setUnifiedCanvasFeedback(stateClass) {
+  if (!digitBoxesGridEl) return;
+  digitBoxesGridEl.classList.remove('canvas-success', 'canvas-shake');
+  if (stateClass) {
+    digitBoxesGridEl.classList.add(stateClass);
+  }
+}
+
 function updateWritingBoxLayout(expectedNum) {
   const digitLen = String(expectedNum).length;
   activeBoxCount = digitLen <= 2 ? 2 : Math.min(4, digitLen);
 
-  if (drawPanelEl) {
-    drawPanelEl.classList.remove('max-w-[432px]', 'max-w-[460px]', 'max-w-[500px]', 'max-w-[560px]', 'max-w-[620px]', 'max-w-[760px]');
-    if (activeBoxCount === 2) drawPanelEl.classList.add('max-w-[460px]');
-    else if (activeBoxCount === 3) drawPanelEl.classList.add('max-w-[620px]');
-    else drawPanelEl.classList.add('max-w-[760px]');
-  }
-
   if (digitBoxesGridEl) {
+    digitBoxesGridEl.classList.remove('max-w-[400px]', 'max-w-[441px]', 'max-w-[490px]', 'max-w-[528px]', 'max-w-[583px]', 'max-w-[640px]', 'max-w-[648px]', 'max-w-[706px]', 'max-w-[784px]');
+    if (activeBoxCount === 2) digitBoxesGridEl.classList.add('max-w-[441px]');
+    else if (activeBoxCount === 3) digitBoxesGridEl.classList.add('max-w-[583px]');
+    else digitBoxesGridEl.classList.add('max-w-[706px]');
+
     digitBoxesGridEl.style.setProperty('--box-count', String(activeBoxCount));
     digitBoxesGridEl.innerHTML = '';
+    clearUnifiedCanvasFeedback();
     digitBoxes = [];
     for (let i = 0; i < activeBoxCount; i += 1) {
       const box = createDigitBox(i);
       digitBoxes.push(box);
-      digitBoxesGridEl.appendChild(box.colEl);
+      digitBoxesGridEl.appendChild(box.slotEl);
     }
   }
 
@@ -969,18 +977,17 @@ function clearDigitBox(idx) {
   if (box.ctx) {
     box.ctx.clearRect(0, 0, box.cssWidth, box.cssHeight);
   }
-  if (box.cardEl) {
-    box.cardEl.classList.remove('canvas-success', 'canvas-shake');
-  }
   if (box.readEl) {
     box.readEl.textContent = '—';
   }
+  clearUnifiedCanvasFeedback();
 
   recomputeRecognizedAnswer();
 }
 
 function clearWritingCanvas() {
   recognizedAnswer = '';
+  clearUnifiedCanvasFeedback();
   digitBoxes.forEach((box) => {
     box.strokes = [];
     box.currentStroke = [];
@@ -988,9 +995,6 @@ function clearWritingCanvas() {
     box.recognizedDigit = '';
     if (box.ctx) {
       box.ctx.clearRect(0, 0, box.cssWidth, box.cssHeight);
-    }
-    if (box.cardEl) {
-      box.cardEl.classList.remove('canvas-success', 'canvas-shake');
     }
     if (box.readEl) {
       box.readEl.textContent = '—';
@@ -1033,15 +1037,13 @@ function evaluateHandwriting() {
 }
 
 function nudgeAnswerRequired() {
-  digitBoxes.forEach((box) => {
-    if (!box.cardEl) return;
-    box.cardEl.classList.remove('canvas-shake');
-    void box.cardEl.offsetWidth;
-    box.cardEl.classList.add('canvas-shake');
-    setTimeout(() => {
-      if (box.cardEl) box.cardEl.classList.remove('canvas-shake');
-    }, 380);
-  });
+  if (!digitBoxesGridEl) return;
+  digitBoxesGridEl.classList.remove('canvas-shake');
+  void digitBoxesGridEl.offsetWidth;
+  digitBoxesGridEl.classList.add('canvas-shake');
+  setTimeout(() => {
+    if (digitBoxesGridEl) digitBoxesGridEl.classList.remove('canvas-shake');
+  }, 380);
 }
 
 // =========================================================
@@ -1180,7 +1182,6 @@ function renderTrail() {
 
 function updateControlsUI() {
   const canWrite = phase === 'AWAITING_ANSWER';
-  if (clearCanvasBtnEl) clearCanvasBtnEl.disabled = !canWrite;
   if (canvasSubmitBtnEl) canvasSubmitBtnEl.disabled = !canWrite;
   digitBoxes.forEach((box) => {
     if (box.clearBtnEl) box.clearBtnEl.disabled = !canWrite;
@@ -1311,11 +1312,7 @@ function submitWritingAnswer() {
   renderActiveCard(false, true);
   activeCardEl.classList.add(isCorrect ? 'box-correct' : 'box-wrong');
 
-  digitBoxes.forEach((box) => {
-    if (!box.cardEl) return;
-    box.cardEl.classList.remove('canvas-success', 'canvas-shake');
-    box.cardEl.classList.add(isCorrect ? 'canvas-success' : 'canvas-shake');
-  });
+  setUnifiedCanvasFeedback(isCorrect ? 'canvas-success' : 'canvas-shake');
 
   if (turnPromptEl) {
     turnPromptEl.className = 'mt-2 mb-2 text-center select-none min-h-[28px] flex items-center justify-center';
@@ -1393,6 +1390,7 @@ function renderReviewStep(idx) {
   updateWritingBoxLayout(entry.expected);
   const savedBoxes = Array.isArray(entry.boxStrokes) ? entry.boxStrokes : [];
   const savedDigits = Array.isArray(entry.boxDigits) ? entry.boxDigits : [];
+  setUnifiedCanvasFeedback(entry.isCorrect ? 'canvas-success' : 'canvas-shake');
   digitBoxes.forEach((box, boxIdx) => {
     const strokesForBox = Array.isArray(savedBoxes[boxIdx]) ? savedBoxes[boxIdx] : [];
     box.strokes = strokesForBox.map((s) => s.map((p) => ({ x: p.x, y: p.y })));
@@ -1400,10 +1398,6 @@ function renderReviewStep(idx) {
     box.recognizedDigit = savedDigits[boxIdx] || '';
     if (box.readEl) {
       box.readEl.textContent = box.recognizedDigit !== '' ? box.recognizedDigit : '—';
-    }
-    if (box.cardEl) {
-      box.cardEl.classList.remove('canvas-success', 'canvas-shake');
-      box.cardEl.classList.add(entry.isCorrect ? 'canvas-success' : 'canvas-shake');
     }
     redrawDigitBox(box);
   });

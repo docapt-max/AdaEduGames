@@ -107,25 +107,21 @@
             Tap Next to start counting!
         </div>
 
-        <!-- Handwriting Canvas Section (Separate Clear & Read per Digit) -->
-        <div id="drawPanel" class="drawing-panel w-full max-w-[460px] flex flex-col items-center shrink-0 mb-1" role="region" aria-label="Handwriting canvas">
-            <!-- Top Action Bar Strictly ABOVE Digit Boxes -->
-            <div class="w-full flex items-center justify-between gap-3 mb-2 select-none px-1">
-                <button id="clearCanvasBtn" type="button" onclick="clearWritingCanvas()" aria-label="Clear all digits" title="Clear all boxes"
-                    class="px-4 py-1.5 md:px-5 md:py-2 bg-slate-800/90 hover:bg-slate-700 active:bg-slate-900 active:scale-95 text-indigo-200 hover:text-white text-xs md:text-sm font-extrabold rounded-full border border-indigo-400/50 shadow-sm transition-all flex items-center gap-1.5 cursor-pointer select-none">
-                    <span>⌫</span> Clear All
-                </button>
+        <!-- Handwriting Canvas Section (Submit to the Left & Lower Edge; Unified Blue Box Centered) -->
+        <div id="drawPanel" class="drawing-panel w-full flex flex-row items-end justify-center gap-2.5 md:gap-3 shrink-0 mb-1" role="region" aria-label="Handwriting canvas">
+            <!-- Submit Action at Left & Lower Edge of Writing Box -->
+            <button id="canvasSubmitBtn" type="button" onclick="submitWritingAnswer()" aria-label="Submit answer" title="Submit answer"
+                class="shrink-0 w-[92px] md:w-[96px] py-2 md:py-2.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-95 text-white text-xs md:text-sm font-black rounded-full border border-emerald-400/70 shadow-[0_2px_12px_rgba(16,185,129,0.35)] transition-all flex items-center justify-center gap-1.5 cursor-pointer select-none">
+                <span>✓</span> Submit
+            </button>
 
-                <button id="canvasSubmitBtn" type="button" onclick="submitWritingAnswer()" aria-label="Submit answer" title="Submit answer"
-                    class="px-5 py-1.5 md:px-6 md:py-2 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-95 text-white text-xs md:text-sm font-black rounded-full border border-emerald-400/70 shadow-[0_2px_12px_rgba(16,185,129,0.35)] transition-all flex items-center gap-1.5 cursor-pointer select-none">
-                    <span>✓</span> Submit
-                </button>
+            <!-- Unified Single Blue Writing Box (Digits separated by thin perforated lines; Read & Clear inside each digit slot) -->
+            <div id="digitBoxesGrid" class="digit-boxes-grid relative flex-1 w-full max-w-[441px] grid bg-slate-800/95 rounded-2xl border-4 border-indigo-400/90 shadow-[0_4px_20px_rgba(0,0,0,0.5),0_0_15px_rgba(99,102,241,0.3)] overflow-hidden transition-all">
+                <!-- Digit canvas slots injected by JS -->
             </div>
 
-            <!-- Per-Digit Writing Boxes (Each digit has its own Read indicator, Clear button, and Canvas) -->
-            <div id="digitBoxesGrid" class="digit-boxes-grid w-full grid gap-2.5 md:gap-3">
-                <!-- Digit boxes injected by JS -->
-            </div>
+            <!-- Balancing right spacer so writing box stays centered beneath the number card on tablet/desktop -->
+            <div class="hidden md:block shrink-0 w-[96px]" aria-hidden="true"></div>
         </div>
     </main>
 
