@@ -869,9 +869,12 @@ const SMALL_BOX_BASE_CLASS = 'self-center shrink-0 mt-1.5 md:mt-2 w-[136px] h-[1
 function resetSmallNumberBoxes() {
     if (smallBoxLeft) smallBoxLeft.className = SMALL_BOX_BASE_CLASS;
     if (smallBoxRight) smallBoxRight.className = SMALL_BOX_BASE_CLASS;
+    [leftColumn, rightColumn].forEach((col) => {
+        if (col && col.classList) col.classList.remove('box-correct', 'box-wrong');
+    });
 }
 
-function applySmallNumberBoxesFeedback(isCorrect) {
+function applySmallNumberBoxesFeedback(isCorrect, highlightColumns = (currentLevel === 4 && level2Settings.digits === 1)) {
     const addClasses = isCorrect
         ? ['text-emerald-300', 'drop-shadow-[0_0_16px_rgba(16,185,129,0.65)]']
         : ['text-rose-300', 'drop-shadow-[0_0_16px_rgba(244,63,94,0.65)]'];
@@ -880,6 +883,14 @@ function applySmallNumberBoxesFeedback(isCorrect) {
         box.className = SMALL_BOX_BASE_CLASS;
         box.classList.remove('text-indigo-100');
         box.classList.add(...addClasses);
+    });
+    const colFeedbackClass = isCorrect ? 'box-correct' : 'box-wrong';
+    [leftColumn, rightColumn].forEach((col) => {
+        if (!col || !col.classList) return;
+        col.classList.remove('box-correct', 'box-wrong');
+        if (highlightColumns) {
+            col.classList.add(colFeedbackClass);
+        }
     });
 }
 
@@ -2044,6 +2055,7 @@ function renderReviewRound(idx) {
         playArea.classList.toggle('level4-layout', entry.level === 4);
         playArea.classList.toggle('level4-cubes-mode', entry.level === 4 && entry.digits === 1);
     }
+    resetSmallNumberBoxes();
 
     if (entry.level === 1 && entry.visual) {
         if (leftColumn) leftColumn.style.display = 'flex';
@@ -2190,7 +2202,7 @@ function renderReviewRound(idx) {
             renderVerticalUnitStack(rightContainer, entry.rightCount, 'right');
             if (smallBoxLeft) { smallBoxLeft.style.display = 'flex'; smallBoxLeft.textContent = entry.leftCount; }
             if (smallBoxRight) { smallBoxRight.style.display = 'flex'; smallBoxRight.textContent = entry.rightCount; }
-            applySmallNumberBoxesFeedback(entry.isCorrect);
+            applySmallNumberBoxesFeedback(entry.isCorrect, true);
         } else {
             renderNumberCard(leftContainer, entry.leftCount);
             renderNumberCard(rightContainer, entry.rightCount);
