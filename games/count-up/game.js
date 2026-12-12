@@ -34,10 +34,7 @@ const activeDisplayEl = document.getElementById('active-number-display');
 const peekBtnEl = document.getElementById('peek-btn');
 const turnPromptEl = document.getElementById('turn-prompt');
 const drawPanelEl = document.getElementById('drawPanel');
-const canvasCardEl = document.getElementById('canvasCard');
-const writeCanvasEl = document.getElementById('writeCanvas');
-const canvasDividersEl = document.getElementById('canvasDividers');
-const recognizedValueEl = document.getElementById('recognizedValue');
+const digitBoxesGridEl = document.getElementById('digitBoxesGrid');
 const clearCanvasBtnEl = document.getElementById('clearCanvasBtn');
 const canvasSubmitBtnEl = document.getElementById('canvasSubmitBtn');
 const nextBtnEl = document.getElementById('next-btn');
@@ -736,139 +733,194 @@ const recognizer = (() => {
 })();
 
 // =========================================================
-// Handwriting Canvas Setup & Pointer Interaction
+// Handwriting Canvas Setup & Pointer Interaction (Per-Digit)
 // =========================================================
-let canvasCtx = null;
-let canvasStrokes = [];
-let currentStroke = [];
-let isDrawing = false;
-let activePenId = null;
-let cssCanvasWidth = 432;
-let cssCanvasHeight = 180;
+let digitBoxes = [];
 
 function initCanvas() {
-  if (!writeCanvasEl) return;
-  canvasCtx = writeCanvasEl.getContext('2d');
-  resizeCanvas();
-  window.addEventListener('resize', () => resizeCanvas());
+  window.addEventListener('resize', () => resizeAllDigitCanvases());
+}
 
-  writeCanvasEl.addEventListener('pointerdown', (e) => {
+function createDigitBox(idx) {
+  const colEl = document.createElement('div');
+  colEl.className = 'digit-box-col';
+
+  const topRow = document.createElement('div');
+  topRow.className = 'flex items-center justify-between gap-1.5 mb-1.5 px-0.5 select-none';
+
+  const readPill = document.createElement('div');
+  readPill.className = 'digit-read-pill flex items-center gap-1.5 bg-slate-800/90 py-1 px-2.5 rounded-full border border-slate-600 shadow-sm min-w-0';
+  readPill.title = `Digit ${idx + 1} read`;
+  readPill.innerHTML = `<span class="text-[11px] md:text-xs font-bold text-slate-400">Read:</span>`;
+
+  const readEl = document.createElement('span');
+  readEl.className = 'text-sm md:text-base font-black text-sky-400 min-w-[16px] text-center leading-none';
+  readEl.textContent = '—';
+  readPill.appendChild(readEl);
+
+  const clearBtnEl = document.createElement('button');
+  clearBtnEl.type = 'button';
+  clearBtnEl.className = 'digit-clear-btn px-2.5 py-1 bg-slate-800/90 hover:bg-slate-700 active:bg-slate-900 active:scale-95 text-indigo-200 hover:text-white text-[11px] md:text-xs font-extrabold rounded-full border border-indigo-400/50 shadow-sm transition-all flex items-center gap-1 cursor-pointer select-none shrink-0';
+  clearBtnEl.setAttribute('aria-label', `Clear digit ${idx + 1}`);
+  clearBtnEl.title = `Clear digit ${idx + 1}`;
+  clearBtnEl.innerHTML = '<span>⌫</span> Clear';
+  clearBtnEl.onclick = () => clearDigitBox(idx);
+
+  topRow.appendChild(readPill);
+  topRow.appendChild(clearBtnEl);
+
+  const cardEl = document.createElement('div');
+  cardEl.className = 'digit-canvas-card relative w-full bg-slate-800/95 rounded-2xl border-4 border-indigo-400/90 shadow-[0_4px_20px_rgba(0,0,0,0.5),0_0_15px_rgba(99,102,241,0.3)] overflow-hidden transition-all';
+
+  const canvasEl = document.createElement('canvas');
+  canvasEl.className = 'write-canvas relative z-10 w-full h-full cursor-crosshair';
+  cardEl.appendChild(canvasEl);
+
+  colEl.appendChild(topRow);
+  colEl.appendChild(cardEl);
+
+  const box = {
+    idx,
+    colEl,
+    cardEl,
+    canvasEl,
+    ctx: canvasEl.getContext('2d'),
+    readEl,
+    clearBtnEl,
+    strokes: [],
+    currentStroke: [],
+    isDrawing: false,
+    activePenId: null,
+    cssWidth: 180,
+    cssHeight: 160,
+    recognizedDigit: ''
+  };
+
+  canvasEl.addEventListener('pointerdown', (e) => {
     if (phase !== 'AWAITING_ANSWER') return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
 
     if (e.pointerType === 'pen') {
-      activePenId = e.pointerId;
-    } else if (activePenId !== null && e.pointerType === 'touch') {
+      box.activePenId = e.pointerId;
+    } else if (box.activePenId !== null && e.pointerType === 'touch') {
       return;
     }
 
     e.preventDefault();
     try {
-      writeCanvasEl.setPointerCapture(e.pointerId);
+      canvasEl.setPointerCapture(e.pointerId);
     } catch {
       // Fallback
     }
 
-    isDrawing = true;
-    const rect = writeCanvasEl.getBoundingClientRect();
+    box.isDrawing = true;
+    const rect = canvasEl.getBoundingClientRect();
     const pt = { x: e.clientX - rect.left, y: e.clientY - rect.top, t: performance.now() };
-    currentStroke = [pt];
+    box.currentStroke = [pt];
 
-    if (canvasCtx) {
-      canvasCtx.beginPath();
-      canvasCtx.arc(pt.x, pt.y, 3.5, 0, Math.PI * 2);
-      canvasCtx.fillStyle = '#38bdf8';
-      canvasCtx.fill();
+    if (box.ctx) {
+      box.ctx.beginPath();
+      box.ctx.arc(pt.x, pt.y, 3.5, 0, Math.PI * 2);
+      box.ctx.fillStyle = '#38bdf8';
+      box.ctx.fill();
     }
   });
 
-  writeCanvasEl.addEventListener('pointermove', (e) => {
-    if (!isDrawing) return;
-    if (activePenId !== null && e.pointerType === 'touch') return;
+  canvasEl.addEventListener('pointermove', (e) => {
+    if (!box.isDrawing) return;
+    if (box.activePenId !== null && e.pointerType === 'touch') return;
 
     e.preventDefault();
-    const rect = writeCanvasEl.getBoundingClientRect();
+    const rect = canvasEl.getBoundingClientRect();
     const pt = { x: e.clientX - rect.left, y: e.clientY - rect.top, t: performance.now() };
-    currentStroke.push(pt);
+    box.currentStroke.push(pt);
 
-    if (canvasCtx && currentStroke.length >= 2) {
-      const p1 = currentStroke[currentStroke.length - 2];
-      const p2 = currentStroke[currentStroke.length - 1];
+    if (box.ctx && box.currentStroke.length >= 2) {
+      const p1 = box.currentStroke[box.currentStroke.length - 2];
+      const p2 = box.currentStroke[box.currentStroke.length - 1];
 
-      canvasCtx.beginPath();
-      canvasCtx.strokeStyle = '#38bdf8';
-      canvasCtx.lineWidth = 7.5;
-      canvasCtx.lineCap = 'round';
-      canvasCtx.lineJoin = 'round';
-      canvasCtx.shadowColor = 'rgba(56, 189, 248, 0.45)';
-      canvasCtx.shadowBlur = 4;
+      box.ctx.beginPath();
+      box.ctx.strokeStyle = '#38bdf8';
+      box.ctx.lineWidth = 7.5;
+      box.ctx.lineCap = 'round';
+      box.ctx.lineJoin = 'round';
+      box.ctx.shadowColor = 'rgba(56, 189, 248, 0.45)';
+      box.ctx.shadowBlur = 4;
 
-      canvasCtx.moveTo(p1.x, p1.y);
-      canvasCtx.lineTo(p2.x, p2.y);
-      canvasCtx.stroke();
+      box.ctx.moveTo(p1.x, p1.y);
+      box.ctx.lineTo(p2.x, p2.y);
+      box.ctx.stroke();
     }
   });
 
   const finishStroke = (e) => {
-    if (!isDrawing) return;
-    if (e.pointerId === activePenId) {
-      activePenId = null;
+    if (!box.isDrawing) return;
+    if (e.pointerId === box.activePenId) {
+      box.activePenId = null;
     }
 
-    isDrawing = false;
+    box.isDrawing = false;
     try {
-      writeCanvasEl.releasePointerCapture(e.pointerId);
+      canvasEl.releasePointerCapture(e.pointerId);
     } catch {
       // Fallback
     }
 
-    if (currentStroke.length >= 2) {
-      canvasStrokes.push(currentStroke);
-      currentStroke = [];
-      evaluateHandwriting();
+    if (box.currentStroke.length >= 2) {
+      box.strokes.push(box.currentStroke);
+      box.currentStroke = [];
+      evaluateDigitBox(idx);
+    } else {
+      box.currentStroke = [];
     }
   };
 
-  writeCanvasEl.addEventListener('pointerup', finishStroke);
-  writeCanvasEl.addEventListener('pointercancel', finishStroke);
+  canvasEl.addEventListener('pointerup', finishStroke);
+  canvasEl.addEventListener('pointercancel', finishStroke);
+
+  return box;
 }
 
-function resizeCanvas() {
-  if (!writeCanvasEl || !canvasCtx) return;
-  const rect = writeCanvasEl.getBoundingClientRect();
-  cssCanvasWidth = rect.width || 432;
-  cssCanvasHeight = rect.height || 180;
+function resizeDigitBoxCanvas(box) {
+  if (!box || !box.canvasEl || !box.ctx) return;
+  const rect = box.canvasEl.getBoundingClientRect();
+  box.cssWidth = rect.width || 180;
+  box.cssHeight = rect.height || 160;
 
   const dpr = window.devicePixelRatio || 1;
-  writeCanvasEl.width = cssCanvasWidth * dpr;
-  writeCanvasEl.height = cssCanvasHeight * dpr;
+  box.canvasEl.width = box.cssWidth * dpr;
+  box.canvasEl.height = box.cssHeight * dpr;
 
-  canvasCtx.setTransform(1, 0, 0, 1, 0, 0);
-  canvasCtx.scale(dpr, dpr);
+  box.ctx.setTransform(1, 0, 0, 1, 0, 0);
+  box.ctx.scale(dpr, dpr);
 
-  redrawCanvas();
+  redrawDigitBox(box);
 }
 
-function redrawCanvas() {
-  if (!canvasCtx) return;
-  canvasCtx.clearRect(0, 0, cssCanvasWidth, cssCanvasHeight);
-  if (canvasStrokes.length === 0) return;
+function resizeAllDigitCanvases() {
+  digitBoxes.forEach((box) => resizeDigitBoxCanvas(box));
+}
 
-  canvasCtx.strokeStyle = '#38bdf8';
-  canvasCtx.lineWidth = 7.5;
-  canvasCtx.lineCap = 'round';
-  canvasCtx.lineJoin = 'round';
-  canvasCtx.shadowColor = 'rgba(56, 189, 248, 0.45)';
-  canvasCtx.shadowBlur = 4;
+function redrawDigitBox(box) {
+  if (!box || !box.ctx) return;
+  box.ctx.clearRect(0, 0, box.cssWidth, box.cssHeight);
+  if (box.strokes.length === 0) return;
 
-  canvasStrokes.forEach((stroke) => {
+  box.ctx.strokeStyle = '#38bdf8';
+  box.ctx.lineWidth = 7.5;
+  box.ctx.lineCap = 'round';
+  box.ctx.lineJoin = 'round';
+  box.ctx.shadowColor = 'rgba(56, 189, 248, 0.45)';
+  box.ctx.shadowBlur = 4;
+
+  box.strokes.forEach((stroke) => {
     if (stroke.length < 2) return;
-    canvasCtx.beginPath();
-    canvasCtx.moveTo(stroke[0].x, stroke[0].y);
+    box.ctx.beginPath();
+    box.ctx.moveTo(stroke[0].x, stroke[0].y);
     for (let i = 1; i < stroke.length; i += 1) {
-      canvasCtx.lineTo(stroke[i].x, stroke[i].y);
+      box.ctx.lineTo(stroke[i].x, stroke[i].y);
     }
-    canvasCtx.stroke();
+    box.ctx.stroke();
   });
 }
 
@@ -877,108 +929,119 @@ function updateWritingBoxLayout(expectedNum) {
   activeBoxCount = digitLen <= 2 ? 2 : Math.min(4, digitLen);
 
   if (drawPanelEl) {
-    drawPanelEl.classList.remove('max-w-[432px]', 'max-w-[500px]', 'max-w-[560px]');
-    if (activeBoxCount === 2) drawPanelEl.classList.add('max-w-[432px]');
-    else if (activeBoxCount === 3) drawPanelEl.classList.add('max-w-[500px]');
-    else drawPanelEl.classList.add('max-w-[560px]');
+    drawPanelEl.classList.remove('max-w-[432px]', 'max-w-[460px]', 'max-w-[500px]', 'max-w-[560px]', 'max-w-[620px]', 'max-w-[760px]');
+    if (activeBoxCount === 2) drawPanelEl.classList.add('max-w-[460px]');
+    else if (activeBoxCount === 3) drawPanelEl.classList.add('max-w-[620px]');
+    else drawPanelEl.classList.add('max-w-[760px]');
   }
 
-  if (canvasDividersEl) {
-    canvasDividersEl.innerHTML = '';
-    for (let i = 1; i < activeBoxCount; i += 1) {
-      const div = document.createElement('div');
-      div.className = 'canvas-divider';
-      div.style.left = `${(i * 100) / activeBoxCount}%`;
-      canvasDividersEl.appendChild(div);
+  if (digitBoxesGridEl) {
+    digitBoxesGridEl.style.setProperty('--box-count', String(activeBoxCount));
+    digitBoxesGridEl.innerHTML = '';
+    digitBoxes = [];
+    for (let i = 0; i < activeBoxCount; i += 1) {
+      const box = createDigitBox(i);
+      digitBoxes.push(box);
+      digitBoxesGridEl.appendChild(box.colEl);
     }
   }
 
-  resizeCanvas();
+  resizeAllDigitCanvases();
   if (typeof requestAnimationFrame === 'function') {
-    requestAnimationFrame(() => resizeCanvas());
+    requestAnimationFrame(() => resizeAllDigitCanvases());
   }
 }
 
-function clearWritingCanvas() {
-  canvasStrokes = [];
-  currentStroke = [];
-  isDrawing = false;
-  recognizedAnswer = '';
+function recomputeRecognizedAnswer() {
+  recognizedAnswer = digitBoxes.map((b) => b.recognizedDigit).join('');
+}
 
-  if (canvasCtx) {
-    canvasCtx.clearRect(0, 0, cssCanvasWidth, cssCanvasHeight);
+function clearDigitBox(idx) {
+  if (phase !== 'AWAITING_ANSWER') return;
+  const box = digitBoxes[idx];
+  if (!box) return;
+
+  box.strokes = [];
+  box.currentStroke = [];
+  box.isDrawing = false;
+  box.recognizedDigit = '';
+
+  if (box.ctx) {
+    box.ctx.clearRect(0, 0, box.cssWidth, box.cssHeight);
   }
-  if (canvasCardEl) {
-    canvasCardEl.classList.remove('canvas-success', 'canvas-shake');
+  if (box.cardEl) {
+    box.cardEl.classList.remove('canvas-success', 'canvas-shake');
   }
-  if (recognizedValueEl) {
-    recognizedValueEl.textContent = '—';
+  if (box.readEl) {
+    box.readEl.textContent = '—';
   }
+
+  recomputeRecognizedAnswer();
+}
+
+function clearWritingCanvas() {
+  recognizedAnswer = '';
+  digitBoxes.forEach((box) => {
+    box.strokes = [];
+    box.currentStroke = [];
+    box.isDrawing = false;
+    box.recognizedDigit = '';
+    if (box.ctx) {
+      box.ctx.clearRect(0, 0, box.cssWidth, box.cssHeight);
+    }
+    if (box.cardEl) {
+      box.cardEl.classList.remove('canvas-success', 'canvas-shake');
+    }
+    if (box.readEl) {
+      box.readEl.textContent = '—';
+    }
+  });
+}
+
+function recognizeBoxStrokes(strokes) {
+  if (!strokes || strokes.length === 0) return null;
+  if (mnistCNN.isAvailable()) {
+    const res = mnistCNN.predictDigit(strokes);
+    if (res !== null) return res.digit;
+  }
+  return recognizer.recognizeStrokes(strokes);
+}
+
+function evaluateDigitBox(idx) {
+  if (phase !== 'AWAITING_ANSWER') return;
+  const box = digitBoxes[idx];
+  if (!box) return;
+
+  if (box.strokes.length === 0) {
+    box.recognizedDigit = '';
+    if (box.readEl) box.readEl.textContent = '—';
+    recomputeRecognizedAnswer();
+    return;
+  }
+
+  const digit = recognizeBoxStrokes(box.strokes);
+  box.recognizedDigit = digit !== null ? String(digit) : '';
+  if (box.readEl) {
+    box.readEl.textContent = box.recognizedDigit !== '' ? box.recognizedDigit : '—';
+  }
+  recomputeRecognizedAnswer();
 }
 
 function evaluateHandwriting() {
   if (phase !== 'AWAITING_ANSWER') return;
-
-  if (canvasStrokes.length === 0) {
-    recognizedAnswer = '';
-    if (recognizedValueEl) recognizedValueEl.textContent = '—';
-    return;
-  }
-
-  const liveWidth = (writeCanvasEl && writeCanvasEl.getBoundingClientRect().width) || cssCanvasWidth;
-  cssCanvasWidth = liveWidth;
-  const colWidth = liveWidth / activeBoxCount;
-  const boxes = Array.from({ length: activeBoxCount }, () => []);
-
-  for (const stroke of canvasStrokes) {
-    if (!stroke || stroke.length === 0) continue;
-    let sMinX = Infinity, sMaxX = -Infinity, sMinY = Infinity, sMaxY = -Infinity;
-    for (const p of stroke) {
-      if (p.x < sMinX) sMinX = p.x;
-      if (p.x > sMaxX) sMaxX = p.x;
-      if (p.y < sMinY) sMinY = p.y;
-      if (p.y > sMaxY) sMaxY = p.y;
-    }
-    if (stroke.length < 2 && (sMaxX - sMinX) < 4 && (sMaxY - sMinY) < 4) continue;
-
-    const strokeCenterX = (sMinX + sMaxX) / 2;
-    const boxIdx = Math.min(activeBoxCount - 1, Math.max(0, Math.floor(strokeCenterX / colWidth)));
-    boxes[boxIdx].push(stroke);
-  }
-
-  function recognizeBox(strokes) {
-    if (!strokes || strokes.length === 0) return null;
-    if (mnistCNN.isAvailable()) {
-      const res = mnistCNN.predictDigit(strokes);
-      if (res !== null) return res.digit;
-    }
-    return recognizer.recognizeStrokes(strokes);
-  }
-
-  let finalAnswer = '';
-  for (let i = 0; i < activeBoxCount; i += 1) {
-    if (boxes[i].length > 0) {
-      const digit = recognizeBox(boxes[i]);
-      if (digit !== null) {
-        finalAnswer += String(digit);
-      }
-    }
-  }
-
-  recognizedAnswer = finalAnswer;
-  if (recognizedValueEl) {
-    recognizedValueEl.textContent = finalAnswer !== '' ? finalAnswer : '—';
-  }
+  digitBoxes.forEach((_, idx) => evaluateDigitBox(idx));
 }
 
 function nudgeAnswerRequired() {
-  if (!canvasCardEl) return;
-  canvasCardEl.classList.remove('canvas-shake');
-  void canvasCardEl.offsetWidth;
-  canvasCardEl.classList.add('canvas-shake');
-  setTimeout(() => {
-    if (canvasCardEl) canvasCardEl.classList.remove('canvas-shake');
-  }, 380);
+  digitBoxes.forEach((box) => {
+    if (!box.cardEl) return;
+    box.cardEl.classList.remove('canvas-shake');
+    void box.cardEl.offsetWidth;
+    box.cardEl.classList.add('canvas-shake');
+    setTimeout(() => {
+      if (box.cardEl) box.cardEl.classList.remove('canvas-shake');
+    }, 380);
+  });
 }
 
 // =========================================================
@@ -1119,6 +1182,9 @@ function updateControlsUI() {
   const canWrite = phase === 'AWAITING_ANSWER';
   if (clearCanvasBtnEl) clearCanvasBtnEl.disabled = !canWrite;
   if (canvasSubmitBtnEl) canvasSubmitBtnEl.disabled = !canWrite;
+  digitBoxes.forEach((box) => {
+    if (box.clearBtnEl) box.clearBtnEl.disabled = !canWrite;
+  });
 
   if (!turnPromptEl) return;
   if (phase === 'AWAITING_ANSWER') {
@@ -1216,7 +1282,8 @@ function advanceStep() {
 function submitWritingAnswer() {
   if (phase !== 'AWAITING_ANSWER') return;
 
-  if (recognizedAnswer === '' && canvasStrokes.length > 0) {
+  const hasAnyStrokes = digitBoxes.some((b) => b.strokes.length > 0);
+  if (recognizedAnswer === '' && hasAnyStrokes) {
     evaluateHandwriting();
   }
 
@@ -1237,16 +1304,18 @@ function submitWritingAnswer() {
     entered: recognizedAnswer,
     isCorrect,
     wasMystery: !visibleIndices.has(currentStep),
-    strokes: canvasStrokes.map((s) => s.map((p) => ({ x: p.x, y: p.y })))
+    boxDigits: digitBoxes.map((b) => b.recognizedDigit),
+    boxStrokes: digitBoxes.map((b) => b.strokes.map((s) => s.map((p) => ({ x: p.x, y: p.y }))))
   });
 
   renderActiveCard(false, true);
   activeCardEl.classList.add(isCorrect ? 'box-correct' : 'box-wrong');
 
-  if (canvasCardEl) {
-    canvasCardEl.classList.remove('canvas-success', 'canvas-shake');
-    canvasCardEl.classList.add(isCorrect ? 'canvas-success' : 'canvas-shake');
-  }
+  digitBoxes.forEach((box) => {
+    if (!box.cardEl) return;
+    box.cardEl.classList.remove('canvas-success', 'canvas-shake');
+    box.cardEl.classList.add(isCorrect ? 'canvas-success' : 'canvas-shake');
+  });
 
   if (turnPromptEl) {
     turnPromptEl.className = 'mt-2 mb-2 text-center select-none min-h-[28px] flex items-center justify-center';
@@ -1322,17 +1391,23 @@ function renderReviewStep(idx) {
   if (peekBtnEl) peekBtnEl.classList.add('hidden');
 
   updateWritingBoxLayout(entry.expected);
-  canvasStrokes = Array.isArray(entry.strokes)
-    ? entry.strokes.map((s) => s.map((p) => ({ x: p.x, y: p.y })))
-    : [];
-  currentStroke = [];
-  redrawCanvas();
-
-  if (recognizedValueEl) recognizedValueEl.textContent = entry.entered || '—';
-  if (canvasCardEl) {
-    canvasCardEl.classList.remove('canvas-success', 'canvas-shake');
-    canvasCardEl.classList.add(entry.isCorrect ? 'canvas-success' : 'canvas-shake');
-  }
+  const savedBoxes = Array.isArray(entry.boxStrokes) ? entry.boxStrokes : [];
+  const savedDigits = Array.isArray(entry.boxDigits) ? entry.boxDigits : [];
+  digitBoxes.forEach((box, boxIdx) => {
+    const strokesForBox = Array.isArray(savedBoxes[boxIdx]) ? savedBoxes[boxIdx] : [];
+    box.strokes = strokesForBox.map((s) => s.map((p) => ({ x: p.x, y: p.y })));
+    box.currentStroke = [];
+    box.recognizedDigit = savedDigits[boxIdx] || '';
+    if (box.readEl) {
+      box.readEl.textContent = box.recognizedDigit !== '' ? box.recognizedDigit : '—';
+    }
+    if (box.cardEl) {
+      box.cardEl.classList.remove('canvas-success', 'canvas-shake');
+      box.cardEl.classList.add(entry.isCorrect ? 'canvas-success' : 'canvas-shake');
+    }
+    redrawDigitBox(box);
+  });
+  updateControlsUI();
 
   if (turnPromptEl) {
     turnPromptEl.className = 'mt-2 mb-2 text-center select-none min-h-[28px] flex items-center justify-center';

@@ -224,9 +224,10 @@
   animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
 }
 
-/* Handwriting Canvas Box (Matches Swap n Add) */
+/* Handwriting Canvas Boxes (Separate Read & Clear per Digit) */
 #clearCanvasBtn:disabled,
-#canvasSubmitBtn:disabled {
+#canvasSubmitBtn:disabled,
+.digit-clear-btn:disabled {
   opacity: 0.42;
   cursor: not-allowed;
   pointer-events: none;
@@ -236,8 +237,18 @@
   /* Instant width updates when digit count changes (e.g. 99 -> 100) */
 }
 
-.canvas-container {
-  height: clamp(160px, 26vh, 230px);
+.digit-boxes-grid {
+  grid-template-columns: repeat(var(--box-count, 2), minmax(0, 1fr));
+}
+
+.digit-box-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.digit-canvas-card {
+  height: clamp(135px, 22vh, 195px);
   touch-action: none;
   -webkit-touch-callout: none;
   -webkit-user-select: none;
@@ -250,23 +261,6 @@
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
-}
-
-.canvas-dividers {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 1;
-}
-
-.canvas-divider {
-  position: absolute;
-  top: 10px;
-  bottom: 10px;
-  width: 0;
-  border-left: 2px dotted rgba(129, 140, 248, 0.35);
-  pointer-events: none;
-  transform: translateX(-50%);
 }
 
 /* Feedback Pill */
