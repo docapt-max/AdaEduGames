@@ -1437,7 +1437,13 @@ function renderReviewStep(idx) {
   updateScoreboardUI();
 }
 
-// Game Over Modal (Matches GreaterthanLesserthanGame)
+// Game Over Modal (Centered on screen)
+function closeScoreCardModal() {
+  const existing = document.getElementById('game-over-modal');
+  if (existing) existing.remove();
+}
+window.closeScoreCardModal = closeScoreCardModal;
+
 function endGame() {
   clearPendingNextTimer();
   hideNextOverlay();
@@ -1456,18 +1462,22 @@ function endGame() {
 
   const modal = document.createElement('div');
   modal.id = 'game-over-modal';
-  modal.className = 'fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-center bg-slate-800/95 backdrop-blur-md p-6 md:p-8 rounded-3xl border-4 border-slate-600 shadow-[0_0_40px_rgba(0,0,0,0.85)] z-50 w-80 md:w-96 animate-popIn';
+  modal.className = 'fixed inset-0 bg-black/70 backdrop-blur-md z-50 flex items-center justify-center p-4';
 
   const title = score >= Math.ceil(total * 0.8) ? '🎉 Amazing Job!' : '🎉 Series Complete!';
 
   modal.innerHTML = `
-    <div class="text-3xl md:text-4xl font-black text-white mb-2">${title}</div>
-    <div class="text-sm md:text-base text-indigo-200 font-bold mb-2">Counted ${startNumber} → ${endNum}</div>
-    <div class="text-2xl md:text-3xl text-emerald-400 font-extrabold mb-6">Score: ${score} / ${total}</div>
-    <div class="flex flex-col gap-3">
-      <button type="button" onclick="enterReviewMode(0)" class="w-full min-h-[52px] py-3.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer flex items-center justify-center">Review 🔍</button>
-      <button type="button" onclick="startGame()" class="w-full min-h-[52px] py-3.5 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer flex items-center justify-center">Play Again 🔄</button>
-      <a href="../../index.html" class="w-full min-h-[52px] py-3.5 bg-slate-700 hover:bg-slate-600 active:bg-slate-800 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer flex items-center justify-center no-underline">🏠 All Games</a>
+    <div class="relative text-center bg-slate-800/95 backdrop-blur-md p-6 md:p-8 rounded-3xl border-4 border-slate-600 shadow-[0_0_40px_rgba(0,0,0,0.85)] w-80 md:w-96 animate-popIn">
+      <button type="button" onclick="closeScoreCardModal()" aria-label="Close score card" title="Close"
+        class="absolute top-3.5 right-3.5 w-9 h-9 rounded-full bg-slate-700/80 hover:bg-slate-600 active:scale-95 text-slate-300 hover:text-white flex items-center justify-center text-lg font-black transition-all cursor-pointer">✕</button>
+      <div class="text-3xl md:text-4xl font-black text-white mb-2 pr-8">${title}</div>
+      <div class="text-sm md:text-base text-indigo-200 font-bold mb-2">Counted ${startNumber} → ${endNum}</div>
+      <div class="text-2xl md:text-3xl text-emerald-400 font-extrabold mb-6">Score: ${score} / ${total}</div>
+      <div class="flex flex-col gap-3">
+        <button type="button" onclick="enterReviewMode(0)" class="w-full min-h-[52px] py-3.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer flex items-center justify-center">Review 🔍</button>
+        <button type="button" onclick="startGame()" class="w-full min-h-[52px] py-3.5 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer flex items-center justify-center">Play Again 🔄</button>
+        <a href="../../index.html" class="w-full min-h-[52px] py-3.5 bg-slate-700 hover:bg-slate-600 active:bg-slate-800 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer flex items-center justify-center no-underline">🏠 All Games</a>
+      </div>
     </div>
   `;
 

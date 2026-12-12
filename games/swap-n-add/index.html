@@ -139,8 +139,10 @@
   <!-- End of 10 Rounds Summary Modal (Matches GreaterthanLesserthanGame Game Over Modal) -->
   <div id="summaryOverlay" class="summary-overlay is-hidden fixed inset-0 bg-black/70 backdrop-blur-md z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true"
     aria-labelledby="summaryTitle">
-    <div class="summary-modal bg-slate-800/95 backdrop-blur-md p-6 md:p-7 rounded-3xl border-4 border-slate-600 shadow-[0_0_40px_rgba(0,0,0,0.85)] w-full max-w-xl text-center">
-      <h2 id="summaryTitle" class="text-3xl md:text-4xl font-black text-white mb-1">🎉 Great Job!</h2>
+    <div class="summary-modal relative bg-slate-800/95 backdrop-blur-md p-6 md:p-7 rounded-3xl border-4 border-slate-600 shadow-[0_0_40px_rgba(0,0,0,0.85)] w-full max-w-xl text-center">
+      <button id="closeSummaryBtn" type="button" aria-label="Close score card" title="Close"
+        class="absolute top-3.5 right-3.5 w-9 h-9 rounded-full bg-slate-700/80 hover:bg-slate-600 active:scale-95 text-slate-300 hover:text-white flex items-center justify-center text-lg font-black transition-all cursor-pointer">✕</button>
+      <h2 id="summaryTitle" class="text-3xl md:text-4xl font-black text-white mb-1 pr-8">🎉 Great Job!</h2>
       <p id="summarySubtitle" class="text-sm md:text-base text-indigo-200 font-semibold mb-3">Order doesn't change the sum: <strong>x + y = y + x</strong></p>
 
       <div id="summaryScoreNumber" class="text-2xl md:text-3xl text-emerald-400 font-black mb-4">0 / 10</div>

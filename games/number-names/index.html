@@ -117,14 +117,14 @@
             <!-- Answer Reveal Slot (Shown on Adult Peek or after Grading) -->
             <div id="answer-reveal-slot" class="answer-reveal-slot mt-4 flex items-center justify-center">
                 <div id="answer-reveal-pill"
-                    class="answer-reveal-pill hidden px-5 py-2 rounded-2xl border text-center">
-                    <span class="text-xs font-extrabold uppercase tracking-wider opacity-75 mr-2">Answer:</span>
-                    <span id="answer-reveal-text" class="font-black">five</span>
+                    class="answer-reveal-pill hidden px-6 py-2.5 rounded-2xl border text-center">
+                    <span id="answer-reveal-text" class="font-normal">Five</span>
                 </div>
             </div>
 
-            <!-- Discreet Adult Hold-to-Peek Trigger -->
-            <button id="peek-btn" type="button" aria-label="Hold to peek at answer" title="Hold to peek (Adult)"
+            <!-- Answer Visibility Toggle Trigger -->
+            <button id="peek-btn" type="button" onclick="toggleAnswerVisibility()" aria-pressed="false"
+                aria-label="Toggle answer visibility" title="Show or hide answer"
                 class="peek-btn">
                 👁
             </button>

@@ -1,0 +1,188 @@
+/* Pronouns Game — Harmonized with AdaEduGames Design System */
+
+.scene-image-card {
+  min-height: 150px;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
+}
+
+.scene-image-card.card-enter,
+.sentence-card.card-enter {
+  animation: cardRiseIn 0.34s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+}
+
+@keyframes cardRiseIn {
+  0% {
+    transform: translateY(14px) scale(0.92);
+    opacity: 0;
+  }
+  80% {
+    transform: translateY(-2px) scale(1.02);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
+.sentence-card {
+  min-height: clamp(86px, 14vh, 130px);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
+}
+
+.sentence-words {
+  font-family: 'Andika', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: clamp(1.25rem, 2.7vw, 1.85rem);
+  line-height: 1.45;
+  color: #f8fafc;
+}
+
+.word-chunk {
+  display: inline-flex;
+  align-items: baseline;
+}
+
+.word-punct {
+  color: #cbd5e1;
+  font-weight: 400;
+}
+
+.word-chip {
+  padding: 0.08rem 0.28rem;
+  border-radius: 0.6rem;
+  border: 2px solid transparent;
+  background: transparent;
+  color: #f8fafc;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: 1.3;
+  transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.word-chip:hover:not(:disabled) {
+  background: rgba(99, 102, 241, 0.14);
+}
+
+.word-chip:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.word-chip:disabled {
+  cursor: default;
+}
+
+.word-chip--selected {
+  background: rgba(14, 165, 233, 0.28) !important;
+  border-color: #38bdf8 !important;
+  color: #e0f2fe !important;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.42);
+}
+
+.word-chip--correct {
+  background: rgba(16, 185, 129, 0.28) !important;
+  border-color: #34d399 !important;
+  color: #a7f3d0 !important;
+  box-shadow: 0 0 14px rgba(16, 185, 129, 0.45);
+}
+
+.word-chip--wrong {
+  background: rgba(244, 63, 94, 0.26) !important;
+  border-color: #fb7185 !important;
+  color: #fecdd3 !important;
+  box-shadow: 0 0 14px rgba(244, 63, 94, 0.45);
+}
+
+.word-chip--missed {
+  background: rgba(245, 158, 11, 0.16) !important;
+  border: 2px dashed #fbbf24 !important;
+  color: #fde68a !important;
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.3);
+}
+
+/* Instruction Text (Non-bold light weight, 50% transparent) */
+#feedback-line.is-instruction {
+  font-weight: 300;
+  opacity: 0.5;
+}
+
+/* Feedback Pill */
+.feedback-pill {
+  padding: 4px 16px;
+  border-radius: 9999px;
+  font-size: clamp(0.88rem, 1.4vw, 1.05rem);
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.feedback-pill--correct {
+  background: rgba(16, 185, 129, 0.2);
+  color: #34d399;
+  border: 2px solid rgba(52, 211, 153, 0.6);
+  box-shadow: 0 0 18px rgba(16, 185, 129, 0.35);
+}
+
+.feedback-pill--wrong {
+  background: rgba(244, 63, 94, 0.2);
+  color: #fda4af;
+  border: 2px solid rgba(251, 113, 133, 0.6);
+  box-shadow: 0 0 18px rgba(244, 63, 94, 0.35);
+}
+
+/* Shake on empty submit */
+@keyframes sentenceShake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-7px); }
+  40%, 80% { transform: translateX(7px); }
+}
+
+.sentence-shake {
+  animation: sentenceShake 0.35s ease-in-out !important;
+}
+
+#btn-clear:disabled,
+#btn-submit:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+@keyframes popIn {
+  0% { transform: scale(0.8); opacity: 0; }
+  80% { transform: scale(1.06); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.animate-popIn {
+  animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+}
+
+@keyframes nextCenterPopIn {
+  0% { transform: translate(-50%, -50%) scale(0); opacity: 0; }
+  80% { transform: translate(-50%, -50%) scale(1.08); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+}
+
+/* Floating Overlay Next Button (Centered in Middle of Screen) */
+#next-btn {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 50;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.15s ease;
+}
+
+#next-btn:hover {
+  transform: translate(-50%, -50%) scale(1.04);
+}
+
+#next-btn:active {
+  transform: translate(-50%, -50%) scale(0.95);
+}

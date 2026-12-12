@@ -40,6 +40,8 @@ let rounds = [];          // [{ num: number, words: string, mode: 'num-to-word' 
 let currentRoundIdx = 0;  // 0..9
 let roundResults = [];    // Array of booleans for graded rounds
 let phase = 'AWAITING_GRADE'; // 'AWAITING_GRADE' | 'AWAITING_NEXT' | 'GAME_OVER'
+let isAnswerVisible = false;
+let currentAnswerGrade = null;
 
 // DOM Elements
 const scoreboardEl = document.getElementById('scoreboard');
@@ -58,6 +60,11 @@ const settingsModalEl = document.getElementById('settings-modal');
 const settingsHintEl = document.getElementById('settings-hint');
 const levelSettingGroupEl = document.getElementById('level-setting-group');
 const levelOptionsGridEl = document.getElementById('level-options-grid');
+
+function capitalizeFirst(str) {
+  if (!str) return '';
+  return str.charAt(0).toUpperCase() + str.slice(1);
+}
 
 // Convert 0..1000 to English number words (e.g. 302 -> "three hundred and two")
 function numberToWords(n) {
@@ -179,7 +186,7 @@ function buildRounds(digits, level) {
 
   return nums.map((num, idx) => ({
     num,
-    words: numberToWords(num),
+    words: capitalizeFirst(numberToWords(num)),
     mode: idx % 2 === 0 ? 'num-to-word' : 'word-to-num'
   }));
 }
@@ -238,17 +245,27 @@ function renderRound(animate = true) {
     roundBadgeEl.textContent = `Round ${currentRoundIdx + 1} of ${TOTAL_ROUNDS}`;
   }
 
+  currentAnswerGrade = null;
   hideAnswerReveal();
   if (peekBtnEl) {
     peekBtnEl.classList.remove('hidden');
   }
 }
 
+function updatePeekBtnUI() {
+  if (!peekBtnEl) return;
+  peekBtnEl.classList.toggle('is-visible', isAnswerVisible);
+  peekBtnEl.setAttribute('aria-pressed', isAnswerVisible ? 'true' : 'false');
+  peekBtnEl.title = isAnswerVisible ? 'Hide answer' : 'Show answer';
+}
+
 function showAnswerReveal(gradeResult = null) {
   const round = rounds[currentRoundIdx];
   if (!round || !answerRevealPillEl || !answerRevealTextEl) return;
 
-  const expectedAnswer = round.mode === 'num-to-word' ? round.words : String(round.num);
+  currentAnswerGrade = gradeResult;
+  isAnswerVisible = true;
+  const expectedAnswer = round.mode === 'num-to-word' ? capitalizeFirst(round.words) : String(round.num);
   answerRevealTextEl.textContent = expectedAnswer;
 
   answerRevealPillEl.classList.remove(
@@ -261,12 +278,24 @@ function showAnswerReveal(gradeResult = null) {
   } else if (gradeResult === false) {
     answerRevealPillEl.classList.add('answer-reveal-pill--wrong');
   }
+  updatePeekBtnUI();
 }
 
 function hideAnswerReveal() {
-  if (!answerRevealPillEl) return;
-  answerRevealPillEl.classList.add('hidden');
-  answerRevealPillEl.classList.remove('answer-reveal-pill--correct', 'answer-reveal-pill--wrong');
+  isAnswerVisible = false;
+  if (answerRevealPillEl) {
+    answerRevealPillEl.classList.add('hidden');
+    answerRevealPillEl.classList.remove('answer-reveal-pill--correct', 'answer-reveal-pill--wrong');
+  }
+  updatePeekBtnUI();
+}
+
+function toggleAnswerVisibility() {
+  if (isAnswerVisible) {
+    hideAnswerReveal();
+  } else {
+    showAnswerReveal(currentAnswerGrade);
+  }
 }
 
 function updateControlsUI() {
@@ -382,7 +411,7 @@ function renderReviewRound(idx) {
   promptCardEl.classList.remove('box-correct', 'box-wrong');
   promptCardEl.classList.add(isCorrect ? 'box-correct' : 'box-wrong');
   showAnswerReveal(isCorrect);
-  if (peekBtnEl) peekBtnEl.classList.add('hidden');
+  if (peekBtnEl) peekBtnEl.classList.remove('hidden');
 
   let reviewBar = document.getElementById('review-bar');
   if (!reviewBar) {
@@ -424,7 +453,7 @@ function gradeRound(isCorrect) {
 
   showAnswerReveal(isCorrect);
   if (peekBtnEl) {
-    peekBtnEl.classList.add('hidden');
+    peekBtnEl.classList.remove('hidden');
   }
 
   showEmojiFeedback(isCorrect);
@@ -467,7 +496,13 @@ function showEmojiFeedback(isCorrect) {
   }, 2000);
 }
 
-// Game Over Modal
+// Game Over Modal (Centered on screen)
+function closeScoreCardModal() {
+  const existing = document.getElementById('game-over-modal');
+  if (existing) existing.remove();
+}
+window.closeScoreCardModal = closeScoreCardModal;
+
 function endGame() {
   const existingReviewBar = document.getElementById('review-bar');
   if (existingReviewBar) existingReviewBar.remove();
@@ -489,20 +524,24 @@ function endGame() {
 
   const modal = document.createElement('div');
   modal.id = 'game-over-modal';
-  modal.className = 'fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-center bg-slate-800/95 backdrop-blur-md p-6 md:p-8 rounded-3xl border-4 border-slate-600 shadow-[0_0_40px_rgba(0,0,0,0.85)] z-50 w-80 md:w-96 animate-popIn';
+  modal.className = 'fixed inset-0 bg-black/70 backdrop-blur-md z-50 flex items-center justify-center p-4';
 
   const title = score >= 8 ? '🎉 Amazing Job!' : '🎉 All Done!';
 
   modal.innerHTML = `
-    <div class="text-3xl md:text-4xl font-black text-white mb-2">${title}</div>
-    <div class="text-2xl md:text-3xl text-emerald-400 font-extrabold mb-3">Score: ${score} / ${TOTAL_ROUNDS}</div>
-    <div class="text-xs md:text-sm text-indigo-200 font-bold bg-slate-900/70 border border-slate-700 rounded-2xl py-2 px-3 mb-6">
-      🔢→📝 Write Name: ${numToWordScore}/5 &nbsp;•&nbsp; 📝→🔢 Write Number: ${wordToNumScore}/5
-    </div>
-    <div class="flex flex-col gap-3">
-      <button type="button" onclick="enterReviewMode(0)" class="w-full min-h-[52px] py-3.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer flex items-center justify-center">Review 🔍</button>
-      <button type="button" onclick="startGame()" class="w-full min-h-[52px] py-3.5 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer flex items-center justify-center">Play Again 🔄</button>
-      <a href="../../index.html" class="w-full min-h-[52px] py-3.5 bg-slate-700 hover:bg-slate-600 active:bg-slate-800 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer flex items-center justify-center no-underline">🏠 All Games</a>
+    <div class="relative text-center bg-slate-800/95 backdrop-blur-md p-6 md:p-8 rounded-3xl border-4 border-slate-600 shadow-[0_0_40px_rgba(0,0,0,0.85)] w-80 md:w-96 animate-popIn">
+      <button type="button" onclick="closeScoreCardModal()" aria-label="Close score card" title="Close"
+        class="absolute top-3.5 right-3.5 w-9 h-9 rounded-full bg-slate-700/80 hover:bg-slate-600 active:scale-95 text-slate-300 hover:text-white flex items-center justify-center text-lg font-black transition-all cursor-pointer">✕</button>
+      <div class="text-3xl md:text-4xl font-black text-white mb-2 pr-8">${title}</div>
+      <div class="text-2xl md:text-3xl text-emerald-400 font-extrabold mb-3">Score: ${score} / ${TOTAL_ROUNDS}</div>
+      <div class="text-xs md:text-sm text-indigo-200 font-bold bg-slate-900/70 border border-slate-700 rounded-2xl py-2 px-3 mb-6">
+        🔢→📝 Write Name: ${numToWordScore}/5 &nbsp;•&nbsp; 📝→🔢 Write Number: ${wordToNumScore}/5
+      </div>
+      <div class="flex flex-col gap-3">
+        <button type="button" onclick="enterReviewMode(0)" class="w-full min-h-[52px] py-3.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer flex items-center justify-center">Review 🔍</button>
+        <button type="button" onclick="startGame()" class="w-full min-h-[52px] py-3.5 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer flex items-center justify-center">Play Again 🔄</button>
+        <a href="../../index.html" class="w-full min-h-[52px] py-3.5 bg-slate-700 hover:bg-slate-600 active:bg-slate-800 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer flex items-center justify-center no-underline">🏠 All Games</a>
+      </div>
     </div>
   `;
 
@@ -606,25 +645,8 @@ if (settingsModalEl) {
   });
 }
 
-// Discreet Adult Hold-to-Peek on active ungraded card
-if (peekBtnEl) {
-  const startPeek = (e) => {
-    if (phase !== 'AWAITING_GRADE') return;
-    e.preventDefault();
-    e.stopPropagation();
-    showAnswerReveal(null);
-  };
-  const endPeek = (e) => {
-    if (phase !== 'AWAITING_GRADE') return;
-    e.preventDefault();
-    e.stopPropagation();
-    hideAnswerReveal();
-  };
-  peekBtnEl.addEventListener('pointerdown', startPeek);
-  peekBtnEl.addEventListener('pointerup', endPeek);
-  peekBtnEl.addEventListener('pointerleave', endPeek);
-  peekBtnEl.addEventListener('pointercancel', endPeek);
-}
+// Expose toggle handler for button onclick
+window.toggleAnswerVisibility = toggleAnswerVisibility;
 
 // Keyboard shortcuts
 window.addEventListener('keydown', (e) => {

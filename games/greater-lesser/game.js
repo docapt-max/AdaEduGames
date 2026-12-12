@@ -10,6 +10,7 @@ let roundLogs = [];
 let currentShapeName = 'shape';
 let currentRoundVisual = null;
 let isReviewMode = false;
+let isGameOver = false;
 let reviewIndex = 0;
 let lastGameOverThreeStrikes = false;
 let roundPool = [];
@@ -731,6 +732,7 @@ function startGame() {
     }
 
     // Remove any existing Game Over popup
+    isGameOver = false;
     const existingGameOver = document.getElementById('game-over-modal');
     if (existingGameOver) {
         existingGameOver.remove();
@@ -1974,7 +1976,7 @@ function updateScoreboardUI() {
         const marker = document.createElement('span');
         if (i < attemptHistory.length) {
             marker.innerText = attemptHistory[i] ? '✅' : '❌';
-            if (isReviewMode || hasModal) {
+            if (isReviewMode || isGameOver || hasModal) {
                 marker.style.cursor = 'pointer';
                 marker.title = `Tap to inspect Round ${i + 1}`;
                 marker.className = 'inline-flex items-center justify-center rounded-full px-0.5 transition-all';
@@ -2243,9 +2245,17 @@ function updateLivesUI() {
     livesContainer.textContent = `Round ${displayRound} of ${MAX_ATTEMPTS}`;
 }
 
-// Show Game Over modal centered over play area
+// Show Game Over modal centered over the screen
+function closeScoreCardModal() {
+    const existingGameOver = document.getElementById('game-over-modal');
+    if (existingGameOver) existingGameOver.remove();
+    updateScoreboardUI();
+}
+window.closeScoreCardModal = closeScoreCardModal;
+
 function endGame(isThreeStrikes = false) {
     lastGameOverThreeStrikes = isThreeStrikes;
+    isGameOver = true;
     isReviewMode = false;
     const existingReviewBar = document.getElementById('review-bar');
     if (existingReviewBar) existingReviewBar.remove();
@@ -2271,43 +2281,26 @@ function endGame(isThreeStrikes = false) {
 
     const gameOverModal = document.createElement('div');
     gameOverModal.id = 'game-over-modal';
-    gameOverModal.className = 'absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-center bg-slate-800/95 backdrop-blur-md p-5 md:p-7 rounded-3xl border-4 border-slate-600 shadow-[0_0_40px_rgba(0,0,0,0.85)] z-50 w-[92vw] max-w-md max-h-[90dvh] overflow-y-auto';
-    gameOverModal.style.animation = 'popIn 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards';
+    gameOverModal.className = 'fixed inset-0 bg-black/70 backdrop-blur-md z-50 flex items-center justify-center p-4';
 
     const title = isThreeStrikes ? 'Game Over!' : (score >= 8 ? '🎉 Amazing Job!' : '🎉 Game Over!');
     const reason = isThreeStrikes ? '<div class="text-rose-400 font-extrabold text-sm md:text-base uppercase tracking-wider mb-2">❌ 3 Wrong Answers</div>' : '';
 
-    let nextLvlBtnHtml = '';
-    if (currentLevel === 1) {
-        nextLvlBtnHtml = `<button onclick="switchLevel(2)" class="w-full min-h-[52px] py-3.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer whitespace-nowrap flex items-center justify-center">Play Level 2 ➡️</button>`;
-    } else if (currentLevel === 2) {
-        nextLvlBtnHtml = `
-            <button onclick="switchLevel(3)" class="w-full min-h-[52px] py-3.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer whitespace-nowrap flex items-center justify-center">Play Level 3 ➡️</button>
-            <button onclick="switchLevel(1)" class="w-full min-h-[52px] py-3.5 bg-sky-600 hover:bg-sky-500 active:bg-sky-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer whitespace-nowrap flex items-center justify-center">Play Level 1 ⬅️</button>
-        `;
-    } else if (currentLevel === 3) {
-        nextLvlBtnHtml = `
-            <button onclick="switchLevel(4)" class="w-full min-h-[52px] py-3.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer whitespace-nowrap flex items-center justify-center">Play Level 4 ➡️</button>
-            <button onclick="switchLevel(2)" class="w-full min-h-[52px] py-3.5 bg-sky-600 hover:bg-sky-500 active:bg-sky-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer whitespace-nowrap flex items-center justify-center">Play Level 2 ⬅️</button>
-        `;
-    } else {
-        nextLvlBtnHtml = `
-            <button onclick="switchLevel(3)" class="w-full min-h-[52px] py-3.5 bg-sky-600 hover:bg-sky-500 active:bg-sky-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer whitespace-nowrap flex items-center justify-center">Play Level 3 ⬅️</button>
-        `;
-    }
-
     gameOverModal.innerHTML = `
-        <div class="text-3xl md:text-4xl font-black text-white mb-1 whitespace-nowrap">${title}</div>
-        ${reason}
-        <div class="text-2xl md:text-3xl text-emerald-400 font-extrabold whitespace-nowrap mb-4">Score: ${score} / ${MAX_ATTEMPTS}</div>
-        <div class="flex flex-col gap-2.5">
-            <button type="button" onclick="enterReviewMode(0)" class="w-full min-h-[48px] py-3 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-95 rounded-2xl text-white text-lg font-bold shadow-xl transition-all cursor-pointer whitespace-nowrap flex items-center justify-center">Review 🔍</button>
-            <button onclick="startGame()" class="w-full min-h-[48px] py-3 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 active:scale-95 rounded-2xl text-white text-lg font-bold shadow-xl transition-all cursor-pointer whitespace-nowrap flex items-center justify-center">Play Again 🔄</button>
-            ${nextLvlBtnHtml}
+        <div class="relative text-center bg-slate-800/95 backdrop-blur-md p-6 md:p-7 rounded-3xl border-4 border-slate-600 shadow-[0_0_40px_rgba(0,0,0,0.85)] w-[92vw] max-w-md max-h-[90dvh] overflow-y-auto" style="animation: shapePopIn 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;">
+            <button type="button" onclick="closeScoreCardModal()" aria-label="Close score card" title="Close"
+                class="absolute top-3.5 right-3.5 w-9 h-9 rounded-full bg-slate-700/80 hover:bg-slate-600 active:scale-95 text-slate-300 hover:text-white flex items-center justify-center text-lg font-black transition-all cursor-pointer">✕</button>
+            <div class="text-3xl md:text-4xl font-black text-white mb-1 pr-8 whitespace-nowrap">${title}</div>
+            ${reason}
+            <div class="text-2xl md:text-3xl text-emerald-400 font-extrabold whitespace-nowrap mb-5">Score: ${score} / ${MAX_ATTEMPTS}</div>
+            <div class="flex flex-col gap-2.5">
+                <button type="button" onclick="enterReviewMode(0)" class="w-full min-h-[48px] py-3 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-95 rounded-2xl text-white text-lg font-bold shadow-xl transition-all cursor-pointer whitespace-nowrap flex items-center justify-center">Review 🔍</button>
+                <button onclick="startGame()" class="w-full min-h-[48px] py-3 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 active:scale-95 rounded-2xl text-white text-lg font-bold shadow-xl transition-all cursor-pointer whitespace-nowrap flex items-center justify-center">Play Again 🔄</button>
+            </div>
         </div>
     `;
 
-    playArea.appendChild(gameOverModal);
+    document.body.appendChild(gameOverModal);
     updateScoreboardUI();
 }
 

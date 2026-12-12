@@ -32,6 +32,7 @@
     canvasSubmitBtn: document.getElementById('canvasSubmitBtn'),
 
     summaryOverlay: document.getElementById('summaryOverlay'),
+    closeSummaryBtn: document.getElementById('closeSummaryBtn'),
     summaryTitle: document.getElementById('summaryTitle'),
     summarySubtitle: document.getElementById('summarySubtitle'),
     summaryScoreNumber: document.getElementById('summaryScoreNumber'),
@@ -1624,6 +1625,9 @@
   bindCleanClick(dom.scoreboard, () => goToNextRound());
   bindCleanClick(dom.soundBtn, () => toggleSound());
   bindCleanClick(dom.restartBtn, () => startNewGame());
+  bindCleanClick(dom.closeSummaryBtn, () => {
+    if (dom.summaryOverlay) dom.summaryOverlay.classList.add('is-hidden');
+  });
   bindCleanClick(dom.reviewBtn, () => enterReviewMode(0));
   bindCleanClick(dom.playAgainBtn, () => startNewGame());
 
