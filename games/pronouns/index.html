@@ -42,21 +42,47 @@
 
                 <div id="round-badge"
                     class="bg-slate-800/90 py-1 px-3.5 md:py-1.5 md:px-4 min-h-[38px] rounded-full border border-slate-600 shadow-md text-xs md:text-sm font-extrabold text-indigo-200 flex items-center justify-center select-none backdrop-blur-sm">
-                    Round 1 of 10
+                    0 / 10
                 </div>
             </div>
 
-            <!-- Top Right: Level Badge + Restart -->
+            <!-- Top Right: Mode Pill + Level Switcher + Settings + Restart -->
             <div class="flex items-center gap-2">
-                <div class="bg-slate-800/80 p-1 rounded-full border border-slate-600/80 shadow-md flex items-center backdrop-blur-sm">
-                    <span id="lvl-btn-1"
-                        class="px-3.5 py-1 md:px-4 md:py-1.5 min-h-[32px] rounded-full text-xs md:text-sm font-extrabold bg-indigo-600 text-white shadow-md flex items-center justify-center">
+                <button id="mode-pill" type="button" onclick="openSettingsModal()" title="Change Level 0 Mode"
+                    class="translucent-pill hidden sm:flex items-center bg-slate-800/80 py-1 px-3.5 min-h-[38px] rounded-full border border-slate-600/80 shadow-md text-xs font-extrabold text-slate-300 hover:text-white select-none backdrop-blur-sm cursor-pointer">
+                    Easy
+                </button>
+
+                <div class="bg-slate-800/80 p-1 rounded-full border border-slate-600/80 shadow-md flex items-center gap-1 backdrop-blur-sm">
+                    <button id="lvl-btn-0" type="button" onclick="switchLevel(0)"
+                        class="px-3 py-1 md:px-3.5 md:py-1.5 min-h-[34px] rounded-full text-xs md:text-sm font-extrabold transition-all cursor-pointer bg-indigo-600 text-white shadow-md flex items-center justify-center">
+                        Level 0
+                    </button>
+                    <button id="lvl-btn-1" type="button" onclick="switchLevel(1)"
+                        class="px-3 py-1 md:px-3.5 md:py-1.5 min-h-[34px] rounded-full text-xs md:text-sm font-extrabold transition-all cursor-pointer text-slate-300 hover:text-white flex items-center justify-center">
                         Level 1
-                    </span>
+                    </button>
                 </div>
 
+                <button id="pause-btn" type="button" onclick="toggleLevel0Pause()" aria-pressed="false"
+                    aria-label="Pause game" title="Pause game"
+                    class="translucent-pill bg-slate-800/80 px-2.5 py-2 rounded-full border border-slate-600/80 shadow-md text-slate-300 hover:text-white active:scale-95 transition-all flex items-center justify-center min-w-[38px] min-h-[38px] text-sm font-black cursor-pointer">
+                    ⏸
+                </button>
+
+                <button id="settings-btn" type="button" onclick="openSettingsModal()" aria-label="Level 0 Settings"
+                    title="Level 0 Settings (Easy / Normal)"
+                    class="translucent-pill bg-slate-800/80 p-2 rounded-full border border-slate-600/80 shadow-md text-slate-300 hover:text-white active:scale-95 transition-all flex items-center justify-center min-w-[38px] min-h-[38px] cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                </button>
+
                 <button id="restart-btn" type="button" onclick="startGame()" aria-label="New Game"
-                    title="Start a new 10-round game"
+                    title="Start a new game"
                     class="translucent-pill bg-slate-800/80 p-2 rounded-full border border-slate-600/80 shadow-md text-slate-300 hover:text-white active:scale-95 transition-all flex items-center justify-center min-w-[38px] min-h-[38px] cursor-pointer">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -76,50 +102,139 @@
 
     <!-- Center: Main Play Area -->
     <main id="play-area"
-        class="w-full max-w-[920px] flex-1 flex flex-col items-center justify-start px-4 pb-2 relative min-h-0">
+        class="w-full max-w-[1040px] flex-1 flex flex-col items-center justify-start px-3 md:px-4 pb-2 relative min-h-0">
 
-        <!-- Instruction / Feedback Line (Above Picture, Below Scoreboard) -->
-        <div id="feedback-line"
-            class="is-instruction text-sm md:text-base font-light text-indigo-200 opacity-50 mb-1 text-center select-none min-h-[26px] flex items-center justify-center shrink-0">
-            Tap all the pronouns in the sentence, then tap Submit
-        </div>
-
-        <!-- Picture (Boxless, expands to fill space below scoreboard) -->
-        <div id="image-card"
-            class="scene-image-card flex-1 min-h-0 flex items-center justify-center relative w-full max-w-[780px] overflow-hidden">
-            <img id="scene-image" src="" alt="Pronoun scene illustration"
-                class="w-full h-full object-contain rounded-2xl select-none" draggable="false">
-        </div>
-
-        <!-- Action Buttons: Clear & Submit (Above Sentence) -->
-        <div id="action-bar" class="flex items-center justify-center gap-3 mt-2 mb-1.5 shrink-0 select-none">
-            <button id="btn-clear" type="button" onclick="clearSelection()" aria-label="Clear selected words"
-                class="px-4 py-2 md:px-5 md:py-2 bg-slate-800/90 hover:bg-slate-700 active:bg-slate-900 active:scale-95 text-indigo-200 hover:text-white text-sm md:text-base font-extrabold rounded-full border border-indigo-400/50 shadow-sm transition-all flex items-center gap-1.5 cursor-pointer select-none">
-                <span>⌫</span> Clear
-            </button>
-            <button id="btn-submit" type="button" onclick="submitAnswer()" aria-label="Submit pronouns"
-                class="px-6 py-2 md:px-8 md:py-2.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-95 text-white text-sm md:text-base font-black rounded-full border border-emerald-400/70 shadow-[0_2px_12px_rgba(16,185,129,0.35)] transition-all flex items-center gap-1.5 cursor-pointer select-none">
-                <span>✓</span> Submit
-            </button>
-        </div>
-
-        <!-- Sentence with Tappable Words (Boxless) -->
-        <div id="sentence-card"
-            class="sentence-card flex items-center justify-center w-full max-w-[820px] px-3 py-2 md:px-6 md:py-3 shrink-0">
-            <div id="sentence-words" class="sentence-words flex flex-wrap items-baseline justify-center gap-x-1 gap-y-2 text-center" aria-live="polite">
-                <!-- Interactive word chips injected by JS -->
+        <!-- ================= LEVEL 0: Falling Snowflake Words ================= -->
+        <section id="level0-stage" class="w-full flex-1 flex flex-col items-center justify-start min-h-0">
+            <div id="level0-instruction"
+                class="is-instruction text-sm md:text-base font-light text-indigo-200 opacity-50 mb-1.5 text-center select-none min-h-[26px] flex items-center justify-center shrink-0">
+                Tap only the pronouns before they reach the floor
             </div>
-        </div>
+
+            <div class="w-full flex-1 flex flex-row items-stretch justify-center gap-2.5 md:gap-4 min-h-0">
+                <!-- Left 6 Pronouns Bank (Easy Mode Only) -->
+                <aside id="left-pronoun-bank" aria-label="Pronouns list left"
+                    class="pronoun-bank hidden flex-col justify-evenly items-center bg-slate-800/75 rounded-3xl border-2 border-slate-700/80 px-2.5 py-2 md:px-3.5 md:py-3 shrink-0 shadow-lg">
+                    <!-- Populated by JS: I, mine, You, yours, He, his -->
+                </aside>
+
+                <!-- Center Falling Words Area -->
+                <div id="falling-field"
+                    class="falling-field flex-1 relative overflow-hidden rounded-3xl bg-slate-900/55 border-2 border-slate-700/80 shadow-inner min-h-0">
+                    <div id="falling-words-layer" class="absolute inset-0 bottom-3">
+                        <!-- Falling snowflake words injected by JS -->
+                    </div>
+                    <!-- Ground / Floor Line -->
+                    <div id="falling-floor"
+                        class="falling-floor absolute bottom-0 inset-x-0 h-3 flex items-center justify-center pointer-events-none">
+                    </div>
+                    <!-- Pause Overlay (Shown when paused on Level 0) -->
+                    <div id="falling-pause-overlay"
+                        class="hidden absolute inset-0 bg-slate-950/70 backdrop-blur-sm z-30 flex-col items-center justify-center gap-3 select-none">
+                        <div class="text-2xl md:text-3xl font-black text-white">⏸ Paused</div>
+                        <button id="resume-overlay-btn" type="button" onclick="toggleLevel0Pause()"
+                            class="px-7 py-2.5 rounded-full text-base md:text-lg font-black text-white bg-gradient-to-r from-emerald-500 to-indigo-600 hover:from-emerald-400 hover:to-indigo-500 active:scale-95 border-2 border-indigo-300/80 shadow-lg cursor-pointer transition-all">
+                            ▶️ Resume
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Right 6 Pronouns Bank (Easy Mode Only) -->
+                <aside id="right-pronoun-bank" aria-label="Pronouns list right"
+                    class="pronoun-bank hidden flex-col justify-evenly items-center bg-slate-800/75 rounded-3xl border-2 border-slate-700/80 px-2.5 py-2 md:px-3.5 md:py-3 shrink-0 shadow-lg">
+                    <!-- Populated by JS: She, hers, We, ours, They, theirs -->
+                </aside>
+            </div>
+        </section>
+
+        <!-- ================= LEVEL 1: Picture & Sentence Pronoun Tap ================= -->
+        <section id="level1-stage" class="hidden w-full max-w-[920px] flex-1 flex-col items-center justify-start min-h-0">
+            <!-- Instruction / Feedback Line (Above Picture, Below Scoreboard) -->
+            <div id="feedback-line"
+                class="is-instruction text-sm md:text-base font-light text-indigo-200 opacity-50 mb-1 text-center select-none min-h-[26px] flex items-center justify-center shrink-0">
+                Tap all the pronouns in the sentence, then tap Submit
+            </div>
+
+            <!-- Picture (Boxless, expands to fill space below scoreboard) -->
+            <div id="image-card"
+                class="scene-image-card flex-1 min-h-0 flex items-center justify-center relative w-full max-w-[780px] overflow-hidden">
+                <img id="scene-image" src="" alt="Pronoun scene illustration"
+                    class="w-full h-full object-contain rounded-2xl select-none" draggable="false">
+            </div>
+
+            <!-- Action Buttons: Clear & Submit (Above Sentence) -->
+            <div id="action-bar" class="flex items-center justify-center gap-3 mt-2 mb-1.5 shrink-0 select-none">
+                <button id="btn-clear" type="button" onclick="clearSelection()" aria-label="Clear selected words"
+                    class="px-4 py-2 md:px-5 md:py-2 bg-slate-800/90 hover:bg-slate-700 active:bg-slate-900 active:scale-95 text-indigo-200 hover:text-white text-sm md:text-base font-extrabold rounded-full border border-indigo-400/50 shadow-sm transition-all flex items-center gap-1.5 cursor-pointer select-none">
+                    <span>⌫</span> Clear
+                </button>
+                <button id="btn-submit" type="button" onclick="submitAnswer()" aria-label="Submit pronouns"
+                    class="px-6 py-2 md:px-8 md:py-2.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-95 text-white text-sm md:text-base font-black rounded-full border border-emerald-400/70 shadow-[0_2px_12px_rgba(16,185,129,0.35)] transition-all flex items-center gap-1.5 cursor-pointer select-none">
+                    <span>✓</span> Submit
+                </button>
+            </div>
+
+            <!-- Sentence with Tappable Words (Boxless) -->
+            <div id="sentence-card"
+                class="sentence-card flex items-center justify-center w-full max-w-[820px] px-3 py-2 md:px-6 md:py-3 shrink-0">
+                <div id="sentence-words" class="sentence-words flex flex-wrap items-baseline justify-center gap-x-1 gap-y-2 text-center" aria-live="polite">
+                    <!-- Interactive word chips injected by JS -->
+                </div>
+            </div>
+        </section>
     </main>
 
     <!-- Bottom Spacer -->
     <div class="w-full h-2 shrink-0"></div>
 
-    <!-- Overlay Next Button (Floats in lower center so layout never jumps) -->
+    <!-- Overlay Next Button (Centered in Middle of Screen for Level 1) -->
     <button id="next-btn" type="button" onclick="advanceRound()"
         class="hidden px-8 py-2.5 md:px-11 md:py-3 rounded-full text-lg md:text-xl font-black text-white bg-gradient-to-r from-emerald-500 via-indigo-500 to-purple-600 hover:from-emerald-400 hover:to-purple-500 border-2 border-indigo-300 shadow-[0_0_35px_rgba(99,102,241,0.75),0_8px_25px_rgba(0,0,0,0.6)] cursor-pointer select-none items-center justify-center whitespace-nowrap">
         Next ➡️
     </button>
+
+    <!-- Settings Modal (Level 0: Easy / Normal) -->
+    <div id="settings-modal"
+        class="hidden fixed inset-0 bg-black/75 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div
+            class="bg-slate-900 border-2 border-slate-700 rounded-3xl p-5 md:p-6 shadow-[0_0_50px_rgba(0,0,0,0.85)] max-w-md w-full text-white animate-popIn">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-800 mb-4">
+                <div class="flex items-center gap-2">
+                    <span class="text-2xl">⚙️</span>
+                    <h3 class="text-xl font-black text-white">Level 0 Settings</h3>
+                </div>
+                <button type="button" onclick="closeSettingsModal()"
+                    class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center text-lg font-bold transition-all cursor-pointer">✕</button>
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-xs font-black uppercase tracking-wider text-indigo-300 mb-2">Difficulty Mode</label>
+                <div class="grid grid-cols-2 gap-3">
+                    <button id="opt-diff-easy" type="button" onclick="selectLevel0Difficulty('easy')"
+                        class="setting-pill flex flex-col items-center justify-center py-3 px-3 rounded-2xl border-2 transition-all cursor-pointer">
+                        <span class="text-base font-black text-emerald-400">Easy</span>
+                        <span class="text-[11px] text-slate-300 font-medium mt-0.5">Side Lists + Blink Hint</span>
+                    </button>
+                    <button id="opt-diff-normal" type="button" onclick="selectLevel0Difficulty('normal')"
+                        class="setting-pill flex flex-col items-center justify-center py-3 px-3 rounded-2xl border-2 transition-all cursor-pointer">
+                        <span class="text-base font-black text-amber-400">Normal</span>
+                        <span class="text-[11px] text-slate-300 font-medium mt-0.5">No Side Hints</span>
+                    </button>
+                </div>
+            </div>
+
+            <div id="settings-hint"
+                class="p-3 rounded-2xl bg-slate-800/80 border border-slate-700/80 text-xs text-indigo-200 mb-5 leading-relaxed">
+            </div>
+
+            <div class="flex gap-2.5">
+                <button type="button" onclick="closeSettingsModal()"
+                    class="flex-1 min-h-[46px] py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-300 font-bold text-sm transition-all cursor-pointer">Cancel</button>
+                <button type="button" onclick="saveAndApplySettings()"
+                    class="flex-1 min-h-[46px] py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-emerald-600 hover:from-indigo-500 hover:to-emerald-500 active:scale-95 text-white font-extrabold text-sm shadow-lg transition-all cursor-pointer">Save &amp; Play 🎮</button>
+            </div>
+        </div>
+    </div>
 
     <script src="game.js"></script>
 </body>

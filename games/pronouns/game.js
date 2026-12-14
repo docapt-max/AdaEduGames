@@ -1,9 +1,28 @@
 // Pronouns Game — AdaEduGames
+// Level 0: Falling Snowflake Words (12 Pronouns + Fry 100 Distractors; Easy & Normal modes)
 // Level 1: Display scene illustration + sentence, child taps all pronoun(s) and submits (10 rounds)
 
 const TOTAL_ROUNDS = 10;
 
-// Target pronouns: I, me, my, mine, You, yours, He, his, She, her, hers, We, our, ours, They, theirs
+// Level 0 target pronouns (6 displayed on left, 6 on right in Easy mode; all lowercase except "I")
+const LEVEL0_LEFT_PRONOUNS = ['I', 'mine', 'you', 'yours', 'he', 'his'];
+const LEVEL0_RIGHT_PRONOUNS = ['she', 'hers', 'we', 'ours', 'they', 'theirs'];
+const LEVEL0_PRONOUN_DISPLAY = [...LEVEL0_LEFT_PRONOUNS, ...LEVEL0_RIGHT_PRONOUNS];
+const LEVEL0_PRONOUN_WORDS = new Set(LEVEL0_PRONOUN_DISPLAY.map((w) => w.toLowerCase()));
+
+// Non-pronoun sight words from Fry 100 (Column 1 of provided Fry 100 sheet, excluding all pronouns)
+const FRY_100_DISTRACTORS = [
+  'the', 'of', 'and', 'a', 'to', 'in', 'is', 'was', 'for', 'on',
+  'are', 'as', 'with', 'at', 'be', 'have', 'from', 'or', 'one', 'had',
+  'by', 'words', 'but', 'not', 'all', 'were', 'when', 'can', 'said', 'there',
+  'use', 'an', 'each', 'do', 'how', 'if', 'will', 'up', 'other', 'about',
+  'out', 'many', 'then', 'so', 'some', 'would', 'make', 'like', 'into', 'time',
+  'has', 'look', 'two', 'more', 'write', 'go', 'see', 'number', 'no', 'way',
+  'could', 'people', 'than', 'first', 'water', 'been', 'called', 'oil', 'sit', 'now',
+  'find', 'long', 'down', 'day', 'did', 'get', 'come', 'made', 'may', 'part'
+];
+
+// Level 1 target pronouns: I, me, my, mine, You, yours, He, his, She, her, hers, We, our, ours, They, theirs
 const PRONOUN_WORDS = new Set([
   'i', 'me', 'my', 'mine',
   'you', 'yours',
@@ -15,101 +34,36 @@ const PRONOUN_WORDS = new Set([
 
 // All 23 paired picture & sentence items from Material_pronounGame
 const PRONOUN_SCENES = [
-  {
-    image: 'images/iHaveABicycleTheBicycleIsMine.webp',
-    sentence: 'I have a cycle. The cycle is mine.'
-  },
-  {
-    image: 'images/youHaveABicycleTheBicycleIsYours.webp',
-    sentence: 'You have a cycle. The cycle is yours.'
-  },
-  {
-    image: 'images/heHasABicycleTheBicycleIsHis.webp',
-    sentence: 'He has a cycle. The cycle is his.'
-  },
-  {
-    image: 'images/weHaveABicycleTheseBicyclesAreOurs.webp',
-    sentence: 'We have a cycle. These cycles are ours.'
-  },
-  {
-    image: 'images/theyHaveABicycleTheseBicyclesAreTheirs.webp',
-    sentence: 'They have a cycle. These cycles are theirs.'
-  },
-  {
-    image: 'images/hisHairWasLongerThanHers.webp',
-    sentence: 'His hair was longer than hers.'
-  },
-  {
-    image: 'images/theGreenGlovesAreMine.png',
-    sentence: 'The green gloves are mine.'
-  },
-  {
-    image: 'images/theRedHatIsHers.png',
-    sentence: 'The red hat is hers.'
-  },
-  {
-    image: 'images/sheIsAFriendOfOurs.webp',
-    sentence: 'She is a friend of ours.'
-  },
-  {
-    image: 'images/whichBagIsYours.webp',
-    sentence: 'Which bag is yours?'
-  },
-  {
-    image: 'images/theirCarIsRedButOursIsBlue.webp',
-    sentence: 'Their car is red but ours is blue.'
-  },
-  {
-    image: 'images/weBoughtThatHouseLastYearItIsOurs.webp',
-    sentence: 'We bought that house last year. It is ours.'
-  },
-  {
-    image: 'images/thisCarBelongsToMrAndMrsSenItIsTheirs.webp',
-    sentence: 'This car belongs to Mr. and Mrs. Sen. It is theirs.'
-  },
-  {
-    image: 'images/iThinkISawJayDropThisPenIThinkItIsHis.webp',
-    sentence: 'I think I saw Jay drop this pen. I think it is his.'
-  },
-  {
-    image: 'images/thisBookIsMineItHasMyNameOnIt.webp',
-    sentence: 'This book is mine. It has my name on it.'
-  },
-  {
-    image: 'images/myBrotherAndIMadeThatChairItsOurs.webp',
-    sentence: "My brother and I made that chair. It's ours."
-  },
-  {
-    image: 'images/excuseMeThisPhoneIsYoursYouForgotToTakeItWithYou.webp',
-    sentence: 'Excuse me. This phone is yours. You forgot to take it with you.'
-  },
-  {
-    image: 'images/herSisterDrewThePictureItIsHers.webp',
-    sentence: 'Her sister drew the picture. It is hers.'
-  },
-  {
-    image: 'images/theLittleGirlShoutedGiveTheBallToMeItIsMine.webp',
-    sentence: 'The little girl shouted, "Give the ball to me! It is mine!"'
-  },
-  {
-    image: 'images/ariaAreYouSureThisBookBelongsToYourMotherDevYesItsHers.webp',
-    sentence: "Aria: Are you sure this book belongs to your mother? Dev: Yes, it's hers."
-  },
-  {
-    image: 'images/amanIsThisRadhasPenMiraNoItsNotHers.webp',
-    sentence: "Aman: Is this Radha's pen? Mira: No, it's not hers."
-  },
-  {
-    image: 'images/iThinkTheseKeysAreMineILeftThemOnTheTable.webp',
-    sentence: 'I think these keys are mine. I left them on the table.'
-  },
-  {
-    image: 'images/tanviCanFindHerClassroomButSumanAndNinaCanNotFindTheirs.webp',
-    sentence: 'Tanvi can find her classroom, but Suman and Nina cannot find theirs.'
-  }
+  { image: 'images/iHaveABicycleTheBicycleIsMine.webp', sentence: 'I have a cycle. The cycle is mine.' },
+  { image: 'images/youHaveABicycleTheBicycleIsYours.webp', sentence: 'You have a cycle. The cycle is yours.' },
+  { image: 'images/heHasABicycleTheBicycleIsHis.webp', sentence: 'He has a cycle. The cycle is his.' },
+  { image: 'images/weHaveABicycleTheseBicyclesAreOurs.webp', sentence: 'We have a cycle. These cycles are ours.' },
+  { image: 'images/theyHaveABicycleTheseBicyclesAreTheirs.webp', sentence: 'They have a cycle. These cycles are theirs.' },
+  { image: 'images/hisHairWasLongerThanHers.webp', sentence: 'His hair was longer than hers.' },
+  { image: 'images/theGreenGlovesAreMine.png', sentence: 'The green gloves are mine.' },
+  { image: 'images/theRedHatIsHers.png', sentence: 'The red hat is hers.' },
+  { image: 'images/sheIsAFriendOfOurs.webp', sentence: 'She is a friend of ours.' },
+  { image: 'images/whichBagIsYours.webp', sentence: 'Which bag is yours?' },
+  { image: 'images/theirCarIsRedButOursIsBlue.webp', sentence: 'Their car is red but ours is blue.' },
+  { image: 'images/weBoughtThatHouseLastYearItIsOurs.webp', sentence: 'We bought that house last year. It is ours.' },
+  { image: 'images/thisCarBelongsToMrAndMrsSenItIsTheirs.webp', sentence: 'This car belongs to Mr. and Mrs. Sen. It is theirs.' },
+  { image: 'images/iThinkISawJayDropThisPenIThinkItIsHis.webp', sentence: 'I think I saw Jay drop this pen. I think it is his.' },
+  { image: 'images/thisBookIsMineItHasMyNameOnIt.webp', sentence: 'This book is mine. It has my name on it.' },
+  { image: 'images/myBrotherAndIMadeThatChairItsOurs.webp', sentence: "My brother and I made that chair. It's ours." },
+  { image: 'images/excuseMeThisPhoneIsYoursYouForgotToTakeItWithYou.webp', sentence: 'Excuse me. This phone is yours. You forgot to take it with you.' },
+  { image: 'images/herSisterDrewThePictureItIsHers.webp', sentence: 'Her sister drew the picture. It is hers.' },
+  { image: 'images/theLittleGirlShoutedGiveTheBallToMeItIsMine.webp', sentence: 'The little girl shouted, "Give the ball to me! It is mine!"' },
+  { image: 'images/ariaAreYouSureThisBookBelongsToYourMotherDevYesItsHers.webp', sentence: "Aria: Are you sure this book belongs to your mother? Dev: Yes, it's hers." },
+  { image: 'images/amanIsThisRadhasPenMiraNoItsNotHers.webp', sentence: "Aman: Is this Radha's pen? Mira: No, it's not hers." },
+  { image: 'images/iThinkTheseKeysAreMineILeftThemOnTheTable.webp', sentence: 'I think these keys are mine. I left them on the table.' },
+  { image: 'images/tanviCanFindHerClassroomButSumanAndNinaCanNotFindTheirs.webp', sentence: 'Tanvi can find her classroom, but Suman and Nina cannot find theirs.' }
 ];
 
 // Game State
+let currentLevel = 0; // Default Level 0 (Falling Snowflake Words); Level 1 = Picture + Sentence
+let level0Difficulty = 'easy'; // 'easy' | 'normal'
+let pendingLevel0Difficulty = 'easy';
+
 let rounds = [];
 let currentRoundIdx = 0;
 let roundResults = [];
@@ -118,9 +72,44 @@ let selectedIndices = new Set();
 let phase = 'AWAITING_ANSWER'; // 'AWAITING_ANSWER' | 'AWAITING_NEXT' | 'GAME_OVER' | 'REVIEW'
 let reviewIndex = 0;
 
+// Level 0 Falling Words State
+const LEVEL0_SPAWN_INTERVAL_MS = 2400;
+const LEVEL0_FALL_DURATION_SEC = 13.65; // +30% longer fall time (~13.65s) so child has time to react
+const LEVEL0_MAX_ACTIVE_PRONOUNS = 2;
+const LEVEL0_MAX_ACTIVE_WORDS = 10;
+let isLevel0Paused = false;
+let pausedBySettings = false;
+let fallingWords = []; // { id, word, key, isPronoun, xPct, swayAmpPct, swayFreq, swayPhase, driftPctPerSec, yPx, speedPxPerSec, ageSec, resolved, el }
+let nextFallingWordId = 1;
+let level0SpawnTimer = null;
+let level0RafId = null;
+let level0LastFrameTs = 0;
+let level0PronounBag = [];
+let level0DistractorBag = [];
+let level0SpawnSchedule = []; // Planned sequence mixing pronouns & Fry 100 words
+let level0SpawnCursor = 0;
+let level0ReviewTimer = null;
+
 // DOM Elements
 const scoreboardEl = document.getElementById('scoreboard');
 const roundBadgeEl = document.getElementById('round-badge');
+const modePillEl = document.getElementById('mode-pill');
+const lvlBtn0El = document.getElementById('lvl-btn-0');
+const lvlBtn1El = document.getElementById('lvl-btn-1');
+const pauseBtnEl = document.getElementById('pause-btn');
+const settingsBtnEl = document.getElementById('settings-btn');
+const settingsModalEl = document.getElementById('settings-modal');
+const settingsHintEl = document.getElementById('settings-hint');
+
+const level0StageEl = document.getElementById('level0-stage');
+const level0InstructionEl = document.getElementById('level0-instruction');
+const leftPronounBankEl = document.getElementById('left-pronoun-bank');
+const rightPronounBankEl = document.getElementById('right-pronoun-bank');
+const fallingFieldEl = document.getElementById('falling-field');
+const fallingWordsLayerEl = document.getElementById('falling-words-layer');
+const fallingPauseOverlayEl = document.getElementById('falling-pause-overlay');
+
+const level1StageEl = document.getElementById('level1-stage');
 const imageCardEl = document.getElementById('image-card');
 const sceneImageEl = document.getElementById('scene-image');
 const feedbackLineEl = document.getElementById('feedback-line');
@@ -130,6 +119,616 @@ const btnClearEl = document.getElementById('btn-clear');
 const btnSubmitEl = document.getElementById('btn-submit');
 const nextBtnEl = document.getElementById('next-btn');
 
+// Persistent Settings (Level 0 Easy / Normal)
+function loadSettings() {
+  try {
+    const savedDiff = localStorage.getItem('pronouns_l0_difficulty');
+    if (savedDiff === 'easy' || savedDiff === 'normal') {
+      level0Difficulty = savedDiff;
+    }
+  } catch (e) {
+    console.warn('Could not load pronouns settings', e);
+  }
+  pendingLevel0Difficulty = level0Difficulty;
+}
+
+function saveSettings() {
+  try {
+    localStorage.setItem('pronouns_l0_difficulty', level0Difficulty);
+  } catch (e) {
+    console.warn('Could not save pronouns settings', e);
+  }
+}
+
+function updateLevelButtonsUI() {
+  const activeClass = 'px-3 py-1 md:px-3.5 md:py-1.5 min-h-[34px] rounded-full text-xs md:text-sm font-extrabold transition-all cursor-pointer bg-indigo-600 text-white shadow-md flex items-center justify-center';
+  const inactiveClass = 'px-3 py-1 md:px-3.5 md:py-1.5 min-h-[34px] rounded-full text-xs md:text-sm font-extrabold transition-all cursor-pointer text-slate-300 hover:text-white flex items-center justify-center';
+
+  if (lvlBtn0El) lvlBtn0El.className = currentLevel === 0 ? activeClass : inactiveClass;
+  if (lvlBtn1El) lvlBtn1El.className = currentLevel === 1 ? activeClass : inactiveClass;
+
+  const isL0 = currentLevel === 0;
+  if (pauseBtnEl) pauseBtnEl.style.display = isL0 ? 'inline-flex' : 'none';
+  if (settingsBtnEl) settingsBtnEl.style.display = isL0 ? 'inline-flex' : 'none';
+  if (modePillEl) {
+    modePillEl.style.display = isL0 ? '' : 'none';
+    modePillEl.textContent = level0Difficulty === 'easy' ? 'Easy' : 'Normal';
+  }
+  if (level0StageEl) {
+    level0StageEl.classList.toggle('hidden', !isL0);
+    level0StageEl.style.display = isL0 ? 'flex' : 'none';
+  }
+  if (level1StageEl) {
+    level1StageEl.classList.toggle('hidden', isL0);
+    level1StageEl.style.display = isL0 ? 'none' : 'flex';
+  }
+}
+
+function switchLevel(lvl) {
+  if (currentLevel === lvl) return;
+  currentLevel = lvl === 1 ? 1 : 0;
+  startGame();
+}
+window.switchLevel = switchLevel;
+
+// Settings Modal Handlers (Level 0 Easy / Normal)
+function openSettingsModal() {
+  if (currentLevel !== 0) return;
+  if (phase === 'AWAITING_ANSWER' && !isLevel0Paused) {
+    pausedBySettings = true;
+    setLevel0Paused(true);
+  }
+  pendingLevel0Difficulty = level0Difficulty;
+  updateSettingsUI();
+  if (settingsModalEl) settingsModalEl.classList.remove('hidden');
+}
+
+function closeSettingsModal() {
+  if (settingsModalEl) settingsModalEl.classList.add('hidden');
+  if (pausedBySettings) {
+    pausedBySettings = false;
+    setLevel0Paused(false);
+  }
+}
+
+function selectLevel0Difficulty(diff) {
+  pendingLevel0Difficulty = diff === 'normal' ? 'normal' : 'easy';
+  updateSettingsUI();
+}
+
+function updateSettingsUI() {
+  ['easy', 'normal'].forEach((d) => {
+    const btn = document.getElementById(`opt-diff-${d}`);
+    if (btn) btn.classList.toggle('setting-pill-active', pendingLevel0Difficulty === d);
+  });
+  if (settingsHintEl) {
+    settingsHintEl.innerHTML = pendingLevel0Difficulty === 'easy'
+      ? '✨ <b>Easy</b>: Shows 6 pronouns on each side and blinks an orange box around the matching pronoun as it starts falling.'
+      : '🌟 <b>Normal</b>: Hides the side pronoun lists so the child reads and spots all 12 pronouns independently.';
+  }
+}
+
+function saveAndApplySettings() {
+  pausedBySettings = false;
+  level0Difficulty = pendingLevel0Difficulty;
+  saveSettings();
+  if (settingsModalEl) settingsModalEl.classList.add('hidden');
+  startGame();
+}
+
+// Utilities
+function shuffleArray(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+// ================= LEVEL 0: Falling Snowflake Words =================
+function stopLevel0Loop() {
+  if (level0SpawnTimer !== null) {
+    clearTimeout(level0SpawnTimer);
+    level0SpawnTimer = null;
+  }
+  if (level0RafId !== null && typeof cancelAnimationFrame === 'function') {
+    cancelAnimationFrame(level0RafId);
+    level0RafId = null;
+  }
+  level0LastFrameTs = 0;
+}
+
+function clearFallingWords() {
+  fallingWords.forEach((fw) => {
+    if (fw.el && typeof fw.el.remove === 'function') fw.el.remove();
+  });
+  fallingWords = [];
+  if (fallingWordsLayerEl) fallingWordsLayerEl.innerHTML = '';
+  updateSidePronounHighlights();
+}
+
+function renderSidePronounBanks() {
+  const showBanks = currentLevel === 0 && level0Difficulty === 'easy';
+  const fillBank = (el, words) => {
+    if (!el) return;
+    el.innerHTML = '';
+    el.classList.toggle('hidden', !showBanks);
+    el.style.display = showBanks ? 'flex' : 'none';
+    if (!showBanks) return;
+    words.forEach((w) => {
+      const item = document.createElement('div');
+      item.className = 'pronoun-bank-item';
+      item.dataset.pronounKey = w.toLowerCase();
+      item.textContent = w;
+      el.appendChild(item);
+    });
+  };
+  fillBank(leftPronounBankEl, LEVEL0_LEFT_PRONOUNS);
+  fillBank(rightPronounBankEl, LEVEL0_RIGHT_PRONOUNS);
+}
+
+function updateSidePronounHighlights() {
+  if (currentLevel !== 0 || level0Difficulty !== 'easy') return;
+  const activeKeys = new Set(
+    fallingWords.filter((fw) => !fw.resolved && fw.isPronoun).map((fw) => fw.key)
+  );
+  [leftPronounBankEl, rightPronounBankEl].forEach((bank) => {
+    if (!bank || !bank.children) return;
+    Array.from(bank.children).forEach((chip) => {
+      const key = chip.dataset ? chip.dataset.pronounKey : '';
+      chip.classList.toggle('pronoun-bank-item--blinking', activeKeys.has(key));
+    });
+  });
+}
+
+function nextFromBag(bagRef, sourceArr) {
+  if (bagRef.length === 0) {
+    bagRef.push(...shuffleArray(sourceArr));
+  }
+  return bagRef.shift();
+}
+
+function buildLevel0SpawnSchedule() {
+  // Interleave target pronouns (45-50%) and Fry 100 distractors smoothly, avoiding >2 distractors or >2 pronouns in a row
+  const pattern = shuffleArray([
+    true, false, false, true, false, true, false, false, true, false,
+    true, false, true, false, false, true, false, true, false, false,
+    true, false, false, true
+  ]);
+  level0PronounBag = shuffleArray(LEVEL0_PRONOUN_DISPLAY);
+  level0DistractorBag = shuffleArray(FRY_100_DISTRACTORS);
+  level0SpawnSchedule = pattern;
+  level0SpawnCursor = 0;
+}
+
+function getActivePronounCount() {
+  return fallingWords.filter((fw) => !fw.resolved && fw.isPronoun).length;
+}
+
+function getActiveFallingWordCount() {
+  return fallingWords.filter((fw) => !fw.resolved).length;
+}
+
+function updatePauseUI() {
+  if (pauseBtnEl) {
+    pauseBtnEl.textContent = isLevel0Paused ? '▶' : '⏸';
+    pauseBtnEl.setAttribute('aria-pressed', isLevel0Paused ? 'true' : 'false');
+    pauseBtnEl.setAttribute('aria-label', isLevel0Paused ? 'Resume game' : 'Pause game');
+    pauseBtnEl.title = isLevel0Paused ? 'Resume game' : 'Pause game';
+    pauseBtnEl.disabled = currentLevel !== 0 || phase !== 'AWAITING_ANSWER';
+    pauseBtnEl.classList.toggle('border-amber-400', isLevel0Paused);
+    pauseBtnEl.classList.toggle('text-amber-200', isLevel0Paused);
+  }
+  if (fallingPauseOverlayEl) {
+    const showOverlay = currentLevel === 0 && phase === 'AWAITING_ANSWER' && isLevel0Paused;
+    fallingPauseOverlayEl.classList.toggle('hidden', !showOverlay);
+    fallingPauseOverlayEl.style.display = showOverlay ? 'flex' : 'none';
+  }
+}
+
+function setLevel0Paused(paused) {
+  isLevel0Paused = Boolean(paused);
+  if (isLevel0Paused) {
+    stopLevel0Loop();
+  } else if (currentLevel === 0 && phase === 'AWAITING_ANSWER') {
+    scheduleNextLevel0Spawn();
+    if (typeof requestAnimationFrame === 'function' && level0RafId === null) {
+      level0LastFrameTs = 0;
+      level0RafId = requestAnimationFrame(runLevel0AnimationLoop);
+    }
+  }
+  updatePauseUI();
+}
+
+function toggleLevel0Pause() {
+  if (currentLevel !== 0 || phase !== 'AWAITING_ANSWER') return;
+  setLevel0Paused(!isLevel0Paused);
+}
+window.toggleLevel0Pause = toggleLevel0Pause;
+
+function pickNextLevel0Word() {
+  let isPronoun;
+  if (getActivePronounCount() >= LEVEL0_MAX_ACTIVE_PRONOUNS) {
+    isPronoun = false;
+  } else if (level0SpawnCursor < level0SpawnSchedule.length) {
+    isPronoun = level0SpawnSchedule[level0SpawnCursor];
+    level0SpawnCursor += 1;
+  } else {
+    isPronoun = Math.random() < 0.45;
+  }
+  const word = isPronoun
+    ? nextFromBag(level0PronounBag, LEVEL0_PRONOUN_DISPLAY)
+    : nextFromBag(level0DistractorBag, FRY_100_DISTRACTORS);
+  return { word, isPronoun };
+}
+
+function getFallingFieldMetrics() {
+  const rect = fallingWordsLayerEl && typeof fallingWordsLayerEl.getBoundingClientRect === 'function'
+    ? fallingWordsLayerEl.getBoundingClientRect()
+    : { width: 640, height: 420 };
+  const width = rect.width > 40 ? rect.width : 640;
+  const height = rect.height > 40 ? rect.height : 420;
+  return { width, height };
+}
+
+function pickBestSpawnXPct(widthPx, fieldWidth) {
+  const halfPadPct = Math.min(20, ((widthPx / 2 + 10) / fieldWidth) * 100);
+  const minX = Math.max(12, halfPadPct);
+  const maxX = Math.min(88, 100 - halfPadPct);
+  const highWords = fallingWords.filter((fw) => !fw.resolved && fw.yPx < 110);
+
+  let bestX = minX + Math.random() * Math.max(1, maxX - minX);
+  if (highWords.length === 0) return bestX;
+
+  let bestScore = -1;
+  for (let i = 0; i < 8; i += 1) {
+    const cand = minX + Math.random() * Math.max(1, maxX - minX);
+    const minDist = highWords.reduce((m, fw) => Math.min(m, Math.abs(cand - fw.xPct)), 100);
+    if (minDist > bestScore) {
+      bestScore = minDist;
+      bestX = cand;
+    }
+  }
+  return bestX;
+}
+
+function spawnFallingWord(forcedSpec = null) {
+  if (currentLevel !== 0 || phase !== 'AWAITING_ANSWER' || isLevel0Paused) return null;
+  if (roundResults.length >= TOTAL_ROUNDS) return null;
+  if (getActiveFallingWordCount() >= LEVEL0_MAX_ACTIVE_WORDS) return null;
+
+  const spec = forcedSpec || pickNextLevel0Word();
+  if (spec.isPronoun && getActivePronounCount() >= LEVEL0_MAX_ACTIVE_PRONOUNS) {
+    return null;
+  }
+  const { word, isPronoun } = spec;
+  const { width, height } = getFallingFieldMetrics();
+
+  const estWidthPx = Math.max(76, word.length * 14 + 38);
+  const estHeightPx = 42;
+  const baseXPct = pickBestSpawnXPct(estWidthPx, width);
+  const swayAmpPct = 3.5 + Math.random() * 5; // gentle snowflake sway
+  const swayFreq = 1.0 + Math.random() * 1.0;
+  const swayPhase = Math.random() * Math.PI * 2;
+  const driftPctPerSec = (Math.random() - 0.5) * 2.4;
+  const speedPxPerSec = Math.max(18, (height - 42) / LEVEL0_FALL_DURATION_SEC);
+
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.className = 'falling-word';
+  el.textContent = word;
+  el.setAttribute('aria-label', word);
+
+  const fw = {
+    id: nextFallingWordId++,
+    word,
+    key: word.toLowerCase(),
+    isPronoun,
+    baseXPct,
+    xPct: baseXPct,
+    swayAmpPct,
+    swayFreq,
+    swayPhase,
+    driftPctPerSec,
+    bumpVxPctPerSec: 0,
+    bumpVyPxPerSec: 0,
+    widthPx: estWidthPx,
+    heightPx: estHeightPx,
+    yPx: 4,
+    speedPxPerSec,
+    ageSec: 0,
+    resolved: false,
+    el
+  };
+
+  el.style.left = `${fw.xPct.toFixed(2)}%`;
+  el.style.transform = `translate(-50%, ${fw.yPx.toFixed(1)}px)`;
+  el.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    handleFallingWordTap(fw.id);
+  });
+  el.onclick = () => handleFallingWordTap(fw.id);
+
+  if (fallingWordsLayerEl) {
+    fallingWordsLayerEl.appendChild(el);
+  }
+  if (el.offsetWidth > 20) fw.widthPx = el.offsetWidth;
+  if (el.offsetHeight > 20) fw.heightPx = el.offsetHeight;
+  fallingWords.push(fw);
+  updateSidePronounHighlights();
+  return fw;
+}
+
+function removeFallingWord(fw, delayMs = 260) {
+  setTimeout(() => {
+    if (fw.el && typeof fw.el.remove === 'function') {
+      fw.el.remove();
+    }
+    fallingWords = fallingWords.filter((item) => item.id !== fw.id);
+  }, delayMs);
+}
+
+function recordLevel0Outcome(word, isPronoun, isCorrect, outcomeType) {
+  if (currentLevel !== 0 || phase !== 'AWAITING_ANSWER') return;
+  if (roundResults.length >= TOTAL_ROUNDS) return;
+
+  roundResults.push(isCorrect);
+  roundLogs.push({
+    round: roundResults.length,
+    level: 0,
+    word,
+    isPronoun,
+    isCorrect,
+    outcomeType // 'caught' | 'missed-floor' | 'wrong-word'
+  });
+
+  if (roundBadgeEl) {
+    roundBadgeEl.textContent = `${roundResults.length} / ${TOTAL_ROUNDS}`;
+  }
+  updateScoreboardUI();
+
+  if (roundResults.length >= TOTAL_ROUNDS) {
+    stopLevel0Loop();
+    // Freeze any remaining falling chips and remove them cleanly
+    fallingWords.forEach((item) => {
+      if (!item.resolved) {
+        item.resolved = true;
+        if (item.el && typeof item.el.remove === 'function') item.el.remove();
+      }
+    });
+    fallingWords = [];
+    updateSidePronounHighlights();
+    setTimeout(() => {
+      if (currentLevel === 0 && phase === 'AWAITING_ANSWER') {
+        endGame();
+      }
+    }, 380);
+  }
+}
+
+function handleFallingWordTap(wordId) {
+  if (currentLevel !== 0 || phase !== 'AWAITING_ANSWER' || isLevel0Paused) return;
+  const fw = fallingWords.find((item) => item.id === wordId);
+  if (!fw || fw.resolved) return;
+
+  fw.resolved = true;
+  updateSidePronounHighlights();
+
+  if (fw.isPronoun) {
+    if (fw.el) {
+      fw.el.classList.add('falling-word--correct');
+      fw.el.style.opacity = '0';
+      fw.el.style.transform = `translate(-50%, ${fw.yPx.toFixed(1)}px) scale(1.18)`;
+    }
+    showEmojiFeedback(true);
+    removeFallingWord(fw, 260);
+    recordLevel0Outcome(fw.word, true, true, 'caught');
+  } else {
+    if (fw.el) {
+      fw.el.classList.add('falling-word--wrong');
+      fw.el.style.opacity = '0';
+    }
+    if (level0InstructionEl) {
+      level0InstructionEl.className = 'text-sm md:text-base font-normal text-rose-300 mb-1.5 text-center select-none min-h-[26px] flex items-center justify-center shrink-0';
+      level0InstructionEl.textContent = `"${fw.word}" is not a pronoun!`;
+      if (level0ReviewTimer) clearTimeout(level0ReviewTimer);
+      level0ReviewTimer = setTimeout(() => {
+        if (currentLevel === 0 && phase === 'AWAITING_ANSWER' && level0InstructionEl) {
+          level0InstructionEl.className = 'is-instruction text-sm md:text-base font-light text-indigo-200 opacity-50 mb-1.5 text-center select-none min-h-[26px] flex items-center justify-center shrink-0';
+          level0InstructionEl.textContent = 'Tap only the pronouns before they reach the floor';
+        }
+      }, 1100);
+    }
+    showEmojiFeedback(false);
+    removeFallingWord(fw, 320);
+    recordLevel0Outcome(fw.word, false, false, 'wrong-word');
+  }
+}
+
+function updateWordHorizontalPos(fw, width) {
+  const halfPadPct = Math.min(20, ((fw.widthPx / 2 + 8) / width) * 100);
+  const minX = Math.max(10, halfPadPct);
+  const maxX = Math.min(90, 100 - halfPadPct);
+
+  if (fw.baseXPct < minX) {
+    fw.baseXPct = minX;
+    fw.driftPctPerSec = Math.abs(fw.driftPctPerSec);
+    fw.bumpVxPctPerSec = Math.abs(fw.bumpVxPctPerSec);
+  } else if (fw.baseXPct > maxX) {
+    fw.baseXPct = maxX;
+    fw.driftPctPerSec = -Math.abs(fw.driftPctPerSec);
+    fw.bumpVxPctPerSec = -Math.abs(fw.bumpVxPctPerSec);
+  }
+
+  const sway = Math.sin(fw.ageSec * fw.swayFreq + fw.swayPhase) * fw.swayAmpPct;
+  fw.xPct = Math.max(minX, Math.min(maxX, fw.baseXPct + sway));
+}
+
+function resolveFallingWordCollisions(width) {
+  const active = fallingWords.filter((fw) => !fw.resolved);
+  for (let pass = 0; pass < 2; pass += 1) {
+    for (let i = 0; i < active.length; i += 1) {
+      for (let j = i + 1; j < active.length; j += 1) {
+        const a = active[i];
+        const b = active[j];
+
+        const ax = (a.xPct / 100) * width;
+        const ay = a.yPx + a.heightPx / 2;
+        const bx = (b.xPct / 100) * width;
+        const by = b.yPx + b.heightPx / 2;
+
+        const minDx = (a.widthPx + b.widthPx) / 2 + 10;
+        const minDy = (a.heightPx + b.heightPx) / 2 + 8;
+        const dx = bx - ax;
+        const dy = by - ay;
+
+        if (Math.abs(dx) < minDx && Math.abs(dy) < minDy) {
+          const overlapX = minDx - Math.abs(dx);
+          const overlapY = minDy - Math.abs(dy);
+          const dirX = dx !== 0 ? Math.sign(dx) : (a.id < b.id ? 1 : -1);
+          const dirY = dy !== 0 ? Math.sign(dy) : (a.id < b.id ? 1 : -1);
+
+          if (overlapX <= overlapY * 1.4) {
+            const sepPct = ((overlapX * 0.56) / width) * 100;
+            a.baseXPct -= dirX * sepPct;
+            b.baseXPct += dirX * sepPct;
+            a.bumpVxPctPerSec = -dirX * 16;
+            b.bumpVxPctPerSec = dirX * 16;
+            a.driftPctPerSec = -dirX * Math.max(1.1, Math.abs(a.driftPctPerSec));
+            b.driftPctPerSec = dirX * Math.max(1.1, Math.abs(b.driftPctPerSec));
+          } else {
+            a.yPx = Math.max(4, a.yPx - dirY * overlapY * 0.55);
+            b.yPx = Math.max(4, b.yPx + dirY * overlapY * 0.55);
+            a.bumpVyPxPerSec = -dirY * 18;
+            b.bumpVyPxPerSec = dirY * 18;
+            const nudgePct = Math.max(1.5, ((overlapX * 0.25) / width) * 100);
+            a.baseXPct -= dirX * nudgePct;
+            b.baseXPct += dirX * nudgePct;
+            a.bumpVxPctPerSec = -dirX * 12;
+            b.bumpVxPctPerSec = dirX * 12;
+          }
+
+          updateWordHorizontalPos(a, width);
+          updateWordHorizontalPos(b, width);
+        }
+      }
+    }
+  }
+}
+
+function stepLevel0Frame(dtSec) {
+  if (currentLevel !== 0 || phase !== 'AWAITING_ANSWER' || isLevel0Paused) return;
+  const { width, height } = getFallingFieldMetrics();
+  const floorY = Math.max(120, height - 42);
+
+  for (const fw of fallingWords) {
+    if (fw.resolved) continue;
+    if (fw.el) {
+      if (fw.el.offsetWidth > 20) fw.widthPx = fw.el.offsetWidth;
+      if (fw.el.offsetHeight > 20) fw.heightPx = fw.el.offsetHeight;
+    }
+
+    fw.ageSec += dtSec;
+    fw.yPx = Math.max(4, fw.yPx + (fw.speedPxPerSec + fw.bumpVyPxPerSec) * dtSec);
+    fw.baseXPct += (fw.driftPctPerSec + fw.bumpVxPctPerSec) * dtSec;
+    fw.bumpVxPctPerSec *= Math.exp(-3.6 * dtSec);
+    fw.bumpVyPxPerSec *= Math.exp(-4.5 * dtSec);
+    updateWordHorizontalPos(fw, width);
+  }
+
+  resolveFallingWordCollisions(width);
+
+  for (const fw of [...fallingWords]) {
+    if (fw.resolved) continue;
+
+    if (fw.el) {
+      fw.el.style.left = `${fw.xPct.toFixed(2)}%`;
+      fw.el.style.transform = `translate(-50%, ${fw.yPx.toFixed(1)}px)`;
+    }
+
+    if (fw.yPx >= floorY) {
+      fw.resolved = true;
+      updateSidePronounHighlights();
+
+      if (fw.isPronoun) {
+        if (fw.el) {
+          fw.el.classList.add('falling-word--wrong');
+          fw.el.style.opacity = '0';
+        }
+        showEmojiFeedback(false);
+        removeFallingWord(fw, 320);
+        recordLevel0Outcome(fw.word, true, false, 'missed-floor');
+      } else {
+        // Fry 100 distractor safely reaches floor and disappears
+        if (fw.el) {
+          fw.el.style.transition = 'opacity 0.28s ease';
+          fw.el.style.opacity = '0';
+        }
+        removeFallingWord(fw, 280);
+      }
+    }
+  }
+}
+
+function scheduleNextLevel0Spawn() {
+  if (currentLevel !== 0 || phase !== 'AWAITING_ANSWER' || isLevel0Paused) return;
+  level0SpawnTimer = setTimeout(() => {
+    level0SpawnTimer = null;
+    if (currentLevel !== 0 || phase !== 'AWAITING_ANSWER' || isLevel0Paused) return;
+    if (roundResults.length < TOTAL_ROUNDS) {
+      spawnFallingWord();
+      scheduleNextLevel0Spawn();
+    }
+  }, LEVEL0_SPAWN_INTERVAL_MS);
+}
+
+function runLevel0AnimationLoop(ts) {
+  if (currentLevel !== 0 || phase !== 'AWAITING_ANSWER' || isLevel0Paused) {
+    level0RafId = null;
+    return;
+  }
+  if (!level0LastFrameTs) level0LastFrameTs = ts;
+  const dtSec = Math.min(0.1, Math.max(0.001, (ts - level0LastFrameTs) / 1000));
+  level0LastFrameTs = ts;
+
+  stepLevel0Frame(dtSec);
+
+  if (currentLevel === 0 && phase === 'AWAITING_ANSWER' && !isLevel0Paused && typeof requestAnimationFrame === 'function') {
+    level0RafId = requestAnimationFrame(runLevel0AnimationLoop);
+  } else {
+    level0RafId = null;
+  }
+}
+
+function startLevel0() {
+  stopLevel0Loop();
+  isLevel0Paused = false;
+  pausedBySettings = false;
+  updatePauseUI();
+  clearFallingWords();
+  buildLevel0SpawnSchedule();
+  renderSidePronounBanks();
+
+  if (roundBadgeEl) {
+    roundBadgeEl.textContent = `0 / ${TOTAL_ROUNDS}`;
+  }
+  if (level0InstructionEl) {
+    level0InstructionEl.className = 'is-instruction text-sm md:text-base font-light text-indigo-200 opacity-50 mb-1.5 text-center select-none min-h-[26px] flex items-center justify-center shrink-0';
+    level0InstructionEl.textContent = 'Tap only the pronouns before they reach the floor';
+  }
+
+  // Start first falling word shortly after game begins, then spawn one by one slowly
+  spawnFallingWord();
+  scheduleNextLevel0Spawn();
+  if (typeof requestAnimationFrame === 'function') {
+    level0LastFrameTs = 0;
+    level0RafId = requestAnimationFrame(runLevel0AnimationLoop);
+  }
+}
+
+// ================= LEVEL 1: Picture + Sentence Pronoun Tap =================
 // Split sentence into word tokens preserving leading/trailing punctuation
 function tokenizeSentence(sentence) {
   return sentence.trim().split(/\s+/).map((raw, idx) => {
@@ -140,15 +739,6 @@ function tokenizeSentence(sentence) {
     const isPronoun = PRONOUN_WORDS.has(word.toLowerCase());
     return { idx, leadingPunct, word, trailingPunct, isPronoun };
   });
-}
-
-function shuffleArray(arr) {
-  const copy = [...arr];
-  for (let i = copy.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
 }
 
 function buildRounds() {
@@ -177,7 +767,7 @@ function hideNextOverlay() {
 }
 
 function showNextOverlay() {
-  if (phase === 'GAME_OVER' || phase === 'REVIEW') return;
+  if (currentLevel !== 1 || phase === 'GAME_OVER' || phase === 'REVIEW') return;
   phase = 'AWAITING_NEXT';
   updateControlsUI();
 
@@ -195,13 +785,21 @@ function showNextOverlay() {
 }
 
 function startGame() {
+  stopLevel0Loop();
+  clearFallingWords();
+  if (level0ReviewTimer) {
+    clearTimeout(level0ReviewTimer);
+    level0ReviewTimer = null;
+  }
+
   const existingModal = document.getElementById('game-over-modal');
   if (existingModal) existingModal.remove();
   const existingReviewBar = document.getElementById('review-bar');
   if (existingReviewBar) existingReviewBar.remove();
 
   hideNextOverlay();
-  rounds = buildRounds();
+  isLevel0Paused = false;
+  pausedBySettings = false;
   currentRoundIdx = 0;
   roundResults = [];
   roundLogs = [];
@@ -209,9 +807,17 @@ function startGame() {
   reviewIndex = 0;
   phase = 'AWAITING_ANSWER';
 
-  renderRound(true);
+  updateLevelButtonsUI();
+  updatePauseUI();
   updateScoreboardUI();
   updateControlsUI();
+
+  if (currentLevel === 0) {
+    startLevel0();
+  } else {
+    rounds = buildRounds();
+    renderRound(true);
+  }
 }
 
 function renderSentenceTokens(tokens, options = {}) {
@@ -301,7 +907,7 @@ function renderRound(animate = true) {
 }
 
 function toggleWord(wordIdx) {
-  if (phase !== 'AWAITING_ANSWER') return;
+  if (currentLevel !== 1 || phase !== 'AWAITING_ANSWER') return;
   if (selectedIndices.has(wordIdx)) {
     selectedIndices.delete(wordIdx);
   } else {
@@ -314,7 +920,7 @@ function toggleWord(wordIdx) {
 }
 
 function clearSelection() {
-  if (phase !== 'AWAITING_ANSWER') return;
+  if (currentLevel !== 1 || phase !== 'AWAITING_ANSWER') return;
   selectedIndices = new Set();
   const round = rounds[currentRoundIdx];
   if (round) {
@@ -338,7 +944,7 @@ function nudgeSelectionRequired() {
 }
 
 function submitAnswer() {
-  if (phase !== 'AWAITING_ANSWER') return;
+  if (currentLevel !== 1 || phase !== 'AWAITING_ANSWER') return;
   const round = rounds[currentRoundIdx];
   if (!round) return;
 
@@ -358,6 +964,7 @@ function submitAnswer() {
 
   roundLogs.push({
     round: currentRoundIdx + 1,
+    level: 1,
     image: round.image,
     sentence: round.sentence,
     tokens: round.tokens,
@@ -382,7 +989,7 @@ function submitAnswer() {
 }
 
 function advanceRound() {
-  if (phase !== 'AWAITING_NEXT') return;
+  if (currentLevel !== 1 || phase !== 'AWAITING_NEXT') return;
   hideNextOverlay();
 
   if (currentRoundIdx >= TOTAL_ROUNDS - 1) {
@@ -398,11 +1005,11 @@ function advanceRound() {
 }
 
 function updateControlsUI() {
-  const canEdit = phase === 'AWAITING_ANSWER';
+  const canEdit = currentLevel === 1 && phase === 'AWAITING_ANSWER';
   if (btnClearEl) btnClearEl.disabled = !canEdit;
   if (btnSubmitEl) btnSubmitEl.disabled = !canEdit;
 
-  if (feedbackLineEl && phase === 'AWAITING_ANSWER') {
+  if (feedbackLineEl && currentLevel === 1 && phase === 'AWAITING_ANSWER') {
     feedbackLineEl.className = 'is-instruction text-sm md:text-base font-light text-indigo-200 opacity-50 mb-1 text-center select-none min-h-[26px] flex items-center justify-center shrink-0';
     feedbackLineEl.textContent = 'Tap all the pronouns in the sentence, then tap Submit';
   }
@@ -433,7 +1040,7 @@ function updateScoreboardUI() {
       }
     } else {
       marker.innerText = '⚪';
-      marker.style.opacity = (i === currentRoundIdx && phase !== 'GAME_OVER' && phase !== 'REVIEW') ? '0.75' : '0.3';
+      marker.style.opacity = (i === roundResults.length && phase !== 'GAME_OVER' && phase !== 'REVIEW') ? '0.75' : '0.3';
     }
     scoreboardEl.appendChild(marker);
   }
@@ -457,13 +1064,18 @@ function showEmojiFeedback(isCorrect) {
   }, 2000);
 }
 
-// Review Mode
+// Review Mode (supports both Level 0 falling events & Level 1 sentences)
 function enterReviewMode(startIdx = 0) {
   if (!roundLogs.length) return;
+  stopLevel0Loop();
+  clearFallingWords();
   const existingModal = document.getElementById('game-over-modal');
   if (existingModal) existingModal.remove();
   hideNextOverlay();
+  isLevel0Paused = false;
+  pausedBySettings = false;
   phase = 'REVIEW';
+  updatePauseUI();
   reviewIndex = Math.max(0, Math.min(startIdx, roundLogs.length - 1));
   updateControlsUI();
   renderReviewRound(reviewIndex);
@@ -481,31 +1093,50 @@ function renderReviewRound(idx) {
   reviewIndex = idx;
   currentRoundIdx = idx;
 
-  if (sceneImageEl) {
-    sceneImageEl.src = entry.image;
-    sceneImageEl.alt = entry.sentence;
-  }
-  if (roundBadgeEl) {
-    roundBadgeEl.textContent = `Round ${entry.round} of ${TOTAL_ROUNDS}`;
-  }
-  if (imageCardEl) {
-    imageCardEl.classList.remove('card-enter');
-  }
-  if (sentenceCardEl) {
-    sentenceCardEl.classList.remove('sentence-shake', 'card-enter');
-  }
+  if (entry.level === 0) {
+    if (roundBadgeEl) roundBadgeEl.textContent = `Word ${entry.round} of ${TOTAL_ROUNDS}`;
+    if (fallingWordsLayerEl) {
+      fallingWordsLayerEl.innerHTML = '';
+      const previewWord = document.createElement('div');
+      previewWord.className = `falling-word ${entry.isCorrect ? 'falling-word--correct' : 'falling-word--wrong'}`;
+      previewWord.style.left = '50%';
+      previewWord.style.top = '45%';
+      previewWord.style.transform = 'translate(-50%, -50%) scale(1.25)';
+      previewWord.textContent = entry.word;
+      fallingWordsLayerEl.appendChild(previewWord);
+    }
+    if (level0InstructionEl) {
+      level0InstructionEl.className = 'mb-1.5 text-center select-none min-h-[26px] flex items-center justify-center shrink-0';
+      const detail = entry.outcomeType === 'caught'
+        ? `✓ Tapped pronoun "${entry.word}" before it reached the floor`
+        : entry.outcomeType === 'missed-floor'
+          ? `✗ Pronoun "${entry.word}" reached the floor`
+          : `✗ "${entry.word}" is not a pronoun`;
+      level0InstructionEl.innerHTML = `<span class="feedback-pill ${entry.isCorrect ? 'feedback-pill--correct' : 'feedback-pill--wrong'}">${detail}</span>`;
+    }
+  } else {
+    if (sceneImageEl) {
+      sceneImageEl.src = entry.image;
+      sceneImageEl.alt = entry.sentence;
+    }
+    if (roundBadgeEl) {
+      roundBadgeEl.textContent = `Round ${entry.round} of ${TOTAL_ROUNDS}`;
+    }
+    if (imageCardEl) imageCardEl.classList.remove('card-enter');
+    if (sentenceCardEl) sentenceCardEl.classList.remove('sentence-shake', 'card-enter');
 
-  renderSentenceTokens(entry.tokens, {
-    interactive: false,
-    selectedSet: new Set(entry.selectedIndices),
-    revealResult: true
-  });
+    renderSentenceTokens(entry.tokens, {
+      interactive: false,
+      selectedSet: new Set(entry.selectedIndices),
+      revealResult: true
+    });
 
-  if (feedbackLineEl) {
-    feedbackLineEl.className = 'mb-1 text-center select-none min-h-[26px] flex items-center justify-center shrink-0';
-    feedbackLineEl.innerHTML = entry.isCorrect
-      ? `<span class="feedback-pill feedback-pill--correct">✓ ${entry.expectedWords.join(', ')}</span>`
-      : `<span class="feedback-pill feedback-pill--wrong">✗ Pronouns: ${entry.expectedWords.join(', ')}</span>`;
+    if (feedbackLineEl) {
+      feedbackLineEl.className = 'mb-1 text-center select-none min-h-[26px] flex items-center justify-center shrink-0';
+      feedbackLineEl.innerHTML = entry.isCorrect
+        ? `<span class="feedback-pill feedback-pill--correct">✓ ${entry.expectedWords.join(', ')}</span>`
+        : `<span class="feedback-pill feedback-pill--wrong">✗ Pronouns: ${entry.expectedWords.join(', ')}</span>`;
+    }
   }
 
   let reviewBar = document.getElementById('review-bar');
@@ -516,17 +1147,25 @@ function renderReviewRound(idx) {
     document.body.appendChild(reviewBar);
   }
 
-  const tappedLabel = entry.selectedWords.length ? entry.selectedWords.join(', ') : '—';
   const ansColor = entry.isCorrect ? 'text-emerald-300' : 'text-rose-300';
-  reviewBar.innerHTML = `
-    <button type="button" onclick="renderReviewRound(${idx - 1})" ${idx <= 0 ? 'disabled' : ''}
-      class="px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-xs md:text-sm font-black text-white cursor-pointer">⬅️</button>
-    <div class="px-2 text-xs md:text-sm font-bold text-slate-200 text-center">
+  let summaryHtml = '';
+  if (entry.level === 0) {
+    const desc = entry.outcomeType === 'caught' ? 'Tapped ✅' : (entry.outcomeType === 'missed-floor' ? 'Hit floor ❌' : 'Wrong word ❌');
+    summaryHtml = `<span class="text-indigo-300 font-black">#${entry.round}:</span> <span class="${ansColor}"><b>${entry.word}</b> (${desc})</span>`;
+  } else {
+    const tappedLabel = entry.selectedWords.length ? entry.selectedWords.join(', ') : '—';
+    summaryHtml = `
       <span class="text-indigo-300 font-black">R${entry.round}:</span>
       <span class="${ansColor}">Tapped: <b>${tappedLabel}</b></span>
       <span class="text-slate-400 mx-1">•</span>
       <span class="text-emerald-300">Pronouns: <b>${entry.expectedWords.join(', ')}</b></span>
-    </div>
+    `;
+  }
+
+  reviewBar.innerHTML = `
+    <button type="button" onclick="renderReviewRound(${idx - 1})" ${idx <= 0 ? 'disabled' : ''}
+      class="px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-xs md:text-sm font-black text-white cursor-pointer">⬅️</button>
+    <div class="px-2 text-xs md:text-sm font-bold text-slate-200 text-center">${summaryHtml}</div>
     <button type="button" onclick="renderReviewRound(${idx + 1})" ${idx >= roundLogs.length - 1 ? 'disabled' : ''}
       class="px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-xs md:text-sm font-black text-white cursor-pointer">➡️</button>
     <button type="button" onclick="exitReviewMode()"
@@ -536,7 +1175,7 @@ function renderReviewRound(idx) {
   updateScoreboardUI();
 }
 
-// Centered Score Card Modal with Close Button
+// Centered Score Card Modal with Close Button (No next-level button)
 function closeScoreCardModal() {
   const existing = document.getElementById('game-over-modal');
   if (existing) existing.remove();
@@ -544,10 +1183,14 @@ function closeScoreCardModal() {
 window.closeScoreCardModal = closeScoreCardModal;
 
 function endGame() {
+  stopLevel0Loop();
   const existingReviewBar = document.getElementById('review-bar');
   if (existingReviewBar) existingReviewBar.remove();
   hideNextOverlay();
+  isLevel0Paused = false;
+  pausedBySettings = false;
   phase = 'GAME_OVER';
+  updatePauseUI();
   updateControlsUI();
 
   const existing = document.getElementById('game-over-modal');
@@ -555,6 +1198,14 @@ function endGame() {
 
   const score = roundResults.filter(Boolean).length;
   const title = score >= 8 ? '🎉 Amazing Job!' : '🎉 All Done!';
+
+  let detailHtml = '';
+  if (currentLevel === 0) {
+    const caught = roundLogs.filter((l) => l.outcomeType === 'caught').length;
+    const missed = roundLogs.filter((l) => l.outcomeType === 'missed-floor').length;
+    const wrongWords = roundLogs.filter((l) => l.outcomeType === 'wrong-word').length;
+    detailHtml = `<div class="text-xs md:text-sm text-indigo-200 font-bold bg-slate-900/70 border border-slate-700 rounded-2xl py-2 px-3 mb-5">✅ Caught: ${caught} &nbsp;•&nbsp; ⬇️ Missed: ${missed} &nbsp;•&nbsp; ❌ Wrong: ${wrongWords}</div>`;
+  }
 
   const modal = document.createElement('div');
   modal.id = 'game-over-modal';
@@ -565,7 +1216,8 @@ function endGame() {
       <button type="button" onclick="closeScoreCardModal()" aria-label="Close score card" title="Close"
         class="absolute top-3.5 right-3.5 w-9 h-9 rounded-full bg-slate-700/80 hover:bg-slate-600 active:scale-95 text-slate-300 hover:text-white flex items-center justify-center text-lg font-black transition-all cursor-pointer">✕</button>
       <div class="text-3xl md:text-4xl font-black text-white mb-2 pr-8">${title}</div>
-      <div class="text-2xl md:text-3xl text-emerald-400 font-extrabold mb-6">Score: ${score} / ${TOTAL_ROUNDS}</div>
+      <div class="text-2xl md:text-3xl text-emerald-400 font-extrabold mb-4">Score: ${score} / ${TOTAL_ROUNDS}</div>
+      ${detailHtml}
       <div class="flex flex-col gap-3">
         <button type="button" onclick="enterReviewMode(0)" class="w-full min-h-[52px] py-3.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer flex items-center justify-center">Review 🔍</button>
         <button type="button" onclick="startGame()" class="w-full min-h-[52px] py-3.5 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer flex items-center justify-center">Play Again 🔄</button>
@@ -578,9 +1230,19 @@ function endGame() {
   updateScoreboardUI();
 }
 
+if (settingsModalEl) {
+  settingsModalEl.addEventListener('click', (e) => {
+    if (e.target === settingsModalEl) closeSettingsModal();
+  });
+}
+
 // Keyboard shortcuts
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' || e.key === 'ArrowRight') {
+  if (settingsModalEl && !settingsModalEl.classList.contains('hidden')) {
+    if (e.key === 'Escape') closeSettingsModal();
+    return;
+  }
+  if (currentLevel === 1 && (e.key === 'Enter' || e.key === 'ArrowRight')) {
     if (phase === 'AWAITING_ANSWER') submitAnswer();
     else if (phase === 'AWAITING_NEXT') advanceRound();
   }
@@ -594,8 +1256,13 @@ window.advanceRound = advanceRound;
 window.enterReviewMode = enterReviewMode;
 window.exitReviewMode = exitReviewMode;
 window.renderReviewRound = renderReviewRound;
+window.openSettingsModal = openSettingsModal;
+window.closeSettingsModal = closeSettingsModal;
+window.selectLevel0Difficulty = selectLevel0Difficulty;
+window.saveAndApplySettings = saveAndApplySettings;
 
 // Initialize on load
 window.onload = () => {
+  loadSettings();
   startGame();
 };

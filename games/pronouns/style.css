@@ -1,5 +1,129 @@
 /* Pronouns Game — Harmonized with AdaEduGames Design System */
 
+/* Settings Pill States */
+.setting-pill {
+  background-color: rgba(30, 41, 59, 0.7);
+  border-color: rgba(71, 85, 105, 0.5);
+  color: #94a3b8;
+}
+
+.setting-pill:hover {
+  background-color: rgba(51, 65, 85, 0.8);
+  border-color: rgba(99, 102, 241, 0.5);
+  color: #e2e8f0;
+}
+
+.setting-pill-active {
+  background-color: rgba(79, 70, 229, 0.25) !important;
+  border-color: #818cf8 !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 16px rgba(99, 102, 241, 0.45);
+}
+
+/* Instruction Text (Non-bold light weight, 50% transparent) */
+#feedback-line.is-instruction,
+#level0-instruction.is-instruction {
+  font-weight: 300;
+  opacity: 0.5;
+}
+
+/* ================= LEVEL 0: Falling Snowflake Words & Side Banks ================= */
+.pronoun-bank {
+  width: clamp(92px, 13vw, 138px);
+}
+
+.pronoun-bank-item {
+  width: 100%;
+  text-align: center;
+  padding: 0.35rem 0.5rem;
+  border-radius: 0.9rem;
+  border: 2px solid rgba(100, 116, 139, 0.55);
+  background: rgba(15, 23, 42, 0.72);
+  color: #e2e8f0;
+  font-family: 'Andika', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: clamp(0.95rem, 1.9vw, 1.25rem);
+  font-weight: 400;
+  line-height: 1.2;
+  transition: transform 0.18s ease, border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+@keyframes orangeBlink {
+  0%, 100% {
+    border-color: #f97316;
+    background-color: rgba(249, 115, 22, 0.3);
+    color: #fff7ed;
+    box-shadow: 0 0 18px rgba(249, 115, 22, 0.78);
+    transform: scale(1.06);
+  }
+  50% {
+    border-color: rgba(249, 115, 22, 0.35);
+    background-color: rgba(249, 115, 22, 0.1);
+    color: #fed7aa;
+    box-shadow: 0 0 6px rgba(249, 115, 22, 0.25);
+    transform: scale(1);
+  }
+}
+
+.pronoun-bank-item--blinking {
+  animation: orangeBlink 0.75s ease-in-out infinite;
+}
+
+.falling-field {
+  background: radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.08), rgba(15, 23, 42, 0.72) 70%);
+}
+
+.falling-floor {
+  background: linear-gradient(90deg, rgba(99, 102, 241, 0.35), rgba(56, 189, 248, 0.75), rgba(99, 102, 241, 0.35));
+  box-shadow: 0 0 16px rgba(56, 189, 248, 0.45);
+}
+
+.falling-word {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: translate(-50%, 0);
+  padding: 0.42rem 1.05rem;
+  border-radius: 9999px;
+  border: 2px solid rgba(129, 140, 248, 0.72);
+  background: rgba(30, 41, 59, 0.94);
+  color: #f8fafc;
+  font-family: 'Andika', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: clamp(1.15rem, 2.5vw, 1.65rem);
+  font-weight: 400;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.48), 0 0 12px rgba(99, 102, 241, 0.25);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  z-index: 15;
+  will-change: transform;
+}
+
+.falling-word:hover {
+  border-color: #a5b4fc;
+}
+
+.falling-word--correct {
+  background: rgba(16, 185, 129, 0.92) !important;
+  border-color: #6ee7b7 !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 24px rgba(16, 185, 129, 0.75) !important;
+  pointer-events: none;
+  transition: opacity 0.28s ease, transform 0.28s ease;
+}
+
+.falling-word--wrong {
+  background: rgba(244, 63, 94, 0.92) !important;
+  border-color: #fda4af !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 24px rgba(244, 63, 94, 0.75) !important;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
+}
+
+/* ================= LEVEL 1: Picture & Sentence ================= */
 .scene-image-card {
   min-height: 150px;
   transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
@@ -100,12 +224,6 @@
   border: 2px dashed #fbbf24 !important;
   color: #fde68a !important;
   box-shadow: 0 0 12px rgba(245, 158, 11, 0.3);
-}
-
-/* Instruction Text (Non-bold light weight, 50% transparent) */
-#feedback-line.is-instruction {
-  font-weight: 300;
-  opacity: 0.5;
 }
 
 /* Feedback Pill */
