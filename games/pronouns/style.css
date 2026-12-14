@@ -27,7 +27,7 @@
   opacity: 0.5;
 }
 
-/* ================= LEVEL 0: Falling Snowflake Words & Side Banks ================= */
+/* ================= LEVEL 1: Falling Snowflake Words & Side Banks ================= */
 .pronoun-bank {
   width: clamp(92px, 13vw, 138px);
 }
@@ -123,7 +123,7 @@
   transition: opacity 0.35s ease;
 }
 
-/* ================= LEVEL 1: Picture & Sentence ================= */
+/* ================= LEVEL 2: Picture & Sentence ================= */
 .scene-image-card {
   min-height: 150px;
   transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;

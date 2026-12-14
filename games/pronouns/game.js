@@ -1,6 +1,6 @@
 // Pronouns Game — AdaEduGames
-// Level 0: Falling Snowflake Words (12 Pronouns + Fry 100 Distractors; Easy & Normal modes)
-// Level 1: Display scene illustration + sentence, child taps all pronoun(s) and submits (10 rounds)
+// Level 1: Falling Snowflake Words (12 Pronouns + Fry 100 Distractors; Easy & Normal modes)
+// Level 2: Display scene illustration + sentence, child taps all pronoun(s) and submits (10 rounds)
 
 const TOTAL_ROUNDS = 10;
 
@@ -60,7 +60,7 @@ const PRONOUN_SCENES = [
 ];
 
 // Game State
-let currentLevel = 0; // Default Level 0 (Falling Snowflake Words); Level 1 = Picture + Sentence
+let currentLevel = 1; // Default Level 1 (Falling Snowflake Words); Level 2 = Picture + Sentence
 let level0Difficulty = 'easy'; // 'easy' | 'normal'
 let pendingLevel0Difficulty = 'easy';
 
@@ -94,8 +94,8 @@ let level0ReviewTimer = null;
 const scoreboardEl = document.getElementById('scoreboard');
 const roundBadgeEl = document.getElementById('round-badge');
 const modePillEl = document.getElementById('mode-pill');
-const lvlBtn0El = document.getElementById('lvl-btn-0');
 const lvlBtn1El = document.getElementById('lvl-btn-1');
+const lvlBtn2El = document.getElementById('lvl-btn-2');
 const pauseBtnEl = document.getElementById('pause-btn');
 const settingsBtnEl = document.getElementById('settings-btn');
 const settingsModalEl = document.getElementById('settings-modal');
@@ -144,36 +144,36 @@ function updateLevelButtonsUI() {
   const activeClass = 'px-3 py-1 md:px-3.5 md:py-1.5 min-h-[34px] rounded-full text-xs md:text-sm font-extrabold transition-all cursor-pointer bg-indigo-600 text-white shadow-md flex items-center justify-center';
   const inactiveClass = 'px-3 py-1 md:px-3.5 md:py-1.5 min-h-[34px] rounded-full text-xs md:text-sm font-extrabold transition-all cursor-pointer text-slate-300 hover:text-white flex items-center justify-center';
 
-  if (lvlBtn0El) lvlBtn0El.className = currentLevel === 0 ? activeClass : inactiveClass;
   if (lvlBtn1El) lvlBtn1El.className = currentLevel === 1 ? activeClass : inactiveClass;
+  if (lvlBtn2El) lvlBtn2El.className = currentLevel === 2 ? activeClass : inactiveClass;
 
-  const isL0 = currentLevel === 0;
-  if (pauseBtnEl) pauseBtnEl.style.display = isL0 ? 'inline-flex' : 'none';
-  if (settingsBtnEl) settingsBtnEl.style.display = isL0 ? 'inline-flex' : 'none';
+  const isL1 = currentLevel === 1;
+  if (pauseBtnEl) pauseBtnEl.style.display = isL1 ? 'inline-flex' : 'none';
+  if (settingsBtnEl) settingsBtnEl.style.display = isL1 ? 'inline-flex' : 'none';
   if (modePillEl) {
-    modePillEl.style.display = isL0 ? '' : 'none';
+    modePillEl.style.display = isL1 ? '' : 'none';
     modePillEl.textContent = level0Difficulty === 'easy' ? 'Easy' : 'Normal';
   }
   if (level0StageEl) {
-    level0StageEl.classList.toggle('hidden', !isL0);
-    level0StageEl.style.display = isL0 ? 'flex' : 'none';
+    level0StageEl.classList.toggle('hidden', !isL1);
+    level0StageEl.style.display = isL1 ? 'flex' : 'none';
   }
   if (level1StageEl) {
-    level1StageEl.classList.toggle('hidden', isL0);
-    level1StageEl.style.display = isL0 ? 'none' : 'flex';
+    level1StageEl.classList.toggle('hidden', isL1);
+    level1StageEl.style.display = isL1 ? 'none' : 'flex';
   }
 }
 
 function switchLevel(lvl) {
   if (currentLevel === lvl) return;
-  currentLevel = lvl === 1 ? 1 : 0;
+  currentLevel = lvl === 2 ? 2 : 1;
   startGame();
 }
 window.switchLevel = switchLevel;
 
-// Settings Modal Handlers (Level 0 Easy / Normal)
+// Settings Modal Handlers (Level 1 Easy / Normal)
 function openSettingsModal() {
-  if (currentLevel !== 0) return;
+  if (currentLevel !== 1) return;
   if (phase === 'AWAITING_ANSWER' && !isLevel0Paused) {
     pausedBySettings = true;
     setLevel0Paused(true);
@@ -249,7 +249,7 @@ function clearFallingWords() {
 }
 
 function renderSidePronounBanks() {
-  const showBanks = currentLevel === 0 && level0Difficulty === 'easy';
+  const showBanks = currentLevel === 1 && level0Difficulty === 'easy';
   const fillBank = (el, words) => {
     if (!el) return;
     el.innerHTML = '';
@@ -269,7 +269,7 @@ function renderSidePronounBanks() {
 }
 
 function updateSidePronounHighlights() {
-  if (currentLevel !== 0 || level0Difficulty !== 'easy') return;
+  if (currentLevel !== 1 || level0Difficulty !== 'easy') return;
   const activeKeys = new Set(
     fallingWords.filter((fw) => !fw.resolved && fw.isPronoun).map((fw) => fw.key)
   );
@@ -316,12 +316,12 @@ function updatePauseUI() {
     pauseBtnEl.setAttribute('aria-pressed', isLevel0Paused ? 'true' : 'false');
     pauseBtnEl.setAttribute('aria-label', isLevel0Paused ? 'Resume game' : 'Pause game');
     pauseBtnEl.title = isLevel0Paused ? 'Resume game' : 'Pause game';
-    pauseBtnEl.disabled = currentLevel !== 0 || phase !== 'AWAITING_ANSWER';
+    pauseBtnEl.disabled = currentLevel !== 1 || phase !== 'AWAITING_ANSWER';
     pauseBtnEl.classList.toggle('border-amber-400', isLevel0Paused);
     pauseBtnEl.classList.toggle('text-amber-200', isLevel0Paused);
   }
   if (fallingPauseOverlayEl) {
-    const showOverlay = currentLevel === 0 && phase === 'AWAITING_ANSWER' && isLevel0Paused;
+    const showOverlay = currentLevel === 1 && phase === 'AWAITING_ANSWER' && isLevel0Paused;
     fallingPauseOverlayEl.classList.toggle('hidden', !showOverlay);
     fallingPauseOverlayEl.style.display = showOverlay ? 'flex' : 'none';
   }
@@ -331,7 +331,7 @@ function setLevel0Paused(paused) {
   isLevel0Paused = Boolean(paused);
   if (isLevel0Paused) {
     stopLevel0Loop();
-  } else if (currentLevel === 0 && phase === 'AWAITING_ANSWER') {
+  } else if (currentLevel === 1 && phase === 'AWAITING_ANSWER') {
     scheduleNextLevel0Spawn();
     if (typeof requestAnimationFrame === 'function' && level0RafId === null) {
       level0LastFrameTs = 0;
@@ -342,7 +342,7 @@ function setLevel0Paused(paused) {
 }
 
 function toggleLevel0Pause() {
-  if (currentLevel !== 0 || phase !== 'AWAITING_ANSWER') return;
+  if (currentLevel !== 1 || phase !== 'AWAITING_ANSWER') return;
   setLevel0Paused(!isLevel0Paused);
 }
 window.toggleLevel0Pause = toggleLevel0Pause;
@@ -394,7 +394,7 @@ function pickBestSpawnXPct(widthPx, fieldWidth) {
 }
 
 function spawnFallingWord(forcedSpec = null) {
-  if (currentLevel !== 0 || phase !== 'AWAITING_ANSWER' || isLevel0Paused) return null;
+  if (currentLevel !== 1 || phase !== 'AWAITING_ANSWER' || isLevel0Paused) return null;
   if (roundResults.length >= TOTAL_ROUNDS) return null;
   if (getActiveFallingWordCount() >= LEVEL0_MAX_ACTIVE_WORDS) return null;
 
@@ -471,13 +471,13 @@ function removeFallingWord(fw, delayMs = 260) {
 }
 
 function recordLevel0Outcome(word, isPronoun, isCorrect, outcomeType) {
-  if (currentLevel !== 0 || phase !== 'AWAITING_ANSWER') return;
+  if (currentLevel !== 1 || phase !== 'AWAITING_ANSWER') return;
   if (roundResults.length >= TOTAL_ROUNDS) return;
 
   roundResults.push(isCorrect);
   roundLogs.push({
     round: roundResults.length,
-    level: 0,
+    level: 1,
     word,
     isPronoun,
     isCorrect,
@@ -501,7 +501,7 @@ function recordLevel0Outcome(word, isPronoun, isCorrect, outcomeType) {
     fallingWords = [];
     updateSidePronounHighlights();
     setTimeout(() => {
-      if (currentLevel === 0 && phase === 'AWAITING_ANSWER') {
+      if (currentLevel === 1 && phase === 'AWAITING_ANSWER') {
         endGame();
       }
     }, 380);
@@ -509,7 +509,7 @@ function recordLevel0Outcome(word, isPronoun, isCorrect, outcomeType) {
 }
 
 function handleFallingWordTap(wordId) {
-  if (currentLevel !== 0 || phase !== 'AWAITING_ANSWER' || isLevel0Paused) return;
+  if (currentLevel !== 1 || phase !== 'AWAITING_ANSWER' || isLevel0Paused) return;
   const fw = fallingWords.find((item) => item.id === wordId);
   if (!fw || fw.resolved) return;
 
@@ -535,7 +535,7 @@ function handleFallingWordTap(wordId) {
       level0InstructionEl.textContent = `"${fw.word}" is not a pronoun!`;
       if (level0ReviewTimer) clearTimeout(level0ReviewTimer);
       level0ReviewTimer = setTimeout(() => {
-        if (currentLevel === 0 && phase === 'AWAITING_ANSWER' && level0InstructionEl) {
+        if (currentLevel === 1 && phase === 'AWAITING_ANSWER' && level0InstructionEl) {
           level0InstructionEl.className = 'is-instruction text-sm md:text-base font-light text-indigo-200 opacity-50 mb-1.5 text-center select-none min-h-[26px] flex items-center justify-center shrink-0';
           level0InstructionEl.textContent = 'Tap only the pronouns before they reach the floor';
         }
@@ -619,7 +619,7 @@ function resolveFallingWordCollisions(width) {
 }
 
 function stepLevel0Frame(dtSec) {
-  if (currentLevel !== 0 || phase !== 'AWAITING_ANSWER' || isLevel0Paused) return;
+  if (currentLevel !== 1 || phase !== 'AWAITING_ANSWER' || isLevel0Paused) return;
   const { width, height } = getFallingFieldMetrics();
   const floorY = Math.max(120, height - 42);
 
@@ -673,10 +673,10 @@ function stepLevel0Frame(dtSec) {
 }
 
 function scheduleNextLevel0Spawn() {
-  if (currentLevel !== 0 || phase !== 'AWAITING_ANSWER' || isLevel0Paused) return;
+  if (currentLevel !== 1 || phase !== 'AWAITING_ANSWER' || isLevel0Paused) return;
   level0SpawnTimer = setTimeout(() => {
     level0SpawnTimer = null;
-    if (currentLevel !== 0 || phase !== 'AWAITING_ANSWER' || isLevel0Paused) return;
+    if (currentLevel !== 1 || phase === 'AWAITING_ANSWER' || isLevel0Paused) return;
     if (roundResults.length < TOTAL_ROUNDS) {
       spawnFallingWord();
       scheduleNextLevel0Spawn();
@@ -685,7 +685,7 @@ function scheduleNextLevel0Spawn() {
 }
 
 function runLevel0AnimationLoop(ts) {
-  if (currentLevel !== 0 || phase !== 'AWAITING_ANSWER' || isLevel0Paused) {
+  if (currentLevel !== 1 || phase !== 'AWAITING_ANSWER' || isLevel0Paused) {
     level0RafId = null;
     return;
   }
@@ -695,7 +695,7 @@ function runLevel0AnimationLoop(ts) {
 
   stepLevel0Frame(dtSec);
 
-  if (currentLevel === 0 && phase === 'AWAITING_ANSWER' && !isLevel0Paused && typeof requestAnimationFrame === 'function') {
+  if (currentLevel === 1 && phase === 'AWAITING_ANSWER' && !isLevel0Paused && typeof requestAnimationFrame === 'function') {
     level0RafId = requestAnimationFrame(runLevel0AnimationLoop);
   } else {
     level0RafId = null;
@@ -767,7 +767,7 @@ function hideNextOverlay() {
 }
 
 function showNextOverlay() {
-  if (currentLevel !== 1 || phase === 'GAME_OVER' || phase === 'REVIEW') return;
+  if (currentLevel !== 2 || phase === 'GAME_OVER' || phase === 'REVIEW') return;
   phase = 'AWAITING_NEXT';
   updateControlsUI();
 
@@ -812,7 +812,7 @@ function startGame() {
   updateScoreboardUI();
   updateControlsUI();
 
-  if (currentLevel === 0) {
+  if (currentLevel === 1) {
     startLevel0();
   } else {
     rounds = buildRounds();
@@ -907,7 +907,7 @@ function renderRound(animate = true) {
 }
 
 function toggleWord(wordIdx) {
-  if (currentLevel !== 1 || phase !== 'AWAITING_ANSWER') return;
+  if (currentLevel !== 2 || phase !== 'AWAITING_ANSWER') return;
   if (selectedIndices.has(wordIdx)) {
     selectedIndices.delete(wordIdx);
   } else {
@@ -920,7 +920,7 @@ function toggleWord(wordIdx) {
 }
 
 function clearSelection() {
-  if (currentLevel !== 1 || phase !== 'AWAITING_ANSWER') return;
+  if (currentLevel !== 2 || phase !== 'AWAITING_ANSWER') return;
   selectedIndices = new Set();
   const round = rounds[currentRoundIdx];
   if (round) {
@@ -944,7 +944,7 @@ function nudgeSelectionRequired() {
 }
 
 function submitAnswer() {
-  if (currentLevel !== 1 || phase !== 'AWAITING_ANSWER') return;
+  if (currentLevel !== 2 || phase !== 'AWAITING_ANSWER') return;
   const round = rounds[currentRoundIdx];
   if (!round) return;
 
@@ -964,7 +964,7 @@ function submitAnswer() {
 
   roundLogs.push({
     round: currentRoundIdx + 1,
-    level: 1,
+    level: 2,
     image: round.image,
     sentence: round.sentence,
     tokens: round.tokens,
@@ -989,7 +989,7 @@ function submitAnswer() {
 }
 
 function advanceRound() {
-  if (currentLevel !== 1 || phase !== 'AWAITING_NEXT') return;
+  if (currentLevel !== 2 || phase !== 'AWAITING_NEXT') return;
   hideNextOverlay();
 
   if (currentRoundIdx >= TOTAL_ROUNDS - 1) {
@@ -1005,11 +1005,11 @@ function advanceRound() {
 }
 
 function updateControlsUI() {
-  const canEdit = currentLevel === 1 && phase === 'AWAITING_ANSWER';
+  const canEdit = currentLevel === 2 && phase === 'AWAITING_ANSWER';
   if (btnClearEl) btnClearEl.disabled = !canEdit;
   if (btnSubmitEl) btnSubmitEl.disabled = !canEdit;
 
-  if (feedbackLineEl && currentLevel === 1 && phase === 'AWAITING_ANSWER') {
+  if (feedbackLineEl && currentLevel === 2 && phase === 'AWAITING_ANSWER') {
     feedbackLineEl.className = 'is-instruction text-sm md:text-base font-light text-indigo-200 opacity-50 mb-1 text-center select-none min-h-[26px] flex items-center justify-center shrink-0';
     feedbackLineEl.textContent = 'Tap all the pronouns in the sentence, then tap Submit';
   }
@@ -1093,7 +1093,7 @@ function renderReviewRound(idx) {
   reviewIndex = idx;
   currentRoundIdx = idx;
 
-  if (entry.level === 0) {
+  if (entry.level === 1) {
     if (roundBadgeEl) roundBadgeEl.textContent = `Word ${entry.round} of ${TOTAL_ROUNDS}`;
     if (fallingWordsLayerEl) {
       fallingWordsLayerEl.innerHTML = '';
@@ -1149,7 +1149,7 @@ function renderReviewRound(idx) {
 
   const ansColor = entry.isCorrect ? 'text-emerald-300' : 'text-rose-300';
   let summaryHtml = '';
-  if (entry.level === 0) {
+  if (entry.level === 1) {
     const desc = entry.outcomeType === 'caught' ? 'Tapped ✅' : (entry.outcomeType === 'missed-floor' ? 'Hit floor ❌' : 'Wrong word ❌');
     summaryHtml = `<span class="text-indigo-300 font-black">#${entry.round}:</span> <span class="${ansColor}"><b>${entry.word}</b> (${desc})</span>`;
   } else {
@@ -1200,7 +1200,7 @@ function endGame() {
   const title = score >= 8 ? '🎉 Amazing Job!' : '🎉 All Done!';
 
   let detailHtml = '';
-  if (currentLevel === 0) {
+  if (currentLevel === 1) {
     const caught = roundLogs.filter((l) => l.outcomeType === 'caught').length;
     const missed = roundLogs.filter((l) => l.outcomeType === 'missed-floor').length;
     const wrongWords = roundLogs.filter((l) => l.outcomeType === 'wrong-word').length;
@@ -1242,7 +1242,7 @@ window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') closeSettingsModal();
     return;
   }
-  if (currentLevel === 1 && (e.key === 'Enter' || e.key === 'ArrowRight')) {
+  if (currentLevel === 2 && (e.key === 'Enter' || e.key === 'ArrowRight')) {
     if (phase === 'AWAITING_ANSWER') submitAnswer();
     else if (phase === 'AWAITING_NEXT') advanceRound();
   }
