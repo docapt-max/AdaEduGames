@@ -676,7 +676,7 @@ function scheduleNextLevel0Spawn() {
   if (currentLevel !== 1 || phase !== 'AWAITING_ANSWER' || isLevel0Paused) return;
   level0SpawnTimer = setTimeout(() => {
     level0SpawnTimer = null;
-    if (currentLevel !== 1 || phase === 'AWAITING_ANSWER' || isLevel0Paused) return;
+    if (currentLevel !== 1 || phase !== 'AWAITING_ANSWER' || isLevel0Paused) return;
     if (roundResults.length < TOTAL_ROUNDS) {
       spawnFallingWord();
       scheduleNextLevel0Spawn();
