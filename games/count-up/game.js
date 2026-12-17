@@ -2,14 +2,16 @@
 // Harmonized with Swap n Add & Greater or Lesser Design System
 
 const settings = {
-  digits: 1,         // 1 (0..10), 2 (10..100), 3 (100..1000)
+  digits: 1,         // 1 (0..10), 2 (0..100), 3 (0..1000)
   seriesLength: 10,  // Default 10
-  difficulty: 'easy' // 'easy', 'medium', 'hard'
+  difficulty: 'easy', // 'easy', 'medium', 'hard'
+  showNumberName: true
 };
 
 let pendingDigits = 1;
 let pendingSeriesLength = 10;
 let pendingDifficulty = 'easy';
+let pendingShowNumberName = true;
 
 // Game Session State
 let startNumber = 0;
@@ -31,6 +33,8 @@ const modePillEl = document.getElementById('mode-pill');
 const historyTrailEl = document.getElementById('history-trail');
 const activeCardEl = document.getElementById('active-card');
 const activeDisplayEl = document.getElementById('active-number-display');
+const numberNameBoxEl = document.getElementById('number-name-box');
+const numberNameTextEl = document.getElementById('number-name-text');
 const peekBtnEl = document.getElementById('peek-btn');
 const turnPromptEl = document.getElementById('turn-prompt');
 const drawPanelEl = document.getElementById('drawPanel');
@@ -42,11 +46,48 @@ const settingsModalEl = document.getElementById('settings-modal');
 const settingsHintEl = document.getElementById('settings-hint');
 const seriesLengthInputEl = document.getElementById('series-length-input');
 
-// Range config per digit selection
+const NUMBER_ONES = [
+  'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine',
+  'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'
+];
+
+const NUMBER_TENS = [
+  '', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'
+];
+
+function numberToWords(n) {
+  if (!Number.isInteger(n) || n < 0 || n > 9999) {
+    return String(n);
+  }
+  if (n < 20) return NUMBER_ONES[n];
+  if (n < 100) {
+    const t = Math.floor(n / 10);
+    const o = n % 10;
+    return o === 0 ? NUMBER_TENS[t] : `${NUMBER_TENS[t]}-${NUMBER_ONES[o]}`;
+  }
+  if (n < 1000) {
+    const h = Math.floor(n / 100);
+    const rem = n % 100;
+    return rem === 0
+      ? `${NUMBER_ONES[h]} hundred`
+      : `${NUMBER_ONES[h]} hundred and ${numberToWords(rem)}`;
+  }
+  const th = Math.floor(n / 1000);
+  const rem = n % 1000;
+  if (rem === 0) return `${NUMBER_ONES[th]} thousand`;
+  return `${NUMBER_ONES[th]} thousand ${rem < 100 ? 'and ' : ''}${numberToWords(rem)}`;
+}
+
+function formatNumberName(n) {
+  const words = numberToWords(n);
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : String(n);
+}
+
+// Range config per digit selection (2-digit and 3-digit ranges may start from lower-digit numbers)
 function getRangeForDigits(digits) {
   if (digits === 1) return { min: 0, max: 10 };
-  if (digits === 2) return { min: 10, max: 100 };
-  return { min: 100, max: 1000 };
+  if (digits === 2) return { min: 0, max: 100 };
+  return { min: 0, max: 1000 };
 }
 
 function randomInt(min, max) {
@@ -68,12 +109,20 @@ function loadSettings() {
     if (['easy', 'medium', 'hard'].includes(savedDiff)) {
       settings.difficulty = savedDiff;
     }
+
+    const savedShowName = localStorage.getItem('count_up_show_number_name');
+    if (savedShowName === '0' || savedShowName === 'false') {
+      settings.showNumberName = false;
+    } else if (savedShowName === '1' || savedShowName === 'true') {
+      settings.showNumberName = true;
+    }
   } catch (e) {
     console.warn('Could not load Count Up settings', e);
   }
   pendingDigits = settings.digits;
   pendingSeriesLength = settings.seriesLength;
   pendingDifficulty = settings.difficulty;
+  pendingShowNumberName = settings.showNumberName;
 }
 
 function saveSettings() {
@@ -81,6 +130,7 @@ function saveSettings() {
     localStorage.setItem('count_up_digits', String(settings.digits));
     localStorage.setItem('count_up_series_length', String(settings.seriesLength));
     localStorage.setItem('count_up_difficulty', settings.difficulty);
+    localStorage.setItem('count_up_show_number_name', settings.showNumberName ? '1' : '0');
   } catch (e) {
     console.warn('Could not save Count Up settings', e);
   }
@@ -1114,7 +1164,7 @@ function startGame() {
 
 function updateModePill() {
   if (!modePillEl) return;
-  const digitLabel = settings.digits === 1 ? '1 Digit (0–10)' : settings.digits === 2 ? '2 Digits (10–100)' : '3 Digits (100–1000)';
+  const digitLabel = settings.digits === 1 ? '1 Digit (0–10)' : settings.digits === 2 ? '2 Digits (0–100)' : '3 Digits (0–1000)';
   const diffLabel = settings.difficulty.charAt(0).toUpperCase() + settings.difficulty.slice(1);
   modePillEl.textContent = `${digitLabel} • ${diffLabel}`;
 }
@@ -1137,6 +1187,14 @@ function renderActiveCard(animate = true, peekOverride = false) {
     activeDisplayEl.textContent = '?';
     activeDisplayEl.classList.add('count-number-display--mystery');
     activeCardEl.classList.add('active-number-card--mystery');
+  }
+
+  if (numberNameBoxEl && numberNameTextEl) {
+    const showName = settings.showNumberName && isVisible;
+    numberNameBoxEl.classList.toggle('hidden', !showName);
+    if (showName) {
+      numberNameTextEl.textContent = formatNumberName(currentNum);
+    }
   }
 
   if (peekBtnEl) {
@@ -1475,8 +1533,6 @@ function endGame() {
       <div class="text-2xl md:text-3xl text-emerald-400 font-extrabold mb-6">Score: ${score} / ${total}</div>
       <div class="flex flex-col gap-3">
         <button type="button" onclick="enterReviewMode(0)" class="w-full min-h-[52px] py-3.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer flex items-center justify-center">Review 🔍</button>
-        <button type="button" onclick="startGame()" class="w-full min-h-[52px] py-3.5 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer flex items-center justify-center">Play Again 🔄</button>
-        <a href="../../index.html" class="w-full min-h-[52px] py-3.5 bg-slate-700 hover:bg-slate-600 active:bg-slate-800 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer flex items-center justify-center no-underline">🏠 All Games</a>
       </div>
     </div>
   `;
@@ -1489,6 +1545,7 @@ function openSettingsModal() {
   pendingDigits = settings.digits;
   pendingSeriesLength = settings.seriesLength;
   pendingDifficulty = settings.difficulty;
+  pendingShowNumberName = settings.showNumberName;
 
   if (seriesLengthInputEl) {
     seriesLengthInputEl.value = String(pendingSeriesLength);
@@ -1515,8 +1572,14 @@ function selectDifficultySetting(diff) {
   updateSettingsUI();
 }
 
-function getSettingsHintText(digits, difficulty, len) {
-  const rangeStr = digits === 1 ? '0 to 10 (10 included)' : digits === 2 ? '10 to 100 (100 included)' : '100 to 1000 (1000 included)';
+function selectNumberNameSetting(show) {
+  pendingShowNumberName = Boolean(show);
+  updateSettingsUI();
+}
+window.selectNumberNameSetting = selectNumberNameSetting;
+
+function getSettingsHintText(digits, difficulty, len, showName) {
+  const rangeStr = digits === 1 ? '0 to 10 (10 included)' : digits === 2 ? '0 to 100 (100 included)' : '0 to 1000 (1000 included)';
   let diffStr = '';
   if (difficulty === 'easy') {
     diffStr = 'First and every alternate number shows up.';
@@ -1525,7 +1588,8 @@ function getSettingsHintText(digits, difficulty, len) {
   } else {
     diffStr = 'First and every 12th to 15th number shows up randomly.';
   }
-  return `🔢 <b>${digits} Digit${digits > 1 ? 's' : ''}</b> (${rangeStr}) • Series of <b>${len}</b>.<br>${diffStr}`;
+  const nameStr = showName ? 'Number name shown next to box.' : 'Number name hidden.';
+  return `🔢 <b>${digits} Digit${digits > 1 ? 's' : ''}</b> (${rangeStr}) • Series of <b>${len}</b>.<br>${diffStr} ${nameStr}`;
 }
 
 function updateSettingsUI() {
@@ -1543,11 +1607,16 @@ function updateSettingsUI() {
     }
   });
 
+  const nameOnBtn = document.getElementById('opt-name-on');
+  const nameOffBtn = document.getElementById('opt-name-off');
+  if (nameOnBtn) nameOnBtn.classList.toggle('setting-pill-active', pendingShowNumberName);
+  if (nameOffBtn) nameOffBtn.classList.toggle('setting-pill-active', !pendingShowNumberName);
+
   const parsedLen = seriesLengthInputEl ? parseInt(seriesLengthInputEl.value, 10) : pendingSeriesLength;
   const safeLen = (!Number.isNaN(parsedLen) && parsedLen >= 1 && parsedLen <= 100) ? parsedLen : 10;
 
   if (settingsHintEl) {
-    settingsHintEl.innerHTML = getSettingsHintText(pendingDigits, pendingDifficulty, safeLen);
+    settingsHintEl.innerHTML = getSettingsHintText(pendingDigits, pendingDifficulty, safeLen, pendingShowNumberName);
   }
 }
 
@@ -1556,13 +1625,30 @@ function saveAndApplySettings() {
   if (Number.isNaN(rawLen) || rawLen < 1) rawLen = 10;
   if (rawLen > 100) rawLen = 100;
 
+  const seriesSettingsChanged = settings.digits !== pendingDigits
+    || settings.seriesLength !== rawLen
+    || settings.difficulty !== pendingDifficulty;
+
   settings.digits = pendingDigits;
   settings.seriesLength = rawLen;
   settings.difficulty = pendingDifficulty;
+  settings.showNumberName = pendingShowNumberName;
 
   saveSettings();
   closeSettingsModal();
-  startGame();
+  if (seriesSettingsChanged) {
+    startGame();
+  } else {
+    const isPostAnswer = phase === 'TRANSITIONING'
+      || (phase === 'AWAITING_NEXT' && currentStep > 0 && stepResults.length >= currentStep);
+    const wasCorrect = isPostAnswer ? stepResults[currentStep - 1] : null;
+    renderActiveCard(false, phase === 'REVIEW' || isPostAnswer);
+    if (phase === 'REVIEW' && stepLogs[reviewIndex]) {
+      activeCardEl.classList.add(stepLogs[reviewIndex].isCorrect ? 'box-correct' : 'box-wrong');
+    } else if (wasCorrect !== null && wasCorrect !== undefined) {
+      activeCardEl.classList.add(wasCorrect ? 'box-correct' : 'box-wrong');
+    }
+  }
 }
 
 if (seriesLengthInputEl) {

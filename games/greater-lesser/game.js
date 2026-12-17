@@ -49,6 +49,13 @@ const level2Settings = {
 let pendingDigits = 1;
 let pendingDifficulty = 'easy';
 let showGuideDots = true;
+let showCountingBlocks = true;
+let pendingShowGuideDots = true;
+let pendingShowCountingBlocks = true;
+
+function isLevel4CubesMode() {
+    return currentLevel === 4 && level2Settings.digits === 1;
+}
 
 // DOM Elements
 const leftContainer = document.getElementById('left-container');
@@ -71,6 +78,7 @@ const level05PromptText = document.getElementById('level05-prompt-text');
 const settingsBtn = document.getElementById('settings-btn');
 const settingsModal = document.getElementById('settings-modal');
 const settingsHint = document.getElementById('settings-hint');
+const level4ZebraBackdrop = document.getElementById('level4-zebra-backdrop');
 
 // Shape Color Palette (Vibrant, high-contrast, child-friendly)
 const SHAPE_COLORS = [
@@ -232,7 +240,7 @@ function updateLevelButtonsUI() {
     if (lvlBtn2) lvlBtn2.className = (currentLevel === 2) ? activeClasses : inactiveClasses;
     if (lvlBtn3) lvlBtn3.className = (currentLevel === 3) ? activeClasses : inactiveClasses;
     if (lvlBtn4) lvlBtn4.className = (currentLevel === 4) ? activeClasses : inactiveClasses;
-    if (settingsBtn) settingsBtn.style.display = (currentLevel === 4) ? 'inline-flex' : 'none';
+    if (settingsBtn) settingsBtn.style.display = (currentLevel === 3 || currentLevel === 4) ? 'inline-flex' : 'none';
 }
 
 // Switch between Level 1, Level 2, Level 3, and Level 4
@@ -260,59 +268,128 @@ function loadSettings() {
         } else if (savedGuideDots === '1' || savedGuideDots === 'true') {
             showGuideDots = true;
         }
+        const savedCountingBlocks = localStorage.getItem('gt_lt_counting_blocks');
+        if (savedCountingBlocks === '0' || savedCountingBlocks === 'false') {
+            showCountingBlocks = false;
+        } else if (savedCountingBlocks === '1' || savedCountingBlocks === 'true') {
+            showCountingBlocks = true;
+        }
     } catch (e) {
         console.warn('Could not load settings from localStorage', e);
     }
     pendingDigits = level2Settings.digits;
     pendingDifficulty = level2Settings.difficulty;
+    pendingShowGuideDots = showGuideDots;
+    pendingShowCountingBlocks = showCountingBlocks;
     applyGuideDotsUI();
+    applyCountingBlocksUI();
 }
 
 function applyGuideDotsUI() {
     const guideDotsEl = document.getElementById('canvas-guide-dots');
-    const toggleBtn = document.getElementById('btn-toggle-guide-dots');
-    const toggleLabel = document.getElementById('guide-dots-toggle-label');
     if (guideDotsEl) {
         guideDotsEl.classList.toggle('is-hidden', !showGuideDots);
         guideDotsEl.style.display = showGuideDots ? '' : 'none';
     }
-    if (toggleBtn) {
-        toggleBtn.setAttribute('aria-pressed', showGuideDots ? 'true' : 'false');
-        toggleBtn.classList.toggle('is-off', !showGuideDots);
+}
+
+function applyCountingBlocksUI() {
+    if (playArea && playArea.classList && !isReviewMode) {
+        playArea.classList.toggle('level4-blocks-off', isLevel4CubesMode() && !showCountingBlocks);
     }
-    if (toggleLabel) {
-        toggleLabel.textContent = showGuideDots ? 'Dots: On' : 'Dots: Off';
+    updateLevel4ZebraStripes();
+    if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(updateLevel4ZebraStripes);
     }
 }
 
-function toggleGuideDots() {
-    showGuideDots = !showGuideDots;
-    try {
-        localStorage.setItem('gt_lt_guide_dots', showGuideDots ? '1' : '0');
-    } catch (e) {
-        console.warn('Could not save guide dots preference', e);
+function updateLevel4ZebraStripes() {
+    if (!level4ZebraBackdrop || !playArea || !leftColumn || !rightColumn || !leftContainer) return;
+
+    const shouldShow = (!isGameOver || isReviewMode)
+        && playArea.classList.contains('level4-cubes-mode')
+        && !playArea.classList.contains('level4-blocks-off');
+
+    if (!shouldShow) {
+        level4ZebraBackdrop.style.display = 'none';
+        return;
     }
-    applyGuideDotsUI();
+
+    const playRect = playArea.getBoundingClientRect();
+    const leftColRect = leftColumn.getBoundingClientRect();
+    const rightColRect = rightColumn.getBoundingClientRect();
+    const leftContRect = leftContainer.getBoundingClientRect();
+
+    // Extend across inside left box, middle gap, and inside right box
+    const borderInset = 4;
+    const leftEdge = leftColRect.left + borderInset - playRect.left;
+    const rightEdge = rightColRect.right - borderInset - playRect.left;
+    const width = rightEdge - leftEdge;
+    if (width <= 4 || leftContRect.height <= 4) {
+        level4ZebraBackdrop.style.display = 'none';
+        return;
+    }
+
+    // Align zebra rows with the bottom-up unit cubes inside the counting boxes
+    const icons = leftContainer.querySelectorAll('.unit-stack-icon');
+    const rightIcons = rightContainer ? rightContainer.querySelectorAll('.unit-stack-icon') : [];
+    const sampleIcons = icons.length >= 2 ? icons : (rightIcons.length >= 2 ? rightIcons : (icons.length ? icons : rightIcons));
+
+    let rowPitch = 28;
+    let bottomY = leftContRect.bottom - playRect.top;
+    if (sampleIcons.length > 0) {
+        const firstRect = sampleIcons[0].getBoundingClientRect();
+        bottomY = firstRect.bottom - playRect.top + 1;
+        if (sampleIcons.length >= 2) {
+            const secondRect = sampleIcons[1].getBoundingClientRect();
+            const measuredPitch = firstRect.bottom - secondRect.bottom;
+            if (measuredPitch > 8) rowPitch = measuredPitch;
+        } else if (firstRect.height > 8) {
+            rowPitch = firstRect.height + 2;
+        }
+    }
+
+    // Show 10 strips starting from the bottom up (clamped to container top)
+    const maxStripsHeight = rowPitch * 10;
+    const minTopY = leftContRect.top - playRect.top;
+    const topY = Math.max(minTopY, bottomY - maxStripsHeight);
+    const height = Math.max(0, bottomY - topY);
+    if (height <= 4) {
+        level4ZebraBackdrop.style.display = 'none';
+        return;
+    }
+
+    level4ZebraBackdrop.style.display = 'block';
+    level4ZebraBackdrop.style.left = `${leftEdge.toFixed(1)}px`;
+    level4ZebraBackdrop.style.width = `${width.toFixed(1)}px`;
+    level4ZebraBackdrop.style.top = `${topY.toFixed(1)}px`;
+    level4ZebraBackdrop.style.height = `${height.toFixed(1)}px`;
+    level4ZebraBackdrop.style.setProperty('--zebra-row', `${rowPitch.toFixed(2)}px`);
 }
-window.toggleGuideDots = toggleGuideDots;
 
 function saveSettings() {
     try {
         localStorage.setItem('gt_lt_l2_digits', level2Settings.digits);
         localStorage.setItem('gt_lt_l2_difficulty', level2Settings.difficulty);
+        localStorage.setItem('gt_lt_guide_dots', showGuideDots ? '1' : '0');
+        localStorage.setItem('gt_lt_counting_blocks', showCountingBlocks ? '1' : '0');
     } catch (e) {
         console.warn('Could not save settings to localStorage', e);
     }
 }
 
-// Settings Modal UI Handlers (Level 4 only)
+// Settings Modal UI Handlers (Level 3 & Level 4)
 function openSettingsModal() {
-    if (currentLevel !== 4) return;
+    if (currentLevel !== 3 && currentLevel !== 4) return;
     const modalTitle = document.getElementById('settings-title');
-    if (modalTitle) modalTitle.textContent = 'Level 4 Settings';
+    if (modalTitle) {
+        modalTitle.textContent = currentLevel === 3 ? 'Level 3 Settings' : 'Level 4 Settings';
+    }
 
     pendingDigits = level2Settings.digits;
     pendingDifficulty = level2Settings.difficulty;
+    pendingShowGuideDots = showGuideDots;
+    pendingShowCountingBlocks = showCountingBlocks;
     updateSettingsUI();
 
     if (settingsModal) {
@@ -326,7 +403,7 @@ function closeSettingsModal() {
     }
 }
 
-// Level 1 Settings Handlers
+// Settings Handlers
 function selectDigitSetting(d) {
     pendingDigits = d;
     updateSettingsUI();
@@ -337,7 +414,32 @@ function selectDifficultySetting(diff) {
     updateSettingsUI();
 }
 
+function toggleCountingBlocksSetting() {
+    if (pendingDigits !== 1) return;
+    pendingShowCountingBlocks = !pendingShowCountingBlocks;
+    updateSettingsUI();
+}
+window.toggleCountingBlocksSetting = toggleCountingBlocksSetting;
+
+function toggleGuideDotsSetting() {
+    pendingShowGuideDots = !pendingShowGuideDots;
+    updateSettingsUI();
+}
+window.toggleGuideDotsSetting = toggleGuideDotsSetting;
+
 function updateSettingsUI() {
+    const isLevel4 = currentLevel === 4;
+    const level4Opts = document.getElementById('settings-level4-options');
+    const helpersGrid = document.getElementById('settings-helpers-grid');
+
+    if (level4Opts) {
+        level4Opts.style.display = isLevel4 ? '' : 'none';
+    }
+    if (helpersGrid) {
+        helpersGrid.classList.toggle('grid-cols-2', isLevel4);
+        helpersGrid.classList.toggle('grid-cols-1', !isLevel4);
+    }
+
     // Digit pills
     [1, 2, 3].forEach(d => {
         const btn = document.getElementById(`opt-digit-${d}`);
@@ -362,9 +464,46 @@ function updateSettingsUI() {
         }
     });
 
-    // Hint description
+    // Counting Blocks toggle inside Settings (Level 4, 1 Digit)
+    const blocksBtn = document.getElementById('btn-toggle-blocks');
+    const blocksLabel = document.getElementById('blocks-toggle-label');
+    const blocksSub = document.getElementById('blocks-toggle-sub');
+    if (blocksBtn) {
+        blocksBtn.style.display = isLevel4 ? 'flex' : 'none';
+        const isOneDigit = pendingDigits === 1;
+        blocksBtn.disabled = !isOneDigit;
+        blocksBtn.classList.toggle('opacity-40', !isOneDigit);
+        blocksBtn.classList.toggle('pointer-events-none', !isOneDigit);
+        const blocksActive = isOneDigit && pendingShowCountingBlocks;
+        blocksBtn.setAttribute('aria-pressed', blocksActive ? 'true' : 'false');
+        blocksBtn.classList.toggle('setting-pill-active', blocksActive);
+        blocksBtn.classList.toggle('is-off', !blocksActive);
+        if (blocksLabel) {
+            blocksLabel.textContent = blocksActive ? 'Blocks: On' : 'Blocks: Off';
+        }
+        if (blocksSub) {
+            blocksSub.textContent = isOneDigit ? 'Counting Cubes' : '1 Digit Only';
+        }
+    }
+
+    // Guide Dots toggle inside Settings (Level 3 & Level 4)
+    const dotsBtn = document.getElementById('btn-toggle-guide-dots');
+    const dotsLabel = document.getElementById('guide-dots-toggle-label');
+    if (dotsBtn) {
+        dotsBtn.setAttribute('aria-pressed', pendingShowGuideDots ? 'true' : 'false');
+        dotsBtn.classList.toggle('setting-pill-active', pendingShowGuideDots);
+        dotsBtn.classList.toggle('is-off', !pendingShowGuideDots);
+        if (dotsLabel) {
+            dotsLabel.textContent = pendingShowGuideDots ? 'Dots: On' : 'Dots: Off';
+        }
+    }
+
+    // Hint description (Level 4 only)
     if (settingsHint) {
-        settingsHint.innerHTML = getSettingsHintText(pendingDigits, pendingDifficulty);
+        settingsHint.style.display = isLevel4 ? '' : 'none';
+        if (isLevel4) {
+            settingsHint.innerHTML = getSettingsHintText(pendingDigits, pendingDifficulty);
+        }
     }
 }
 
@@ -397,11 +536,16 @@ function getSettingsHintText(digits, difficulty) {
 }
 
 function saveAndApplySettings() {
+    const modeChanged = level2Settings.digits !== pendingDigits || level2Settings.difficulty !== pendingDifficulty;
     level2Settings.digits = pendingDigits;
     level2Settings.difficulty = pendingDifficulty;
+    showGuideDots = pendingShowGuideDots;
+    showCountingBlocks = pendingShowCountingBlocks;
     saveSettings();
     closeSettingsModal();
-    if (currentLevel === 4) {
+    applyGuideDotsUI();
+    applyCountingBlocksUI();
+    if (currentLevel === 4 && modeChanged) {
         startGame();
     }
 }
@@ -413,14 +557,14 @@ function generateLevel2Numbers(targetOperator) {
     const difficulty = level2Settings.difficulty;
 
     if (digits === 1) {
-        // 1 Digit (1 to 9) - Visual Picture Icons rendered
+        // 1 Digit (0 to 9) - Visual Unit Cubes rendered
         if (difficulty === 'easy') {
-            // Stark visual contrast: smaller 1 to 3, larger 6 to 9 (difference >= 3 to 8)
-            smaller = Math.floor(Math.random() * 3) + 1; // 1, 2, 3
+            // Stark visual contrast: smaller 0 to 3, larger 6 to 9 (difference >= 3 to 9)
+            smaller = Math.floor(Math.random() * 4); // 0, 1, 2, 3
             larger = Math.floor(Math.random() * 4) + 6;  // 6, 7, 8, 9
         } else if (difficulty === 'medium') {
             // Medium contrast: difference is 2 or 3
-            smaller = Math.floor(Math.random() * 5) + 1; // 1 to 5
+            smaller = Math.floor(Math.random() * 6); // 0 to 5
             const diff = Math.random() < 0.5 ? 2 : 3;
             larger = smaller + diff;
             if (larger > 9) {
@@ -428,8 +572,8 @@ function generateLevel2Numbers(targetOperator) {
                 smaller = larger - diff;
             }
         } else {
-            // Hard: difference is 1 (e.g. 4 vs 5, 7 vs 8)
-            smaller = Math.floor(Math.random() * 8) + 1; // 1 to 8
+            // Hard: difference is 1 (e.g. 0 vs 1, 4 vs 5, 7 vs 8)
+            smaller = Math.floor(Math.random() * 9); // 0 to 8
             larger = smaller + 1;
         }
     } else if (digits === 2) {
@@ -747,7 +891,8 @@ function startGame() {
 
     if (playArea && playArea.classList) {
         playArea.classList.toggle('level4-layout', currentLevel === 4);
-        playArea.classList.toggle('level4-cubes-mode', currentLevel === 4 && level2Settings.digits === 1);
+        playArea.classList.toggle('level4-cubes-mode', isLevel4CubesMode());
+        playArea.classList.toggle('level4-blocks-off', isLevel4CubesMode() && !showCountingBlocks);
     }
 
     if (currentLevel === 1 || currentLevel === 2) {
@@ -792,7 +937,7 @@ function startGame() {
         if (smallBoxRight) smallBoxRight.style.display = 'none';
         if (chipsContainer) chipsContainer.style.display = 'none';
         questionSentence.style.display = 'none';
-        if (settingsBtn) settingsBtn.style.display = 'none';
+        if (settingsBtn) settingsBtn.style.display = 'inline-flex';
 
         if (centerCol) {
             centerCol.style.display = 'flex';
@@ -824,11 +969,13 @@ function startGame() {
         if (centerCol) {
             centerCol.style.display = 'flex';
             centerCol.classList.remove('center-col-level05');
+            const cubesMode = isLevel4CubesMode();
             if (playArea && playArea.classList) {
-        playArea.classList.toggle('level4-cubes-mode', level2Settings.digits === 1);
-    }
+                playArea.classList.toggle('level4-cubes-mode', cubesMode);
+                playArea.classList.toggle('level4-blocks-off', cubesMode && !showCountingBlocks);
+            }
 
-    if (level2Settings.digits === 1) {
+            if (cubesMode) {
                 centerCol.classList.remove('center-col-level0');
             } else {
                 centerCol.classList.add('center-col-level0');
@@ -846,8 +993,8 @@ function startGame() {
 
         questionSentence.style.display = 'none'; // Uncluttered sketch layout
         chipsContainer.style.display = 'none';
-        if (smallBoxLeft) smallBoxLeft.style.display = (level2Settings.digits === 1) ? 'flex' : 'none';
-        if (smallBoxRight) smallBoxRight.style.display = (level2Settings.digits === 1) ? 'flex' : 'none';
+        if (smallBoxLeft) smallBoxLeft.style.display = isLevel4CubesMode() ? 'flex' : 'none';
+        if (smallBoxRight) smallBoxRight.style.display = isLevel4CubesMode() ? 'flex' : 'none';
         if (settingsBtn) settingsBtn.style.display = 'inline-flex';
         if (window.HandwritingCanvas) {
             window.HandwritingCanvas.enable();
@@ -859,6 +1006,7 @@ function startGame() {
 
     updateLevelButtonsUI();
     applyGuideDotsUI();
+    applyCountingBlocksUI();
     updateScoreboardUI();
     updateLivesUI();
     nextRound();
@@ -874,7 +1022,7 @@ function resetSmallNumberBoxes() {
     });
 }
 
-function applySmallNumberBoxesFeedback(isCorrect, highlightColumns = (currentLevel === 4 && level2Settings.digits === 1)) {
+function applySmallNumberBoxesFeedback(isCorrect, highlightColumns = isLevel4CubesMode()) {
     const addClasses = isCorrect
         ? ['text-emerald-300', 'drop-shadow-[0_0_16px_rgba(16,185,129,0.65)]']
         : ['text-rose-300', 'drop-shadow-[0_0_16px_rgba(244,63,94,0.65)]'];
@@ -1584,19 +1732,39 @@ function handleLevel05Guess(symbol) {
     scheduleNextPrompt(450);
 }
 
-// Setup Level 1: Quantities / Numbers (1 Digit: Vertical one.png Stack | 2 or 3 Digits: Number Only)
+function applyLevel4FeedbackUI(isCorrect, cubesMode = isLevel4CubesMode()) {
+    applySmallNumberBoxesFeedback(isCorrect, cubesMode);
+    if (cubesMode) {
+        leftContainer.querySelectorAll('.place-icon').forEach(b => b.classList.add('block-counted'));
+        rightContainer.querySelectorAll('.place-icon').forEach(b => b.classList.add('block-counted'));
+    } else {
+        const borderClass = isCorrect ? 'border-emerald-400' : 'border-rose-400';
+        const shadowClass = isCorrect
+            ? 'shadow-[0_0_20px_rgba(16,185,129,0.4)]'
+            : 'shadow-[0_0_20px_rgba(244,63,94,0.4)]';
+        [leftContainer, rightContainer].forEach((container) => {
+            if (!container) return;
+            container.classList.remove('border-slate-600');
+            container.classList.add(borderClass, shadowClass);
+        });
+    }
+}
+
+// Setup Level 4: Quantities / Numbers (1 Digit: Vertical one.png Stack | 2 or 3 Digits: Number Only)
 function setupLevel1Round() {
     const targetOperator = roundPool[currentAttempt] || (Math.random() < 0.5 ? '<' : '>');
     const generated = generateLevel2Numbers(targetOperator);
     leftCount = generated.left;
     rightCount = generated.right;
 
+    const cubesMode = isLevel4CubesMode();
     if (playArea && playArea.classList) {
-        playArea.classList.toggle('level4-cubes-mode', level2Settings.digits === 1);
+        playArea.classList.toggle('level4-cubes-mode', cubesMode);
+        playArea.classList.toggle('level4-blocks-off', cubesMode && !showCountingBlocks);
     }
 
-    if (level2Settings.digits === 1) {
-        // 1 Digit Mode: Non-distracting unit cubes stacked vertically (one.png) + small boxes
+    if (cubesMode) {
+        // 1 Digit Mode: Unit cubes stacked vertically (one.png) + small boxes (cubes visibility controlled by CSS)
         renderVerticalUnitStack(leftContainer, leftCount, 'left');
         renderVerticalUnitStack(rightContainer, rightCount, 'right');
         if (centerCol) centerCol.classList.remove('center-col-level0');
@@ -1625,6 +1793,11 @@ function setupLevel1Round() {
         window.HandwritingCanvas.clear();
         window.HandwritingCanvas.enable();
         window.HandwritingCanvas.resize();
+    }
+
+    updateLevel4ZebraStripes();
+    if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(updateLevel4ZebraStripes);
     }
 }
 
@@ -1817,22 +1990,10 @@ function handleLevel1Guess(operator) {
 
     if (isCorrect) {
         score++;
-        applySmallNumberBoxesFeedback(true);
-        if (level2Settings.digits !== 1) {
-            leftContainer.classList.remove('border-slate-600');
-            leftContainer.classList.add('border-emerald-400', 'shadow-[0_0_20px_rgba(16,185,129,0.4)]');
-            rightContainer.classList.remove('border-slate-600');
-            rightContainer.classList.add('border-emerald-400', 'shadow-[0_0_20px_rgba(16,185,129,0.4)]');
-        }
+        applyLevel4FeedbackUI(true);
     } else {
         wrongAnswers++;
-        applySmallNumberBoxesFeedback(false);
-        if (level2Settings.digits !== 1) {
-            leftContainer.classList.remove('border-slate-600');
-            leftContainer.classList.add('border-rose-400', 'shadow-[0_0_20px_rgba(244,63,94,0.4)]');
-            rightContainer.classList.remove('border-slate-600');
-            rightContainer.classList.add('border-rose-400', 'shadow-[0_0_20px_rgba(244,63,94,0.4)]');
-        }
+        applyLevel4FeedbackUI(false);
     }
     const capturedStrokes = window.HandwritingCanvas && typeof window.HandwritingCanvas.getStrokes === 'function'
         ? window.HandwritingCanvas.getStrokes()
@@ -1848,6 +2009,7 @@ function handleLevel1Guess(operator) {
         leftCount,
         rightCount,
         digits: level2Settings.digits,
+        showBlocks: showCountingBlocks,
         strokes: capturedStrokes
     });
 
@@ -2051,10 +2213,14 @@ function renderReviewRound(idx) {
     const canvasActionBar = document.getElementById('canvas-action-bar');
     const canvasCard = document.getElementById('canvas-card');
 
+    const isReviewCubesMode = entry.level === 4 && entry.digits === 1;
+    const isReviewBlocksOff = isReviewCubesMode && entry.showBlocks === false;
     if (playArea && playArea.classList) {
         playArea.classList.toggle('level4-layout', entry.level === 4);
-        playArea.classList.toggle('level4-cubes-mode', entry.level === 4 && entry.digits === 1);
+        playArea.classList.toggle('level4-cubes-mode', isReviewCubesMode);
+        playArea.classList.toggle('level4-blocks-off', isReviewBlocksOff);
     }
+    applyCountingBlocksUI();
     resetSmallNumberBoxes();
 
     if (entry.level === 1 && entry.visual) {
@@ -2168,6 +2334,11 @@ function renderReviewRound(idx) {
                 window.HandwritingCanvas.setStrokes(entry.strokes || []);
             }
         }
+    }
+
+    updateLevel4ZebraStripes();
+    if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(updateLevel4ZebraStripes);
     } else {
         // Level 4
         if (leftColumn) leftColumn.style.display = 'flex';
@@ -2176,11 +2347,11 @@ function renderReviewRound(idx) {
         if (centerCol) {
             centerCol.style.display = 'flex';
             centerCol.classList.remove('center-col-level05');
-            if (entry.digits === 1) centerCol.classList.remove('center-col-level0');
+            if (isReviewCubesMode) centerCol.classList.remove('center-col-level0');
             else centerCol.classList.add('center-col-level0');
         }
         if (canvasActionBar) {
-            if (entry.digits === 1) {
+            if (isReviewCubesMode) {
                 canvasActionBar.style.display = 'flex';
                 canvasActionBar.style.visibility = 'hidden';
                 canvasActionBar.style.pointerEvents = 'none';
@@ -2197,7 +2368,7 @@ function renderReviewRound(idx) {
         }
         if (centerSlot) centerSlot.style.display = 'none';
 
-        if (entry.digits === 1) {
+        if (isReviewCubesMode) {
             renderVerticalUnitStack(leftContainer, entry.leftCount, 'left');
             renderVerticalUnitStack(rightContainer, entry.rightCount, 'right');
             if (smallBoxLeft) { smallBoxLeft.style.display = 'flex'; smallBoxLeft.textContent = entry.leftCount; }
@@ -2219,6 +2390,11 @@ function renderReviewRound(idx) {
                 window.HandwritingCanvas.setStrokes(entry.strokes || []);
             }
         }
+    }
+
+    updateLevel4ZebraStripes();
+    if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(updateLevel4ZebraStripes);
     }
 
     let reviewBar = document.getElementById('review-bar');
@@ -2287,6 +2463,7 @@ function endGame(isThreeStrikes = false) {
     if (window.HandwritingCanvas) window.HandwritingCanvas.disable();
     if (smallBoxLeft) smallBoxLeft.style.display = 'none';
     if (smallBoxRight) smallBoxRight.style.display = 'none';
+    updateLevel4ZebraStripes();
 
     const existingGameOver = document.getElementById('game-over-modal');
     if (existingGameOver) existingGameOver.remove();
@@ -2307,7 +2484,6 @@ function endGame(isThreeStrikes = false) {
             <div class="text-2xl md:text-3xl text-emerald-400 font-extrabold whitespace-nowrap mb-5">Score: ${score} / ${MAX_ATTEMPTS}</div>
             <div class="flex flex-col gap-2.5">
                 <button type="button" onclick="enterReviewMode(0)" class="w-full min-h-[48px] py-3 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-95 rounded-2xl text-white text-lg font-bold shadow-xl transition-all cursor-pointer whitespace-nowrap flex items-center justify-center">Review 🔍</button>
-                <button onclick="startGame()" class="w-full min-h-[48px] py-3 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 active:scale-95 rounded-2xl text-white text-lg font-bold shadow-xl transition-all cursor-pointer whitespace-nowrap flex items-center justify-center">Play Again 🔄</button>
             </div>
         </div>
     `;
@@ -2352,3 +2528,5 @@ window.onload = () => {
     }
     startGame();
 };
+
+window.addEventListener('resize', updateLevel4ZebraStripes);

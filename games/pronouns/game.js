@@ -106,6 +106,7 @@ const level0InstructionEl = document.getElementById('level0-instruction');
 const leftPronounBankEl = document.getElementById('left-pronoun-bank');
 const rightPronounBankEl = document.getElementById('right-pronoun-bank');
 const fallingFieldEl = document.getElementById('falling-field');
+const fallingHeadingEl = document.getElementById('falling-heading');
 const fallingWordsLayerEl = document.getElementById('falling-words-layer');
 const fallingPauseOverlayEl = document.getElementById('falling-pause-overlay');
 
@@ -366,24 +367,47 @@ function pickNextLevel0Word() {
 function getFallingFieldMetrics() {
   const rect = fallingWordsLayerEl && typeof fallingWordsLayerEl.getBoundingClientRect === 'function'
     ? fallingWordsLayerEl.getBoundingClientRect()
-    : { width: 640, height: 420 };
+    : { top: 0, left: 0, width: 640, height: 420 };
   const width = rect.width > 40 ? rect.width : 640;
   const height = rect.height > 40 ? rect.height : 420;
-  return { width, height };
+
+  // Spawn words from beneath the centered "Pronouns" heading
+  let spawnY = 12;
+  let headingMinXPct = 40;
+  let headingMaxXPct = 60;
+  if (fallingHeadingEl && typeof fallingHeadingEl.getBoundingClientRect === 'function') {
+    const hRect = fallingHeadingEl.getBoundingClientRect();
+    if (hRect.width > 20 && hRect.height > 10 && rect.width > 40) {
+      const relBottom = hRect.bottom - rect.top;
+      spawnY = Math.max(4, relBottom - 34);
+      const relLeftPct = ((hRect.left - rect.left) / width) * 100;
+      const relRightPct = ((hRect.right - rect.left) / width) * 100;
+      headingMinXPct = Math.max(25, relLeftPct + 6);
+      headingMaxXPct = Math.min(75, relRightPct - 6);
+      if (headingMaxXPct <= headingMinXPct) {
+        headingMinXPct = 44;
+        headingMaxXPct = 56;
+      }
+    }
+  }
+
+  return { width, height, spawnY, headingMinXPct, headingMaxXPct };
 }
 
-function pickBestSpawnXPct(widthPx, fieldWidth) {
+function pickBestSpawnXPct(widthPx, fieldWidth, headingMinXPct = 40, headingMaxXPct = 60) {
   const halfPadPct = Math.min(20, ((widthPx / 2 + 10) / fieldWidth) * 100);
-  const minX = Math.max(12, halfPadPct);
-  const maxX = Math.min(88, 100 - halfPadPct);
-  const highWords = fallingWords.filter((fw) => !fw.resolved && fw.yPx < 110);
+  const minX = Math.max(halfPadPct, headingMinXPct);
+  const maxX = Math.min(100 - halfPadPct, headingMaxXPct);
+  const safeMin = Math.min(minX, maxX);
+  const safeMax = Math.max(minX, maxX);
+  const highWords = fallingWords.filter((fw) => !fw.resolved && fw.yPx < 120);
 
-  let bestX = minX + Math.random() * Math.max(1, maxX - minX);
+  let bestX = safeMin + Math.random() * Math.max(1, safeMax - safeMin);
   if (highWords.length === 0) return bestX;
 
   let bestScore = -1;
   for (let i = 0; i < 8; i += 1) {
-    const cand = minX + Math.random() * Math.max(1, maxX - minX);
+    const cand = safeMin + Math.random() * Math.max(1, safeMax - safeMin);
     const minDist = highWords.reduce((m, fw) => Math.min(m, Math.abs(cand - fw.xPct)), 100);
     if (minDist > bestScore) {
       bestScore = minDist;
@@ -391,6 +415,14 @@ function pickBestSpawnXPct(widthPx, fieldWidth) {
     }
   }
   return bestX;
+}
+
+function pulsePronounsHeading() {
+  if (!fallingHeadingEl) return;
+  fallingHeadingEl.classList.add('falling-heading--pulse');
+  setTimeout(() => {
+    if (fallingHeadingEl) fallingHeadingEl.classList.remove('falling-heading--pulse');
+  }, 280);
 }
 
 function spawnFallingWord(forcedSpec = null) {
@@ -403,16 +435,18 @@ function spawnFallingWord(forcedSpec = null) {
     return null;
   }
   const { word, isPronoun } = spec;
-  const { width, height } = getFallingFieldMetrics();
+  const { width, height, spawnY, headingMinXPct, headingMaxXPct } = getFallingFieldMetrics();
 
   const estWidthPx = Math.max(76, word.length * 14 + 38);
   const estHeightPx = 42;
-  const baseXPct = pickBestSpawnXPct(estWidthPx, width);
+  const baseXPct = pickBestSpawnXPct(estWidthPx, width, headingMinXPct, headingMaxXPct);
   const swayAmpPct = 3.5 + Math.random() * 5; // gentle snowflake sway
   const swayFreq = 1.0 + Math.random() * 1.0;
-  const swayPhase = Math.random() * Math.PI * 2;
-  const driftPctPerSec = (Math.random() - 0.5) * 2.4;
-  const speedPxPerSec = Math.max(18, (height - 42) / LEVEL0_FALL_DURATION_SEC);
+  const swayPhase = Math.random() < 0.5 ? 0 : Math.PI; // start centered under heading, then sway left or right
+  // Fan gently outward from under the "Pronouns" heading so words spread across the field
+  const spreadDir = baseXPct < 50 ? -1 : 1;
+  const driftPctPerSec = spreadDir * (1.8 + Math.random() * 2.6);
+  const speedPxPerSec = Math.max(18, (height - spawnY - 42) / LEVEL0_FALL_DURATION_SEC);
 
   const el = document.createElement('button');
   el.type = 'button';
@@ -435,7 +469,7 @@ function spawnFallingWord(forcedSpec = null) {
     bumpVyPxPerSec: 0,
     widthPx: estWidthPx,
     heightPx: estHeightPx,
-    yPx: 4,
+    yPx: spawnY,
     speedPxPerSec,
     ageSec: 0,
     resolved: false,
@@ -457,6 +491,7 @@ function spawnFallingWord(forcedSpec = null) {
   if (el.offsetWidth > 20) fw.widthPx = el.offsetWidth;
   if (el.offsetHeight > 20) fw.heightPx = el.offsetHeight;
   fallingWords.push(fw);
+  pulsePronounsHeading();
   updateSidePronounHighlights();
   return fw;
 }
@@ -1220,8 +1255,6 @@ function endGame() {
       ${detailHtml}
       <div class="flex flex-col gap-3">
         <button type="button" onclick="enterReviewMode(0)" class="w-full min-h-[52px] py-3.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer flex items-center justify-center">Review 🔍</button>
-        <button type="button" onclick="startGame()" class="w-full min-h-[52px] py-3.5 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer flex items-center justify-center">Play Again 🔄</button>
-        <a href="../../index.html" class="w-full min-h-[52px] py-3.5 bg-slate-700 hover:bg-slate-600 active:bg-slate-800 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer flex items-center justify-center no-underline">🏠 All Games</a>
       </div>
     </div>
   `;

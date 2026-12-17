@@ -38,7 +38,6 @@
     summaryScoreNumber: document.getElementById('summaryScoreNumber'),
     summaryList: document.getElementById('summaryList'),
     reviewBtn: document.getElementById('reviewBtn'),
-    playAgainBtn: document.getElementById('playAgainBtn'),
   };
 
   // Game State
@@ -1629,7 +1628,6 @@
     if (dom.summaryOverlay) dom.summaryOverlay.classList.add('is-hidden');
   });
   bindCleanClick(dom.reviewBtn, () => enterReviewMode(0));
-  bindCleanClick(dom.playAgainBtn, () => startNewGame());
 
   // Initialize
   initCanvas();

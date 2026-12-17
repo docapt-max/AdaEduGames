@@ -740,6 +740,8 @@ button, .chip-btn, .setting-pill, #btn-clear-canvas, #btn-submit-canvas, #lvl-bt
 
 #play-area.level4-cubes-mode #left-container,
 #play-area.level4-cubes-mode #right-container {
+    position: relative;
+    z-index: 10;
     background: transparent !important;
     border-color: transparent !important;
     border-width: 0 !important;
@@ -764,6 +766,45 @@ button, .chip-btn, .setting-pill, #btn-clear-canvas, #btn-submit-canvas, #lvl-bt
     height: clamp(16px, 3.2vh, 32px);
     max-height: none;
     flex-shrink: 0;
+}
+
+/* Level 4 Counting Blocks Zebra Striping (10 rows from bottom, spanning across both boxes and middle gap) */
+.level4-zebra-backdrop {
+    position: absolute;
+    pointer-events: none;
+    z-index: 5;
+    overflow: hidden;
+    border-top: 1px solid rgba(148, 163, 184, 0.22);
+    --zebra-row: 28px;
+    background-image: repeating-linear-gradient(
+        to top,
+        rgba(165, 180, 252, 0.24) 0px,
+        rgba(165, 180, 252, 0.24) 1px,
+        rgba(99, 102, 241, 0.22) 1px,
+        rgba(99, 102, 241, 0.22) var(--zebra-row),
+        rgba(148, 163, 184, 0.2) var(--zebra-row),
+        rgba(148, 163, 184, 0.2) calc(var(--zebra-row) + 1px),
+        rgba(15, 23, 42, 0.38) calc(var(--zebra-row) + 1px),
+        rgba(15, 23, 42, 0.38) calc(var(--zebra-row) * 2)
+    );
+    background-position: left bottom;
+}
+
+/* When counting blocks are off, shrink number boxes to fit just the numbers without shifting positions */
+#play-area.level4-cubes-mode.level4-blocks-off #left-column,
+#play-area.level4-cubes-mode.level4-blocks-off #right-column {
+    height: auto;
+    padding-bottom: 0;
+}
+
+#play-area.level4-cubes-mode.level4-blocks-off #left-container,
+#play-area.level4-cubes-mode.level4-blocks-off #right-container {
+    display: none;
+}
+
+#play-area.level4-cubes-mode.level4-blocks-off #small-box-left,
+#play-area.level4-cubes-mode.level4-blocks-off #small-box-right {
+    margin-bottom: 0;
 }
 
 /* Handwriting Canvas & Writing Area (Level 1) */
@@ -802,6 +843,26 @@ button, .chip-btn, .setting-pill, #btn-clear-canvas, #btn-submit-canvas, #lvl-bt
 }
 
 .guide-dots-toggle.is-off .guide-dots-swatch {
+    opacity: 0.35;
+    filter: grayscale(0.8);
+    box-shadow: none;
+}
+
+.blocks-swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    background: linear-gradient(135deg, #60a5fa 0%, #6366f1 100%);
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    box-shadow: 0 0 6px rgba(99, 102, 241, 0.6);
+    flex-shrink: 0;
+}
+
+.blocks-toggle.is-off {
+    opacity: 0.78;
+}
+
+.blocks-toggle.is-off .blocks-swatch {
     opacity: 0.35;
     filter: grayscale(0.8);
     box-shadow: none;

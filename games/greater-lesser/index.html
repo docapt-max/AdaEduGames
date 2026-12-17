@@ -63,7 +63,7 @@
                     </button>
                 </div>
 
-                <!-- Settings Gear Icon (Active on Level 4 only) -->
+                <!-- Settings Gear Icon (Active on Level 3 & Level 4) -->
                 <button id="settings-btn" onclick="openSettingsModal()" aria-label="Game Settings"
                     class="hidden bg-slate-800/80 p-2 rounded-full border border-slate-600/80 shadow-md text-slate-300 hover:text-white active:scale-95 transition-all items-center justify-center min-w-[38px] min-h-[38px] opacity-60 hover:opacity-100 active:opacity-100 cursor-pointer"
                     title="Game Settings">
@@ -99,6 +99,9 @@
     <main id="play-area"
         class="w-full max-w-[1040px] flex-1 flex flex-row items-center justify-center gap-4 md:gap-6 px-4 my-auto relative min-h-0">
 
+        <!-- Zebra Striping Backdrop (Level 4 Counting Blocks Mode: spans between left & right boxes) -->
+        <div id="level4-zebra-backdrop" class="hidden level4-zebra-backdrop" aria-hidden="true"></div>
+
         <!-- Left Side: Big Box 1 + Small Box 1 Below -->
         <div id="left-column" class="flex-1 flex flex-col h-full max-h-[460px] min-h-[300px] relative justify-center">
             <!-- Big Box 1 -->
@@ -123,7 +126,7 @@
                 </div>
             </div>
 
-            <!-- Canvas Action Bar: Clear, Submit & Guide Dots Toggle (Level 3 & Level 4) -->
+            <!-- Canvas Action Bar: Clear & Submit (Level 3 & Level 4) -->
             <div id="canvas-action-bar" class="flex flex-wrap items-center justify-center gap-2 md:gap-2.5 mb-2.5 md:mb-3 select-none">
                 <button id="btn-clear-canvas" type="button" aria-label="Clear drawing"
                     class="px-3.5 py-1.5 md:px-4 md:py-1.5 bg-slate-800/90 hover:bg-slate-700 active:bg-slate-900 active:scale-95 text-indigo-200 hover:text-white text-xs md:text-sm font-extrabold rounded-full border border-indigo-400/50 shadow-sm transition-all flex items-center gap-1.5 cursor-pointer select-none">
@@ -132,11 +135,6 @@
                 <button id="btn-submit-canvas" type="button" aria-label="Submit drawing"
                     class="px-4 py-1.5 md:px-5 md:py-1.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-95 text-white text-xs md:text-sm font-black rounded-full border border-emerald-400/70 shadow-[0_2px_12px_rgba(16,185,129,0.35)] transition-all flex items-center gap-1.5 cursor-pointer select-none">
                     <span>✓</span> Submit
-                </button>
-                <button id="btn-toggle-guide-dots" type="button" onclick="toggleGuideDots()" aria-pressed="true" aria-label="Toggle guide dots"
-                    class="guide-dots-toggle px-3 py-1.5 md:px-3.5 md:py-1.5 bg-slate-800/90 hover:bg-slate-700 active:bg-slate-900 active:scale-95 text-indigo-200 hover:text-white text-xs md:text-sm font-extrabold rounded-full border border-indigo-400/50 shadow-sm transition-all flex items-center gap-1.5 cursor-pointer select-none">
-                    <span class="guide-dots-swatch" aria-hidden="true"></span>
-                    <span id="guide-dots-toggle-label">Dots: On</span>
                 </button>
             </div>
             <!-- Canvas Writing Card (Level 3 & Level 4) -->
@@ -183,9 +181,9 @@
         Next ➡️
     </button>
 
-    <!-- Settings Modal (Configuration for Level 4) -->
+    <!-- Settings Modal (Configuration for Level 3 & Level 4) -->
     <div id="settings-modal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-md z-50 flex items-center justify-center p-4">
-        <div class="bg-slate-900 border-2 border-slate-700 rounded-3xl p-5 md:p-6 shadow-[0_0_50px_rgba(0,0,0,0.85)] max-w-md w-full text-white animate-popIn">
+        <div class="bg-slate-900 border-2 border-slate-700 rounded-3xl p-5 md:p-6 shadow-[0_0_50px_rgba(0,0,0,0.85)] max-w-md w-full max-h-[90dvh] overflow-y-auto text-white animate-popIn">
             <div class="flex items-center justify-between pb-3 border-b border-slate-800 mb-4">
                 <div class="flex items-center gap-2">
                     <span class="text-2xl">⚙️</span>
@@ -194,42 +192,68 @@
                 <button onclick="closeSettingsModal()" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center text-lg font-bold transition-all cursor-pointer">✕</button>
             </div>
 
-            <!-- Level 4 Settings Content: Digits & Difficulty -->
+            <!-- Settings Content -->
             <div id="settings-content-level4">
-                <!-- Option 1: Digits -->
-                <div class="mb-4">
-                    <label class="block text-xs font-black uppercase tracking-wider text-indigo-300 mb-2">Number of Digits</label>
-                    <div class="grid grid-cols-3 gap-2">
-                        <button id="opt-digit-1" onclick="selectDigitSetting(1)" class="setting-pill flex flex-col items-center justify-center py-2.5 px-2 rounded-2xl border-2 transition-all cursor-pointer">
-                            <span class="text-base font-black">1 Digit</span>
-                            <span class="text-[10px] text-indigo-200/80 font-medium mt-0.5">Unit Cubes 🧊</span>
-                        </button>
-                        <button id="opt-digit-2" onclick="selectDigitSetting(2)" class="setting-pill flex flex-col items-center justify-center py-2.5 px-2 rounded-2xl border-2 transition-all cursor-pointer">
-                            <span class="text-base font-black">2 Digits</span>
-                            <span class="text-[10px] text-indigo-200/80 font-medium mt-0.5">Numbers Only 🔢</span>
-                        </button>
-                        <button id="opt-digit-3" onclick="selectDigitSetting(3)" class="setting-pill flex flex-col items-center justify-center py-2.5 px-2 rounded-2xl border-2 transition-all cursor-pointer">
-                            <span class="text-base font-black">3 Digits</span>
-                            <span class="text-[10px] text-indigo-200/80 font-medium mt-0.5">Numbers Only 💯</span>
-                        </button>
+                <!-- Level 4 Only: Digits & Difficulty -->
+                <div id="settings-level4-options">
+                    <!-- Option 1: Digits -->
+                    <div class="mb-4">
+                        <label class="block text-xs font-black uppercase tracking-wider text-indigo-300 mb-2">Number of Digits</label>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button id="opt-digit-1" onclick="selectDigitSetting(1)" class="setting-pill flex flex-col items-center justify-center py-2.5 px-2 rounded-2xl border-2 transition-all cursor-pointer">
+                                <span class="text-base font-black">1 Digit</span>
+                                <span class="text-[10px] text-indigo-200/80 font-medium mt-0.5">Unit Cubes 🧊</span>
+                            </button>
+                            <button id="opt-digit-2" onclick="selectDigitSetting(2)" class="setting-pill flex flex-col items-center justify-center py-2.5 px-2 rounded-2xl border-2 transition-all cursor-pointer">
+                                <span class="text-base font-black">2 Digits</span>
+                                <span class="text-[10px] text-indigo-200/80 font-medium mt-0.5">Numbers Only 🔢</span>
+                            </button>
+                            <button id="opt-digit-3" onclick="selectDigitSetting(3)" class="setting-pill flex flex-col items-center justify-center py-2.5 px-2 rounded-2xl border-2 transition-all cursor-pointer">
+                                <span class="text-base font-black">3 Digits</span>
+                                <span class="text-[10px] text-indigo-200/80 font-medium mt-0.5">Numbers Only 💯</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Option 2: Difficulty Mode -->
+                    <div class="mb-4">
+                        <label class="block text-xs font-black uppercase tracking-wider text-indigo-300 mb-2">Difficulty Mode</label>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button id="opt-diff-easy" onclick="selectDifficultySetting('easy')" class="setting-pill flex flex-col items-center justify-center py-2.5 px-2 rounded-2xl border-2 transition-all cursor-pointer">
+                                <span class="text-base font-black text-emerald-400">Easy</span>
+                                <span class="text-[10px] text-slate-300 font-medium mt-0.5">Starter</span>
+                            </button>
+                            <button id="opt-diff-medium" onclick="selectDifficultySetting('medium')" class="setting-pill flex flex-col items-center justify-center py-2.5 px-2 rounded-2xl border-2 transition-all cursor-pointer">
+                                <span class="text-base font-black text-amber-400">Medium</span>
+                                <span class="text-[10px] text-slate-300 font-medium mt-0.5">Tens Place</span>
+                            </button>
+                            <button id="opt-diff-hard" onclick="selectDifficultySetting('hard')" class="setting-pill flex flex-col items-center justify-center py-2.5 px-2 rounded-2xl border-2 transition-all cursor-pointer">
+                                <span class="text-base font-black text-rose-400">Hard</span>
+                                <span class="text-[10px] text-slate-300 font-medium mt-0.5">Ones Place</span>
+                            </button>
+                        </div>
                     </div>
                 </div>
 
-                <!-- Option 2: Difficulty Mode -->
+                <!-- Visual Helpers: Counting Blocks & Guide Dots Toggles -->
                 <div class="mb-4">
-                    <label class="block text-xs font-black uppercase tracking-wider text-indigo-300 mb-2">Difficulty Mode</label>
-                    <div class="grid grid-cols-3 gap-2">
-                        <button id="opt-diff-easy" onclick="selectDifficultySetting('easy')" class="setting-pill flex flex-col items-center justify-center py-2.5 px-2 rounded-2xl border-2 transition-all cursor-pointer">
-                            <span class="text-base font-black text-emerald-400">Easy</span>
-                            <span class="text-[10px] text-slate-300 font-medium mt-0.5">Starter</span>
+                    <label class="block text-xs font-black uppercase tracking-wider text-indigo-300 mb-2">Visual Helpers</label>
+                    <div id="settings-helpers-grid" class="grid grid-cols-2 gap-2">
+                        <button id="btn-toggle-blocks" type="button" onclick="toggleCountingBlocksSetting()" aria-pressed="true" aria-label="Toggle counting blocks"
+                            class="setting-pill blocks-toggle flex flex-col items-center justify-center py-2.5 px-2 rounded-2xl border-2 transition-all cursor-pointer">
+                            <span class="flex items-center gap-1.5 text-base font-black">
+                                <span class="blocks-swatch" aria-hidden="true"></span>
+                                <span id="blocks-toggle-label">Blocks: On</span>
+                            </span>
+                            <span id="blocks-toggle-sub" class="text-[10px] text-indigo-200/80 font-medium mt-0.5">Counting Cubes</span>
                         </button>
-                        <button id="opt-diff-medium" onclick="selectDifficultySetting('medium')" class="setting-pill flex flex-col items-center justify-center py-2.5 px-2 rounded-2xl border-2 transition-all cursor-pointer">
-                            <span class="text-base font-black text-amber-400">Medium</span>
-                            <span class="text-[10px] text-slate-300 font-medium mt-0.5">Tens Place</span>
-                        </button>
-                        <button id="opt-diff-hard" onclick="selectDifficultySetting('hard')" class="setting-pill flex flex-col items-center justify-center py-2.5 px-2 rounded-2xl border-2 transition-all cursor-pointer">
-                            <span class="text-base font-black text-rose-400">Hard</span>
-                            <span class="text-[10px] text-slate-300 font-medium mt-0.5">Ones Place</span>
+                        <button id="btn-toggle-guide-dots" type="button" onclick="toggleGuideDotsSetting()" aria-pressed="true" aria-label="Toggle guide dots"
+                            class="setting-pill guide-dots-toggle flex flex-col items-center justify-center py-2.5 px-2 rounded-2xl border-2 transition-all cursor-pointer">
+                            <span class="flex items-center gap-1.5 text-base font-black">
+                                <span class="guide-dots-swatch" aria-hidden="true"></span>
+                                <span id="guide-dots-toggle-label">Dots: On</span>
+                            </span>
+                            <span class="text-[10px] text-indigo-200/80 font-medium mt-0.5">Canvas Guides</span>
                         </button>
                     </div>
                 </div>
@@ -239,7 +263,7 @@
                     <!-- Injected dynamically -->
                 </div>
 
-                <!-- Action Buttons for Level 1 -->
+                <!-- Action Buttons -->
                 <div class="flex gap-2.5">
                     <button onclick="closeSettingsModal()" class="flex-1 min-h-[46px] py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-300 font-bold text-sm transition-all cursor-pointer">Cancel</button>
                     <button onclick="saveAndApplySettings()" class="flex-1 min-h-[46px] py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-emerald-600 hover:from-indigo-500 hover:to-emerald-500 active:scale-95 text-white font-extrabold text-sm shadow-lg transition-all cursor-pointer">Save &amp; Play 🎮</button>

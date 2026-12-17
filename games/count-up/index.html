@@ -90,15 +90,21 @@
                 <!-- Past number pills injected by JS -->
             </div>
 
-            <!-- Active Middle Number Card -->
-            <div id="active-card"
-                class="active-number-card game-board bg-slate-800 rounded-3xl border-4 border-slate-600 flex items-center justify-center relative shrink-0">
-                <span id="active-number-display" class="count-number-display">0</span>
-                <!-- Discreet Adult Hold-to-Peek Trigger (Only visible on hidden '?' steps) -->
-                <button id="peek-btn" type="button" aria-label="Hold to peek at number" title="Hold to peek (Adult)"
-                    class="hidden peek-btn">
-                    👁
-                </button>
+            <!-- Active Middle Number Row: Centered Card + Number Name Outside -->
+            <div class="active-card-wrapper relative flex flex-col sm:flex-row items-center justify-center shrink-0">
+                <div id="active-card"
+                    class="active-number-card game-board bg-slate-800 rounded-3xl border-4 border-slate-600 flex items-center justify-center relative shrink-0">
+                    <span id="active-number-display" class="count-number-display">0</span>
+                    <!-- Discreet Adult Hold-to-Peek Trigger (Only visible on hidden '?' steps) -->
+                    <button id="peek-btn" type="button" aria-label="Hold to peek at number" title="Hold to peek (Adult)"
+                        class="hidden peek-btn">
+                        👁
+                    </button>
+                </div>
+
+                <div id="number-name-box" class="number-name-box hidden" aria-live="polite">
+                    <span id="number-name-text">Zero</span>
+                </div>
             </div>
         </div>
 
@@ -138,7 +144,7 @@
     <div id="settings-modal"
         class="hidden fixed inset-0 bg-black/75 backdrop-blur-md z-50 flex items-center justify-center p-4">
         <div
-            class="bg-slate-900 border-2 border-slate-700 rounded-3xl p-5 md:p-6 shadow-[0_0_50px_rgba(0,0,0,0.85)] max-w-md w-full text-white animate-popIn">
+            class="bg-slate-900 border-2 border-slate-700 rounded-3xl p-5 md:p-6 shadow-[0_0_50px_rgba(0,0,0,0.85)] max-w-md w-full max-h-[90dvh] overflow-y-auto text-white animate-popIn">
             <div class="flex items-center justify-between pb-3 border-b border-slate-800 mb-4">
                 <div class="flex items-center gap-2">
                     <span class="text-2xl">⚙️</span>
@@ -160,12 +166,12 @@
                     <button id="opt-digit-2" type="button" onclick="selectDigitSetting(2)"
                         class="setting-pill flex flex-col items-center justify-center py-2.5 px-2 rounded-2xl border-2 transition-all cursor-pointer">
                         <span class="text-base font-black">2 Digits</span>
-                        <span class="text-[11px] text-indigo-200/80 font-medium mt-0.5">10 to 100</span>
+                        <span class="text-[11px] text-indigo-200/80 font-medium mt-0.5">0 to 100</span>
                     </button>
                     <button id="opt-digit-3" type="button" onclick="selectDigitSetting(3)"
                         class="setting-pill flex flex-col items-center justify-center py-2.5 px-2 rounded-2xl border-2 transition-all cursor-pointer">
                         <span class="text-base font-black">3 Digits</span>
-                        <span class="text-[11px] text-indigo-200/80 font-medium mt-0.5">100 to 1000</span>
+                        <span class="text-[11px] text-indigo-200/80 font-medium mt-0.5">0 to 1000</span>
                     </button>
                 </div>
             </div>
@@ -198,6 +204,23 @@
                         class="setting-pill flex flex-col items-center justify-center py-2.5 px-2 rounded-2xl border-2 transition-all cursor-pointer">
                         <span class="text-base font-black text-rose-400">Hard</span>
                         <span class="text-[10px] text-slate-300 font-medium mt-0.5">Every 12th–15th</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Option 4: Number Name Display -->
+            <div class="mb-4">
+                <label class="block text-xs font-black uppercase tracking-wider text-indigo-300 mb-2">Number Name</label>
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="opt-name-on" type="button" onclick="selectNumberNameSetting(true)"
+                        class="setting-pill flex flex-col items-center justify-center py-2.5 px-2 rounded-2xl border-2 transition-all cursor-pointer">
+                        <span class="text-base font-black text-emerald-400">On</span>
+                        <span class="text-[10px] text-slate-300 font-medium mt-0.5">Show Word Name</span>
+                    </button>
+                    <button id="opt-name-off" type="button" onclick="selectNumberNameSetting(false)"
+                        class="setting-pill flex flex-col items-center justify-center py-2.5 px-2 rounded-2xl border-2 transition-all cursor-pointer">
+                        <span class="text-base font-black text-slate-300">Off</span>
+                        <span class="text-[10px] text-slate-400 font-medium mt-0.5">Number Only</span>
                     </button>
                 </div>
             </div>
