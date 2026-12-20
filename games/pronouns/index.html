@@ -115,7 +115,7 @@
                 <!-- Left 6 Pronouns Bank (Easy Mode Only) -->
                 <aside id="left-pronoun-bank" aria-label="Pronouns list left"
                     class="pronoun-bank hidden flex-col justify-evenly items-center bg-slate-800/75 rounded-3xl border-2 border-slate-700/80 px-2.5 py-2 md:px-3.5 md:py-3 shrink-0 shadow-lg">
-                    <!-- Populated by JS: I, mine, You, yours, He, his -->
+                    <!-- Populated by JS: I, we, he, she, they, you -->
                 </aside>
 
                 <!-- Center Falling Words Area -->
@@ -135,6 +135,14 @@
                     <div id="falling-floor"
                         class="falling-floor absolute bottom-0 inset-x-0 h-3 flex items-center justify-center pointer-events-none z-20">
                     </div>
+                    <!-- Start Overlay (Shown before Level 1 starts; keeps "Pronouns" heading visible) -->
+                    <div id="falling-start-overlay"
+                        class="hidden absolute inset-0 bg-slate-950/25 z-[15] flex-col items-center justify-center gap-3 select-none">
+                        <button id="start-level0-btn" type="button" onclick="beginLevel0Play()"
+                            class="px-9 py-3.5 md:px-11 md:py-4 rounded-full text-xl md:text-2xl font-black text-white bg-gradient-to-r from-emerald-500 via-indigo-500 to-purple-600 hover:from-emerald-400 hover:to-purple-500 active:scale-95 border-2 border-indigo-300 shadow-[0_0_35px_rgba(99,102,241,0.65),0_8px_25px_rgba(0,0,0,0.55)] cursor-pointer transition-all">
+                            ▶️ Start
+                        </button>
+                    </div>
                     <!-- Pause Overlay (Shown when paused on Level 1) -->
                     <div id="falling-pause-overlay"
                         class="hidden absolute inset-0 bg-slate-950/70 backdrop-blur-sm z-30 flex-col items-center justify-center gap-3 select-none">
@@ -149,7 +157,7 @@
                 <!-- Right 6 Pronouns Bank (Easy Mode Only) -->
                 <aside id="right-pronoun-bank" aria-label="Pronouns list right"
                     class="pronoun-bank hidden flex-col justify-evenly items-center bg-slate-800/75 rounded-3xl border-2 border-slate-700/80 px-2.5 py-2 md:px-3.5 md:py-3 shrink-0 shadow-lg">
-                    <!-- Populated by JS: She, hers, We, ours, They, theirs -->
+                    <!-- Populated by JS: mine, ours, his, hers, theirs, yours -->
                 </aside>
             </div>
         </section>
@@ -220,7 +228,7 @@
                     <button id="opt-diff-easy" type="button" onclick="selectLevel0Difficulty('easy')"
                         class="setting-pill flex flex-col items-center justify-center py-3 px-3 rounded-2xl border-2 transition-all cursor-pointer">
                         <span class="text-base font-black text-emerald-400">Easy</span>
-                        <span class="text-[11px] text-slate-300 font-medium mt-0.5">Side Lists + Blink Hint</span>
+                        <span class="text-[11px] text-slate-300 font-medium mt-0.5">Side Lists + Glow Hint</span>
                     </button>
                     <button id="opt-diff-normal" type="button" onclick="selectLevel0Difficulty('normal')"
                         class="setting-pill flex flex-col items-center justify-center py-3 px-3 rounded-2xl border-2 transition-all cursor-pointer">

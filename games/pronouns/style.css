@@ -44,28 +44,16 @@
   font-size: clamp(0.95rem, 1.9vw, 1.25rem);
   font-weight: 400;
   line-height: 1.2;
+  white-space: nowrap;
   transition: transform 0.18s ease, border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
 }
 
-@keyframes orangeBlink {
-  0%, 100% {
-    border-color: #f97316;
-    background-color: rgba(249, 115, 22, 0.3);
-    color: #fff7ed;
-    box-shadow: 0 0 18px rgba(249, 115, 22, 0.78);
-    transform: scale(1.06);
-  }
-  50% {
-    border-color: rgba(249, 115, 22, 0.35);
-    background-color: rgba(249, 115, 22, 0.1);
-    color: #fed7aa;
-    box-shadow: 0 0 6px rgba(249, 115, 22, 0.25);
-    transform: scale(1);
-  }
-}
-
-.pronoun-bank-item--blinking {
-  animation: orangeBlink 0.75s ease-in-out infinite;
+.pronoun-bank-item--glowing {
+  border-color: #f97316;
+  background-color: rgba(249, 115, 22, 0.28);
+  color: #fff7ed;
+  box-shadow: 0 0 18px rgba(249, 115, 22, 0.78), 0 0 6px rgba(251, 146, 60, 0.45);
+  transform: scale(1.05);
 }
 
 .falling-field {
