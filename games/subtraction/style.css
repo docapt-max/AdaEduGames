@@ -1,0 +1,348 @@
+/* Subtraction Game — Harmonized with Addition & AdaEduGames Design System */
+
+/* Settings Pill States */
+.setting-pill {
+  background-color: rgba(30, 41, 59, 0.7);
+  border-color: rgba(71, 85, 105, 0.5);
+  color: #94a3b8;
+}
+
+.setting-pill:hover {
+  background-color: rgba(51, 65, 85, 0.8);
+  border-color: rgba(99, 102, 241, 0.5);
+  color: #e2e8f0;
+}
+
+.setting-pill-active {
+  background-color: rgba(79, 70, 229, 0.25) !important;
+  border-color: #818cf8 !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 16px rgba(99, 102, 241, 0.45);
+}
+
+/* Main T | O Subtraction Grid (2 columns, no outer box; blends with page background) */
+.subtraction-board {
+  width: clamp(240px, 38vw, 376px);
+  padding: 0 0 8px 0;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.subtraction-board.card-enter {
+  animation: boardPopIn 0.34s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+}
+
+@keyframes boardPopIn {
+  0% {
+    transform: scale(0.96);
+    opacity: 0.65;
+  }
+
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+/* Faint continuous vertical dotted column line between T and O spanning ALL 4 rows */
+.col-divider-layer {
+  position: absolute;
+  top: 6px;
+  bottom: 10px;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  z-index: 20;
+}
+
+.col-dotted-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 0;
+  border-left: 2.5px dotted rgba(148, 163, 184, 0.15);
+}
+
+/* Faint horizontal dashed lines between Borrow / First / Second numbers */
+.divider-dashed {
+  width: 100%;
+  margin: 0 auto;
+  height: 0;
+  border-top: 2.5px dashed rgba(148, 163, 184, 0.14);
+  position: relative;
+  z-index: 15;
+  pointer-events: none;
+}
+
+/* Borrow Row (Writable over pale gray T | O watermarks, no digit recognition) */
+.borrow-row {
+  position: relative;
+  z-index: 10;
+  margin-top: 4px;
+}
+
+.borrow-slot {
+  position: relative;
+  width: 100%;
+  height: clamp(78px, 13.5vh, 114px);
+  min-width: 0;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Very pale gray watermark letters T, O sitting behind the drawable borrow canvas */
+.to-watermark {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(2.8rem, 6.2vw, 4.4rem);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: rgba(203, 213, 225, 0.16);
+  pointer-events: none;
+  user-select: none;
+  z-index: 1;
+  line-height: 1;
+}
+
+/* Operand Digit Rows */
+.number-row {
+  position: relative;
+  z-index: 10;
+}
+
+.number-cell {
+  height: clamp(62px, 11vh, 92px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.operand-digit {
+  font-size: clamp(2.5rem, 6vw, 4.1rem);
+  font-weight: 900;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  background: linear-gradient(135deg, #ffffff 0%, #cbd5e1 60%, #94a3b8 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.55));
+}
+
+/* '−' operator anchored cleanly to the left of the second number row */
+.minus-operator {
+  position: absolute;
+  left: -46px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 34px;
+  text-align: center;
+  font-size: clamp(2.2rem, 5vw, 3.2rem);
+  font-weight: 900;
+  color: #818cf8;
+  line-height: 1;
+  text-shadow: 0 4px 12px rgba(99, 102, 241, 0.35);
+  pointer-events: none;
+  user-select: none;
+  z-index: 15;
+}
+
+/* Answer Writing Area: Solid top & bottom horizontal lines matching page background */
+.answer-area {
+  position: relative;
+  z-index: 10;
+  margin-top: 2px;
+  border-top: 4px solid #cbd5e1;
+  border-bottom: 4px solid #cbd5e1;
+  background: transparent;
+  box-shadow: none;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease;
+}
+
+.answer-area.answer-active {
+  border-top-color: #818cf8;
+  border-bottom-color: #818cf8;
+}
+
+.answer-area.canvas-success {
+  border-top-color: #34d399 !important;
+  border-bottom-color: #34d399 !important;
+  background: transparent;
+  box-shadow: none !important;
+}
+
+.answer-area.canvas-shake {
+  animation: canvasShake 0.35s ease-in-out !important;
+  border-top-color: #f43f5e !important;
+  border-bottom-color: #f43f5e !important;
+  background: transparent;
+  box-shadow: none !important;
+}
+
+.digit-canvas-slot {
+  position: relative;
+  width: 100%;
+  height: clamp(134px, 23.5vh, 198px);
+  min-width: 0;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.digit-slot-header {
+  position: absolute;
+  top: 7px;
+  left: 8px;
+  right: 8px;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  pointer-events: none;
+}
+
+.digit-read-pill {
+  pointer-events: none;
+}
+
+.write-canvas {
+  display: block;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Eraser button & active cursor state */
+.eraser-btn-active {
+  opacity: 1 !important;
+  background-color: rgba(244, 63, 94, 0.25) !important;
+  border-color: #fb7185 !important;
+  color: #ffe4e6 !important;
+  box-shadow: 0 0 18px rgba(244, 63, 94, 0.45) !important;
+}
+
+.eraser-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.subtraction-board.eraser-mode .write-canvas {
+  cursor: cell;
+}
+
+.subtraction-board.eraser-mode .answer-area {
+  border-top-color: #fb7185;
+  border-bottom-color: #fb7185;
+  box-shadow: none;
+}
+
+/* Controls */
+#canvasSubmitBtn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* Feedback Pill */
+.feedback-pill {
+  padding: 4px 16px;
+  border-radius: 9999px;
+  font-size: clamp(0.88rem, 1.4vw, 1.05rem);
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.feedback-pill--correct {
+  background: rgba(16, 185, 129, 0.2);
+  color: #34d399;
+  border: 2px solid rgba(52, 211, 153, 0.6);
+  box-shadow: 0 0 18px rgba(16, 185, 129, 0.35);
+}
+
+.feedback-pill--wrong {
+  background: rgba(244, 63, 94, 0.2);
+  color: #fda4af;
+  border: 2px solid rgba(251, 113, 133, 0.6);
+  box-shadow: 0 0 18px rgba(244, 63, 94, 0.35);
+}
+
+/* Overlay Next Button */
+#next-btn {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translate(-50%, 0);
+  z-index: 50;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.15s ease;
+}
+
+#next-btn:hover {
+  transform: translate(-50%, -2px) scale(1.03);
+}
+
+#next-btn:active {
+  transform: translate(-50%, 0) scale(0.95);
+}
+
+@media (min-width: 768px) and (orientation: landscape) {
+  #next-btn {
+    bottom: 24px;
+  }
+}
+
+@keyframes popIn {
+  0% {
+    transform: scale(0.8);
+    opacity: 0;
+  }
+
+  80% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-popIn {
+  animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+}
+
+/* Compact adjustments for short screens */
+@media (max-height: 660px) {
+  .borrow-slot {
+    height: 66px;
+  }
+
+  .number-cell {
+    height: 52px;
+  }
+
+  .digit-canvas-slot {
+    height: 118px;
+  }
+
+  .to-watermark {
+    font-size: 2.3rem;
+  }
+
+  .operand-digit {
+    font-size: 2.3rem;
+  }
+}

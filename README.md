@@ -16,6 +16,8 @@ A unified collection of tactile, distraction-free educational games optimized fo
    - 10 alternating rounds of writing number names from numbers (5 rounds) and writing numbers from number names (5 rounds), with configurable 1-digit (`0–9`), 2-digit (`10–99`), and 3-digit (`100–1000`, 1000 included) ranges.
 6. **Addition** (`games/addition/`)
    - Columnar `H | T | O` addition with handwriting recognition, faint place-value guide lines, writable carry-over area directly over pale gray `H`, `T`, and `O` watermarks, top-right eraser toggle, and 4 levels: 1-digit including `0` (Level 1), 2-digit (Level 2), three 2-digit numbers (Level 3), and 3-digit (Level 4), all with sums under 1000.
+7. **Subtraction** (`games/subtraction/`)
+   - Columnar `T | O` subtraction (no hundreds place) matching Addition's borderless layout, faint guide lines, writable borrow area over pale gray `T` and `O` watermarks, top-right eraser toggle, and 2 levels: 2-digit minus 1-digit (Level 1) and 2-digit minus 2-digit (Level 2).
 
 ## Publishing to GitHub Pages
 
