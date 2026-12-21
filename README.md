@@ -14,6 +14,8 @@ A unified collection of tactile, distraction-free educational games optimized fo
    - Guided counting practice from 0 to 1000 with configurable digit ranges (1/2/3 digits), custom series length, upward fading number trail, and Easy/Medium/Hard checkpoint frequency.
 5. **Number Names** (`games/number-names/`)
    - 10 alternating rounds of writing number names from numbers (5 rounds) and writing numbers from number names (5 rounds), with configurable 1-digit (`0–9`), 2-digit (`10–99`), and 3-digit (`100–1000`, 1000 included) ranges.
+6. **Addition** (`games/addition/`)
+   - Columnar `H | T | O` addition with handwriting recognition, faint place-value guide lines, writable carry-over area directly over pale gray `H`, `T`, and `O` watermarks, top-right eraser toggle, and 4 levels: 1-digit including `0` (Level 1), 2-digit (Level 2), three 2-digit numbers (Level 3), and 3-digit (Level 4), all with sums under 1000.
 
 ## Publishing to GitHub Pages
 
