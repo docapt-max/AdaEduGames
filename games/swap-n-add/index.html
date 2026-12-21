@@ -38,7 +38,7 @@
         <span class="hidden sm:inline">Games</span>
       </a>
 
-      <!-- Top Right: Subtle Translucent Controls (Sound & Restart) -->
+      <!-- Top Right: Subtle Translucent Controls (Sound, Restart & Settings) -->
       <div class="translucent-pill flex items-center bg-slate-800/80 p-1 rounded-full border border-slate-600/80 shadow-md select-none backdrop-blur-sm gap-1">
         <button id="soundBtn" type="button" aria-label="Toggle Sound" title="Toggle sound effects"
           class="px-2.5 py-1 min-h-[36px] min-w-[38px] rounded-full text-slate-300 hover:text-white hover:bg-slate-700/70 transition-all flex items-center justify-center cursor-pointer">
@@ -54,18 +54,26 @@
           </svg>
         </button>
 
-        <button id="restartBtn" type="button" aria-label="New Game" title="Start a new 10-round game"
+        <button id="restartBtn" type="button" aria-label="New Game" title="Start a new game"
           class="px-2.5 py-1 min-h-[36px] min-w-[38px] rounded-full text-slate-300 hover:text-white hover:bg-slate-700/70 transition-all flex items-center justify-center cursor-pointer">
           <svg viewBox="0 0 24 24" class="w-5 h-5 fill-none stroke-current" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 12a9 9 0 1 1-2.64-6.36" />
             <path d="M21 3v6h-6" />
           </svg>
         </button>
+
+        <button id="settingsBtn" type="button" aria-label="Game Settings" title="Game Settings"
+          class="px-2.5 py-1 min-h-[36px] min-w-[38px] rounded-full text-slate-300 hover:text-white hover:bg-slate-700/70 transition-all flex items-center justify-center cursor-pointer">
+          <svg viewBox="0 0 24 24" class="w-5 h-5 fill-none stroke-current" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </button>
       </div>
     </div>
 
-    <!-- Centered 10-Round Scoreboard Pill -->
-    <div id="scoreboard" role="button" tabindex="0" aria-label="10-round scoreboard" title="Tap to continue when highlighted"
+    <!-- Centered Scoreboard Pill -->
+    <div id="scoreboard" role="button" tabindex="0" aria-label="Round scoreboard" title="Tap to continue when highlighted"
       class="flex items-center justify-center gap-1.5 md:gap-2 text-base md:text-lg bg-slate-800/90 py-1 px-3.5 md:py-1.5 md:px-5 rounded-full border border-slate-600 shadow-md select-none backdrop-blur-sm transition-all mb-1">
       <!-- Score indicators populated by game.js -->
     </div>
@@ -160,6 +168,41 @@
     </div>
   </div>
 
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-md z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="bg-slate-900 border-2 border-indigo-400/50 rounded-3xl p-6 max-w-md w-full max-h-[90dvh] overflow-y-auto shadow-[0_0_50px_rgba(0,0,0,0.85)]">
+      <div class="flex items-center justify-between mb-4">
+        <h2 id="settingsTitle" class="text-xl md:text-2xl font-black text-white flex items-center gap-2">
+          <span>⚙️</span>
+          <span>Game Settings</span>
+        </h2>
+        <button id="closeSettingsBtn" type="button" aria-label="Close Settings"
+          class="text-slate-400 hover:text-white p-1 rounded-full cursor-pointer text-xl font-bold leading-none">✕</button>
+      </div>
+
+      <!-- Number of Rounds -->
+      <div class="mb-4">
+        <label for="roundsInput"
+          class="block text-xs font-black uppercase tracking-wider text-indigo-300 mb-2">Rounds per Game</label>
+        <input id="roundsInput" type="number" inputmode="numeric" min="1" max="30" value="10"
+          class="w-full py-2.5 px-4 rounded-2xl bg-slate-800 border-2 border-indigo-400/60 focus:border-indigo-400 focus:outline-none text-white font-black text-lg text-center tabular-nums" />
+      </div>
+
+      <!-- Dynamic Hint Box -->
+      <div id="settingsHint"
+        class="p-3 rounded-2xl bg-slate-800/80 border border-slate-700/80 text-xs text-indigo-200 mb-5 leading-relaxed">
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex gap-2.5">
+        <button id="cancelSettingsBtn" type="button"
+          class="flex-1 min-h-[46px] py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-300 font-bold text-sm transition-all cursor-pointer">Cancel</button>
+        <button id="saveSettingsBtn" type="button"
+          class="flex-1 min-h-[46px] py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-emerald-600 hover:from-indigo-500 hover:to-emerald-500 active:scale-95 text-white font-extrabold text-sm shadow-lg transition-all cursor-pointer">Save &amp; Play 🎮</button>
+      </div>
+    </div>
+  </div>
+
   <script src="tf.min.js"></script>
   <script>
     if (typeof tf === 'undefined') {
@@ -167,6 +210,9 @@
     }
   </script>
   <script src="model/mnist_embedded.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.min.js"></script>
+  <script src="../../shared/supabase-config.js"></script>
+  <script src="../../shared/cloud-sync.js"></script>
   <script src="game.js"></script>
 </body>
 

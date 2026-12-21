@@ -178,6 +178,14 @@
                 </div>
             </div>
 
+            <!-- Option: Number of Rounds -->
+            <div class="mb-4">
+                <label for="rounds-input"
+                    class="block text-xs font-black uppercase tracking-wider text-indigo-300 mb-2">Rounds per Game</label>
+                <input id="rounds-input" type="number" inputmode="numeric" min="1" max="30" value="10"
+                    class="w-full py-2.5 px-4 rounded-2xl bg-slate-800 border-2 border-indigo-400/60 focus:border-indigo-400 focus:outline-none text-white font-black text-lg text-center tabular-nums" />
+            </div>
+
             <!-- Dynamic Hint Box -->
             <div id="settings-hint"
                 class="p-3 rounded-2xl bg-slate-800/80 border border-slate-700/80 text-xs text-indigo-200 mb-5 leading-relaxed">
@@ -193,6 +201,9 @@
         </div>
     </div>
 
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.min.js"></script>
+    <script src="../../shared/supabase-config.js"></script>
+    <script src="../../shared/cloud-sync.js"></script>
     <script src="game.js"></script>
 </body>
 

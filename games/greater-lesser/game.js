@@ -1,5 +1,8 @@
 // Game Configuration and State
-const MAX_ATTEMPTS = 10;
+const DEFAULT_ROUNDS = 10;
+let totalRounds = DEFAULT_ROUNDS;
+let pendingRounds = DEFAULT_ROUNDS;
+const cloudTracker = window.CloudSync?.createSessionTracker('greater-lesser') || null;
 
 let currentLevel = 1; // Default to Level 1 (Big & Small)
 let currentAttempt = 0;
@@ -78,6 +81,7 @@ const level05PromptText = document.getElementById('level05-prompt-text');
 const settingsBtn = document.getElementById('settings-btn');
 const settingsModal = document.getElementById('settings-modal');
 const settingsHint = document.getElementById('settings-hint');
+const roundsInput = document.getElementById('rounds-input');
 const level4ZebraBackdrop = document.getElementById('level4-zebra-backdrop');
 
 // Shape Color Palette (Vibrant, high-contrast, child-friendly)
@@ -148,23 +152,33 @@ const SHAPES = [
     { type: 'pentagon', name: 'pentagon', render: createPentagonSvg }
 ];
 
-// Pre-generate balanced 10-item pool (supports 2 or 3 choices) to prevent single-choice exploit
-function generateBalancedPool(options) {
+// Pre-generate balanced pool of `count` items (supports 2 or 3 choices) to prevent single-choice exploit
+function generateBalancedPool(options, count = totalRounds) {
     let pool = [];
+    if (count <= 0) return pool;
+
     if (options.length === 2) {
-        pool = [
-            options[0], options[0], options[0], options[0], options[0],
-            options[1], options[1], options[1], options[1], options[1]
-        ];
+        const half = Math.floor(count / 2);
+        const firstCount = half + (count % 2 === 1 && Math.random() < 0.5 ? 1 : 0);
+        const secondCount = count - firstCount;
+        for (let i = 0; i < firstCount; i++) pool.push(options[0]);
+        for (let i = 0; i < secondCount; i++) pool.push(options[1]);
     } else if (options.length === 3) {
-        // e.g. 4 of '<', 4 of '>', 2 of '='
-        pool = [
-            options[0], options[0], options[0], options[0],
-            options[1], options[1], options[1], options[1],
-            options[2], options[2]
-        ];
+        if (count === 1) {
+            pool.push(options[Math.floor(Math.random() * 2)]);
+        } else {
+            const equalCount = count <= 2 ? 0 : Math.max(1, Math.round(count * 0.2));
+            const rem = count - equalCount;
+            const firstCount = Math.floor(rem / 2) + (rem % 2 === 1 && Math.random() < 0.5 ? 1 : 0);
+            const secondCount = rem - firstCount;
+            for (let i = 0; i < firstCount; i++) pool.push(options[0]);
+            for (let i = 0; i < secondCount; i++) pool.push(options[1]);
+            for (let i = 0; i < equalCount; i++) pool.push(options[2]);
+        }
     } else {
-        pool = [...options];
+        for (let i = 0; i < count; i++) {
+            pool.push(options[i % options.length]);
+        }
     }
     let shuffled = [...pool];
     let isValid = false;
@@ -240,7 +254,7 @@ function updateLevelButtonsUI() {
     if (lvlBtn2) lvlBtn2.className = (currentLevel === 2) ? activeClasses : inactiveClasses;
     if (lvlBtn3) lvlBtn3.className = (currentLevel === 3) ? activeClasses : inactiveClasses;
     if (lvlBtn4) lvlBtn4.className = (currentLevel === 4) ? activeClasses : inactiveClasses;
-    if (settingsBtn) settingsBtn.style.display = (currentLevel === 3 || currentLevel === 4) ? 'inline-flex' : 'none';
+    if (settingsBtn) settingsBtn.style.display = 'inline-flex';
 }
 
 // Switch between Level 1, Level 2, Level 3, and Level 4
@@ -274,6 +288,10 @@ function loadSettings() {
         } else if (savedCountingBlocks === '1' || savedCountingBlocks === 'true') {
             showCountingBlocks = true;
         }
+        const savedRounds = parseInt(localStorage.getItem('gt_lt_total_rounds'), 10);
+        if (!Number.isNaN(savedRounds) && savedRounds >= 1 && savedRounds <= 30) {
+            totalRounds = savedRounds;
+        }
     } catch (e) {
         console.warn('Could not load settings from localStorage', e);
     }
@@ -281,6 +299,7 @@ function loadSettings() {
     pendingDifficulty = level2Settings.difficulty;
     pendingShowGuideDots = showGuideDots;
     pendingShowCountingBlocks = showCountingBlocks;
+    pendingRounds = totalRounds;
     applyGuideDotsUI();
     applyCountingBlocksUI();
 }
@@ -373,23 +392,32 @@ function saveSettings() {
         localStorage.setItem('gt_lt_l2_difficulty', level2Settings.difficulty);
         localStorage.setItem('gt_lt_guide_dots', showGuideDots ? '1' : '0');
         localStorage.setItem('gt_lt_counting_blocks', showCountingBlocks ? '1' : '0');
+        localStorage.setItem('gt_lt_total_rounds', String(totalRounds));
     } catch (e) {
         console.warn('Could not save settings to localStorage', e);
     }
+    window.CloudSync?.saveSettings('greater-lesser', {
+        digits: level2Settings.digits,
+        difficulty: level2Settings.difficulty,
+        showGuideDots,
+        showCountingBlocks,
+        totalRounds
+    });
 }
 
-// Settings Modal UI Handlers (Level 3 & Level 4)
+// Settings Modal UI Handlers (All Levels)
 function openSettingsModal() {
-    if (currentLevel !== 3 && currentLevel !== 4) return;
     const modalTitle = document.getElementById('settings-title');
     if (modalTitle) {
-        modalTitle.textContent = currentLevel === 3 ? 'Level 3 Settings' : 'Level 4 Settings';
+        modalTitle.textContent = `Level ${currentLevel} Settings`;
     }
 
     pendingDigits = level2Settings.digits;
     pendingDifficulty = level2Settings.difficulty;
     pendingShowGuideDots = showGuideDots;
     pendingShowCountingBlocks = showCountingBlocks;
+    pendingRounds = totalRounds;
+    if (roundsInput) roundsInput.value = String(pendingRounds);
     updateSettingsUI();
 
     if (settingsModal) {
@@ -429,11 +457,16 @@ window.toggleGuideDotsSetting = toggleGuideDotsSetting;
 
 function updateSettingsUI() {
     const isLevel4 = currentLevel === 4;
+    const hasHelpers = currentLevel === 3 || currentLevel === 4;
     const level4Opts = document.getElementById('settings-level4-options');
+    const helpersSection = document.getElementById('settings-helpers-section');
     const helpersGrid = document.getElementById('settings-helpers-grid');
 
     if (level4Opts) {
         level4Opts.style.display = isLevel4 ? '' : 'none';
+    }
+    if (helpersSection) {
+        helpersSection.style.display = hasHelpers ? '' : 'none';
     }
     if (helpersGrid) {
         helpersGrid.classList.toggle('grid-cols-2', isLevel4);
@@ -498,11 +531,20 @@ function updateSettingsUI() {
         }
     }
 
-    // Hint description (Level 4 only)
+    const parsedRounds = roundsInput ? parseInt(roundsInput.value, 10) : pendingRounds;
+    const safeRounds = (!Number.isNaN(parsedRounds) && parsedRounds >= 1 && parsedRounds <= 30) ? parsedRounds : DEFAULT_ROUNDS;
+
+    // Hint description
     if (settingsHint) {
-        settingsHint.style.display = isLevel4 ? '' : 'none';
+        settingsHint.style.display = '';
         if (isLevel4) {
-            settingsHint.innerHTML = getSettingsHintText(pendingDigits, pendingDifficulty);
+            settingsHint.innerHTML = `${getSettingsHintText(pendingDigits, pendingDifficulty)}<br><b>${safeRounds}</b> round${safeRounds !== 1 ? 's' : ''} per game.`;
+        } else if (currentLevel === 3) {
+            settingsHint.innerHTML = `✍️ <b>Level 3</b>: Read the comparison words and write <b>&lt;</b>, <b>&gt;</b>, or <b>=</b> • <b>${safeRounds}</b> round${safeRounds !== 1 ? 's' : ''} per game.`;
+        } else if (currentLevel === 2) {
+            settingsHint.innerHTML = `🔷 <b>Level 2</b>: Compare shape sizes using <b>&lt;</b> and <b>&gt;</b> • <b>${safeRounds}</b> round${safeRounds !== 1 ? 's' : ''} per game.`;
+        } else {
+            settingsHint.innerHTML = `📐 <b>Level 1</b>: Match <b>Big</b> and <b>Small</b> shapes • <b>${safeRounds}</b> round${safeRounds !== 1 ? 's' : ''} per game.`;
         }
     }
 }
@@ -536,18 +578,28 @@ function getSettingsHintText(digits, difficulty) {
 }
 
 function saveAndApplySettings() {
+    let rawRounds = roundsInput ? parseInt(roundsInput.value, 10) : DEFAULT_ROUNDS;
+    if (Number.isNaN(rawRounds) || rawRounds < 1) rawRounds = DEFAULT_ROUNDS;
+    if (rawRounds > 30) rawRounds = 30;
+
     const modeChanged = level2Settings.digits !== pendingDigits || level2Settings.difficulty !== pendingDifficulty;
+    const roundsChanged = totalRounds !== rawRounds;
     level2Settings.digits = pendingDigits;
     level2Settings.difficulty = pendingDifficulty;
     showGuideDots = pendingShowGuideDots;
     showCountingBlocks = pendingShowCountingBlocks;
+    totalRounds = rawRounds;
     saveSettings();
     closeSettingsModal();
     applyGuideDotsUI();
     applyCountingBlocksUI();
-    if (currentLevel === 4 && modeChanged) {
+    if ((currentLevel === 4 && modeChanged) || roundsChanged) {
         startGame();
     }
+}
+
+if (roundsInput) {
+    roundsInput.addEventListener('input', updateSettingsUI);
 }
 
 // Generate numbers based on selected digits and place-value difficulty
@@ -839,6 +891,7 @@ function scheduleNextPrompt(delayMs = 450) {
 function startGame() {
     roundGeneration += 1;
     clearPendingRoundTimers();
+    if (cloudTracker) cloudTracker.startSession();
 
     currentAttempt = 0;
     score = 0;
@@ -903,7 +956,7 @@ function startGame() {
         chipsContainer.style.display = 'flex';
         if (smallBoxLeft) smallBoxLeft.style.display = 'none';
         if (smallBoxRight) smallBoxRight.style.display = 'none';
-        if (settingsBtn) settingsBtn.style.display = 'none';
+        if (settingsBtn) settingsBtn.style.display = 'inline-flex';
         if (window.HandwritingCanvas) window.HandwritingCanvas.disable();
 
         if (currentLevel === 2) {
@@ -1046,6 +1099,7 @@ function applySmallNumberBoxesFeedback(isCorrect, highlightColumns = isLevel4Cub
 function nextRound() {
     roundGeneration += 1;
     clearPendingRoundTimers();
+    if (cloudTracker) cloudTracker.markRoundStart();
 
     leftContainer.innerHTML = '';
     rightContainer.innerHTML = '';
@@ -2086,7 +2140,7 @@ function showNextPrompt() {
         nextBtn.style.animation = 'none';
         void nextBtn.offsetWidth;
         nextBtn.style.animation = 'overlayPopIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards';
-        if (currentAttempt >= MAX_ATTEMPTS) {
+        if (currentAttempt >= totalRounds) {
             nextBtn.innerHTML = 'See Results 🎉';
         } else {
             nextBtn.innerHTML = 'Next ➡️';
@@ -2113,7 +2167,7 @@ function goToNextRound() {
         scoreboard.classList.remove('scoreboard-active-tap');
     }
 
-    if (currentAttempt >= MAX_ATTEMPTS) {
+    if (currentAttempt >= totalRounds) {
         endGame(false);
     } else {
         isAnsweringBlocked = false;
@@ -2145,33 +2199,45 @@ function showEmojiFeedback(isCorrect) {
 function updateScoreboardUI() {
     scoreboard.innerHTML = '';
     const hasModal = Boolean(document.getElementById('game-over-modal'));
-    for (let i = 0; i < MAX_ATTEMPTS; i++) {
-        const marker = document.createElement('span');
-        if (i < attemptHistory.length) {
-            marker.innerText = attemptHistory[i] ? '✅' : '❌';
-            if (isReviewMode || isGameOver || hasModal) {
-                marker.style.cursor = 'pointer';
-                marker.title = `Tap to inspect Round ${i + 1}`;
-                marker.className = 'inline-flex items-center justify-center rounded-full px-0.5 transition-all';
-                if (isReviewMode && i === reviewIndex) {
-                    marker.style.transform = 'scale(1.28)';
-                    marker.style.boxShadow = '0 0 0 2px #818cf8';
-                    marker.style.background = 'rgba(99, 102, 241, 0.35)';
-                }
-                marker.onclick = (e) => {
-                    e.stopPropagation();
-                    if (isReviewMode) {
-                        renderReviewRound(i);
-                    } else {
-                        enterReviewMode(i);
+
+    if (totalRounds <= 15) {
+        for (let i = 0; i < totalRounds; i++) {
+            const marker = document.createElement('span');
+            if (i < attemptHistory.length) {
+                marker.innerText = attemptHistory[i] ? '✅' : '❌';
+                if (isReviewMode || isGameOver || hasModal) {
+                    marker.style.cursor = 'pointer';
+                    marker.title = `Tap to inspect Round ${i + 1}`;
+                    marker.className = 'inline-flex items-center justify-center rounded-full px-0.5 transition-all';
+                    if (isReviewMode && i === reviewIndex) {
+                        marker.style.transform = 'scale(1.28)';
+                        marker.style.boxShadow = '0 0 0 2px #818cf8';
+                        marker.style.background = 'rgba(99, 102, 241, 0.35)';
                     }
-                };
+                    marker.onclick = (e) => {
+                        e.stopPropagation();
+                        if (isReviewMode) {
+                            renderReviewRound(i);
+                        } else {
+                            enterReviewMode(i);
+                        }
+                    };
+                }
+            } else {
+                marker.innerText = '⚪';
+                marker.style.opacity = '0.3';
             }
-        } else {
-            marker.innerText = '⚪';
-            marker.style.opacity = '0.3';
+            scoreboard.appendChild(marker);
         }
-        scoreboard.appendChild(marker);
+    } else {
+        const correctCount = attemptHistory.filter(Boolean).length;
+        const wrongCount = attemptHistory.length - correctCount;
+        scoreboard.innerHTML = `
+            <span class="text-sm font-black text-indigo-200">Round: ${attemptHistory.length} / ${totalRounds}</span>
+            <span class="text-slate-500">•</span>
+            <span class="text-sm font-black text-emerald-400">✅ ${correctCount}</span>
+            <span class="text-sm font-black text-rose-400">❌ ${wrongCount}</span>
+        `;
     }
 }
 
@@ -2424,13 +2490,13 @@ function renderReviewRound(idx) {
     updateScoreboardUI();
 }
 
-// Update the top-left round badge (all 10 rounds are always playable)
+// Update the top-left round badge (all configured rounds are always playable)
 function updateLivesUI() {
     const livesContainer = document.getElementById('lives-container');
     if (!livesContainer) return;
 
-    const displayRound = Math.min(currentAttempt + 1, MAX_ATTEMPTS);
-    livesContainer.textContent = `Round ${displayRound} of ${MAX_ATTEMPTS}`;
+    const displayRound = Math.min(currentAttempt + 1, totalRounds);
+    livesContainer.textContent = `Round ${displayRound} of ${totalRounds}`;
 }
 
 // Show Game Over modal centered over the screen
@@ -2472,7 +2538,7 @@ function endGame(isThreeStrikes = false) {
     gameOverModal.id = 'game-over-modal';
     gameOverModal.className = 'fixed inset-0 bg-black/70 backdrop-blur-md z-50 flex items-center justify-center p-4';
 
-    const title = isThreeStrikes ? 'Game Over!' : (score >= 8 ? '🎉 Amazing Job!' : '🎉 Game Over!');
+    const title = isThreeStrikes ? 'Game Over!' : (score >= Math.ceil(totalRounds * 0.8) ? '🎉 Amazing Job!' : '🎉 Game Over!');
     const reason = isThreeStrikes ? '<div class="text-rose-400 font-extrabold text-sm md:text-base uppercase tracking-wider mb-2">❌ 3 Wrong Answers</div>' : '';
 
     gameOverModal.innerHTML = `
@@ -2481,7 +2547,7 @@ function endGame(isThreeStrikes = false) {
                 class="absolute top-3.5 right-3.5 w-9 h-9 rounded-full bg-slate-700/80 hover:bg-slate-600 active:scale-95 text-slate-300 hover:text-white flex items-center justify-center text-lg font-black transition-all cursor-pointer">✕</button>
             <div class="text-3xl md:text-4xl font-black text-white mb-1 pr-8 whitespace-nowrap">${title}</div>
             ${reason}
-            <div class="text-2xl md:text-3xl text-emerald-400 font-extrabold whitespace-nowrap mb-5">Score: ${score} / ${MAX_ATTEMPTS}</div>
+            <div class="text-2xl md:text-3xl text-emerald-400 font-extrabold whitespace-nowrap mb-5">Score: ${score} / ${totalRounds}</div>
             <div class="flex flex-col gap-2.5">
                 <button type="button" onclick="enterReviewMode(0)" class="w-full min-h-[48px] py-3 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-95 rounded-2xl text-white text-lg font-bold shadow-xl transition-all cursor-pointer whitespace-nowrap flex items-center justify-center">Review 🔍</button>
             </div>
@@ -2490,6 +2556,37 @@ function endGame(isThreeStrikes = false) {
 
     document.body.appendChild(gameOverModal);
     updateScoreboardUI();
+
+    if (cloudTracker && attemptHistory.length > 0) {
+        const playedRounds = attemptHistory.length;
+        const levelLabel = currentLevel === 4
+            ? `Level 4 (${level2Settings.digits}D ${level2Settings.difficulty})`
+            : `Level ${currentLevel}`;
+        const modeKey = currentLevel === 4
+            ? `L4_d${level2Settings.digits}_${level2Settings.difficulty}_${totalRounds}r`
+            : `L${currentLevel}_${totalRounds}r`;
+        const compactLogs = roundLogs.map((r, idx) => ({
+            round: idx + 1,
+            level: r.level,
+            correct: Boolean(r.isCorrect)
+        }));
+        const syncPromise = cloudTracker.finishSession({
+            levelLabel,
+            modeKey,
+            config: {
+                currentLevel,
+                digits: level2Settings.digits,
+                difficulty: level2Settings.difficulty,
+                showGuideDots,
+                showCountingBlocks,
+                totalRounds
+            },
+            score,
+            totalRounds: playedRounds,
+            roundsLog: compactLogs
+        });
+        window.CloudSync?.appendScoreCardStats(gameOverModal, syncPromise, 0);
+    }
 }
 
 // Global callback for handwriting symbol recognition
@@ -2527,6 +2624,27 @@ window.onload = () => {
         });
     }
     startGame();
+    window.CloudSync?.loadSettings('greater-lesser', (remote) => {
+        if (!remote || currentAttempt > 0 || isGameOver) return;
+        let changed = false;
+        if ([1, 2, 3].includes(remote.digits) && level2Settings.digits !== remote.digits) {
+            level2Settings.digits = remote.digits;
+            changed = true;
+        }
+        if (['easy', 'medium', 'hard'].includes(remote.difficulty) && level2Settings.difficulty !== remote.difficulty) {
+            level2Settings.difficulty = remote.difficulty;
+            changed = true;
+        }
+        if (typeof remote.showGuideDots === 'boolean') showGuideDots = remote.showGuideDots;
+        if (typeof remote.showCountingBlocks === 'boolean') showCountingBlocks = remote.showCountingBlocks;
+        if (remote.totalRounds >= 1 && remote.totalRounds <= 30 && totalRounds !== remote.totalRounds) {
+            totalRounds = remote.totalRounds;
+            changed = true;
+        }
+        applyGuideDotsUI();
+        applyCountingBlocksUI();
+        if (changed) startGame();
+    });
 };
 
 window.addEventListener('resize', updateLevel4ZebraStripes);

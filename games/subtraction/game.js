@@ -90,6 +90,7 @@ function saveSettings() {
   } catch (e) {
     console.warn('Could not save Subtraction settings', e);
   }
+  window.CloudSync?.saveSettings('subtraction', { ...settings });
 }
 
 function needsBorrow(a, b) {
@@ -1269,6 +1270,8 @@ function startGame() {
 
   updateLevelButtonsUI();
   updateScoreboardUI();
+  window._subtractionCloudTracker = window._subtractionCloudTracker || window.CloudSync?.createSessionTracker('subtraction') || null;
+  window._subtractionCloudTracker?.startSession();
   loadNextRound();
 }
 
@@ -1277,6 +1280,7 @@ function loadNextRound() {
   hideNextOverlay();
 
   currentRound += 1;
+  window._subtractionCloudTracker?.markRoundStart();
   const prob = generateProblem(settings.level, settings.borrowMode);
   currentA = prob.a;
   currentB = prob.b;
@@ -1432,6 +1436,13 @@ function submitAnswer() {
 
   const check = checkPlaceValueAnswer(answerDigits, currentDiff);
   stepResults.push(check.isCorrect);
+  window._subtractionCloudTracker?.recordRound({
+    round: currentRound,
+    a: currentA,
+    b: currentB,
+    expected: currentDiff,
+    correct: check.isCorrect
+  });
   stepLogs.push({
     round: currentRound,
     a: currentA,
@@ -1609,6 +1620,17 @@ function endGame() {
   `;
 
   document.body.appendChild(modal);
+
+  if (window._subtractionCloudTracker && stepResults.length > 0) {
+    const syncPromise = window._subtractionCloudTracker.finishSession({
+      levelLabel: `Level ${settings.level} (${settings.borrowMode})`,
+      modeKey: `L${settings.level}_${settings.borrowMode}_${settings.totalRounds}r`,
+      config: { ...settings },
+      score,
+      totalRounds: total
+    });
+    window.CloudSync?.appendScoreCardStats(modal, syncPromise, 0);
+  }
 }
 
 // =========================================================
@@ -1708,4 +1730,12 @@ window.onload = () => {
   initCanvases();
   mnistCNN.init();
   startGame();
+  window.CloudSync?.loadSettings('subtraction', (remote) => {
+    if (!remote || stepResults.length > 0 || phase === 'GAME_OVER') return;
+    let changed = false;
+    if ([1, 2].includes(remote.level) && settings.level !== remote.level) { settings.level = remote.level; changed = true; }
+    if (['mixed', 'borrow', 'none'].includes(remote.borrowMode) && settings.borrowMode !== remote.borrowMode) { settings.borrowMode = remote.borrowMode; changed = true; }
+    if (remote.totalRounds >= 1 && remote.totalRounds <= 30 && settings.totalRounds !== remote.totalRounds) { settings.totalRounds = remote.totalRounds; changed = true; }
+    if (changed) startGame();
+  });
 };

@@ -143,6 +143,7 @@ function saveSettings() {
   } catch (e) {
     console.warn('Could not save pronouns settings', e);
   }
+  window.CloudSync?.saveSettings('pronouns', { level0Difficulty });
 }
 
 function updateLevelButtonsUI() {
@@ -635,6 +636,13 @@ function recordLevel0Outcome(word, isPronoun, isCorrect, outcomeType) {
   if (roundResults.length >= TOTAL_ROUNDS) return;
 
   roundResults.push(isCorrect);
+  window._pronounsCloudTracker?.recordRound({
+    round: roundResults.length,
+    level: 1,
+    word,
+    outcomeType,
+    correct: isCorrect
+  });
   roundLogs.push({
     round: roundResults.length,
     level: 1,
@@ -1008,6 +1016,8 @@ function startGame() {
   updatePauseUI();
   updateScoreboardUI();
   updateControlsUI();
+  window._pronounsCloudTracker = window._pronounsCloudTracker || window.CloudSync?.createSessionTracker('pronouns') || null;
+  window._pronounsCloudTracker?.startSession();
 
   if (currentLevel === 1) {
     startLevel0();
@@ -1158,6 +1168,13 @@ function submitAnswer() {
   roundResults.push(isCorrect);
   const expectedWords = round.tokens.filter((t) => t.isPronoun).map((t) => t.word);
   const selectedWords = round.tokens.filter((t) => selectedIndices.has(t.idx)).map((t) => t.word);
+  window._pronounsCloudTracker?.recordRound({
+    round: currentRoundIdx + 1,
+    level: 2,
+    expectedWords,
+    selectedWords,
+    correct: isCorrect
+  });
 
   roundLogs.push({
     round: currentRoundIdx + 1,
@@ -1424,6 +1441,19 @@ function endGame() {
 
   document.body.appendChild(modal);
   updateScoreboardUI();
+
+  if (window._pronounsCloudTracker && roundResults.length > 0) {
+    const levelLabel = currentLevel === 1 ? `Level 1 (${level0Difficulty})` : 'Level 2 (Sentence)';
+    const modeKey = currentLevel === 1 ? `L1_${level0Difficulty}_${TOTAL_ROUNDS}r` : `L2_${TOTAL_ROUNDS}r`;
+    const syncPromise = window._pronounsCloudTracker.finishSession({
+      levelLabel,
+      modeKey,
+      config: { currentLevel, level0Difficulty, totalRounds: TOTAL_ROUNDS },
+      score,
+      totalRounds: TOTAL_ROUNDS
+    });
+    window.CloudSync?.appendScoreCardStats(modal, syncPromise, 0);
+  }
 }
 
 if (settingsModalEl) {
@@ -1466,4 +1496,11 @@ window.saveAndApplySettings = saveAndApplySettings;
 window.onload = () => {
   loadSettings();
   startGame();
+  window.CloudSync?.loadSettings('pronouns', (remote) => {
+    if (!remote || roundResults.length > 0 || phase === 'GAME_OVER') return;
+    if ((remote.level0Difficulty === 'easy' || remote.level0Difficulty === 'normal') && level0Difficulty !== remote.level0Difficulty) {
+      level0Difficulty = remote.level0Difficulty;
+      startGame();
+    }
+  });
 };

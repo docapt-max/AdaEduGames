@@ -1,10 +1,26 @@
 /* AdaEduGames Hub Styling */
 
+html, body {
+    height: auto;
+    min-height: 100dvh;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
 .hub-card {
+    height: 256px;
     transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275),
                 border-color 0.2s ease,
                 box-shadow 0.2s ease;
     animation: shapePopIn 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275) backwards;
+}
+
+@media (min-width: 1024px) {
+    .hub-card {
+        height: 276px;
+    }
 }
 
 .hub-card:nth-child(2) {

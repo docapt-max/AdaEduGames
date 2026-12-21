@@ -134,6 +134,7 @@ function saveSettings() {
   } catch (e) {
     console.warn('Could not save Count Up settings', e);
   }
+  window.CloudSync?.saveSettings('count-up', { ...settings });
 }
 
 // Build visibility schedule based on Easy / Medium / Hard
@@ -1159,6 +1160,8 @@ function startGame() {
   renderActiveCard(false);
   updateScoreboardUI();
   updateControlsUI();
+  window._countUpCloudTracker = window._countUpCloudTracker || window.CloudSync?.createSessionTracker('count-up') || null;
+  window._countUpCloudTracker?.startSession();
   showNextOverlay();
 }
 
@@ -1357,6 +1360,12 @@ function submitWritingAnswer() {
   const expectedNum = startNumber + currentStep;
   const isCorrect = Number(recognizedAnswer) === expectedNum;
   stepResults.push(isCorrect);
+  window._countUpCloudTracker?.recordRound({
+    step: currentStep,
+    expected: expectedNum,
+    entered: recognizedAnswer,
+    correct: isCorrect
+  });
   stepLogs.push({
     step: currentStep,
     expected: expectedNum,
@@ -1538,6 +1547,17 @@ function endGame() {
   `;
 
   document.body.appendChild(modal);
+
+  if (window._countUpCloudTracker && stepResults.length > 0) {
+    const syncPromise = window._countUpCloudTracker.finishSession({
+      levelLabel: `${settings.digits}D ${settings.difficulty} (len ${settings.seriesLength})`,
+      modeKey: `D${settings.digits}_${settings.difficulty}_${settings.seriesLength}r`,
+      config: { ...settings, startNumber },
+      score,
+      totalRounds: total
+    });
+    window.CloudSync?.appendScoreCardStats(modal, syncPromise, 0);
+  }
 }
 
 // Settings Modal Handlers
@@ -1705,4 +1725,14 @@ window.onload = () => {
   initCanvas();
   mnistCNN.init();
   startGame();
+  window.CloudSync?.loadSettings('count-up', (remote) => {
+    if (!remote || stepResults.length > 0 || phase === 'GAME_OVER') return;
+    let changed = false;
+    if ([1, 2, 3].includes(remote.digits) && settings.digits !== remote.digits) { settings.digits = remote.digits; changed = true; }
+    if (remote.seriesLength >= 1 && remote.seriesLength <= 100 && settings.seriesLength !== remote.seriesLength) { settings.seriesLength = remote.seriesLength; changed = true; }
+    if (['easy', 'medium', 'hard'].includes(remote.difficulty) && settings.difficulty !== remote.difficulty) { settings.difficulty = remote.difficulty; changed = true; }
+    if (typeof remote.showNumberName === 'boolean') settings.showNumberName = remote.showNumberName;
+    if (changed) startGame();
+    else renderActiveCard(false);
+  });
 };

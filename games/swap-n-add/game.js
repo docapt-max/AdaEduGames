@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const TOTAL_ROUNDS = 10;
+  const DEFAULT_ROUNDS = 10;
   const SWAP_DURATION_MS = 1480;
   const GAME_OVER_INPUT_GUARD_MS = 600;
 
@@ -11,6 +11,7 @@
     soundIconOn: document.getElementById('soundIconOn'),
     soundIconOff: document.getElementById('soundIconOff'),
     restartBtn: document.getElementById('restartBtn'),
+    settingsBtn: document.getElementById('settingsBtn'),
 
     scoreboard: document.getElementById('scoreboard'),
     nextBtn: document.getElementById('next-btn'),
@@ -38,10 +39,18 @@
     summaryScoreNumber: document.getElementById('summaryScoreNumber'),
     summaryList: document.getElementById('summaryList'),
     reviewBtn: document.getElementById('reviewBtn'),
+
+    settingsModal: document.getElementById('settingsModal'),
+    closeSettingsBtn: document.getElementById('closeSettingsBtn'),
+    cancelSettingsBtn: document.getElementById('cancelSettingsBtn'),
+    saveSettingsBtn: document.getElementById('saveSettingsBtn'),
+    roundsInput: document.getElementById('roundsInput'),
+    settingsHint: document.getElementById('settingsHint'),
   };
 
   // Game State
   const state = {
+    totalRounds: DEFAULT_ROUNDS,
     rounds: [],
     currentRoundIndex: 0,
     phase: 'AWAITING_FIRST_ANSWER',
@@ -52,6 +61,55 @@
     activeAnimations: [],
     reviewIndex: 0,
   };
+
+  function loadSettings() {
+    try {
+      const savedRounds = parseInt(localStorage.getItem('swap_n_add_total_rounds'), 10);
+      if (!Number.isNaN(savedRounds) && savedRounds >= 1 && savedRounds <= 30) {
+        state.totalRounds = savedRounds;
+      }
+    } catch (e) {
+      console.warn('Could not load Swap n Add settings', e);
+    }
+  }
+
+  function saveSettings() {
+    try {
+      localStorage.setItem('swap_n_add_total_rounds', String(state.totalRounds));
+    } catch (e) {
+      console.warn('Could not save Swap n Add settings', e);
+    }
+    window.CloudSync?.saveSettings('swap-n-add', { totalRounds: state.totalRounds });
+  }
+
+  function updateSettingsUI() {
+    const parsedRounds = dom.roundsInput ? parseInt(dom.roundsInput.value, 10) : state.totalRounds;
+    const safeRounds = (!Number.isNaN(parsedRounds) && parsedRounds >= 1 && parsedRounds <= 30) ? parsedRounds : DEFAULT_ROUNDS;
+    if (dom.settingsHint) {
+      dom.settingsHint.innerHTML = `🔀 <b>Swap &amp; Add</b>: Practice <b>x + y = y + x</b> with single-digit pairs • <b>${safeRounds}</b> round${safeRounds !== 1 ? 's' : ''} per game.`;
+    }
+  }
+
+  function openSettingsModal() {
+    if (dom.roundsInput) dom.roundsInput.value = String(state.totalRounds);
+    updateSettingsUI();
+    if (dom.settingsModal) dom.settingsModal.classList.remove('hidden');
+  }
+
+  function closeSettingsModal() {
+    if (dom.settingsModal) dom.settingsModal.classList.add('hidden');
+  }
+
+  function saveAndApplySettings() {
+    let rawRounds = dom.roundsInput ? parseInt(dom.roundsInput.value, 10) : DEFAULT_ROUNDS;
+    if (Number.isNaN(rawRounds) || rawRounds < 1) rawRounds = DEFAULT_ROUNDS;
+    if (rawRounds > 30) rawRounds = 30;
+
+    state.totalRounds = rawRounds;
+    saveSettings();
+    closeSettingsModal();
+    startNewGame();
+  }
 
   // Audio State (Silent by default to match GreaterthanLesserthanGame; toggleable via top-right pill)
   let audioCtx = null;
@@ -1127,48 +1185,60 @@
     if (!dom.scoreboard) return;
     dom.scoreboard.innerHTML = '';
 
-    for (let i = 0; i < TOTAL_ROUNDS; i += 1) {
-      const round = state.rounds[i];
-      const marker = document.createElement('span');
-      if (round && round.result === 'tick') {
-        marker.innerText = '✅';
-        if (state.phase === 'GAME_OVER' || state.phase === 'REVIEW') {
-          marker.style.cursor = 'pointer';
-          marker.title = `Tap to inspect Round ${i + 1}`;
-          marker.className = 'inline-flex items-center justify-center rounded-full px-0.5 transition-all';
-          if (state.phase === 'REVIEW' && i === state.reviewIndex) {
-            marker.style.transform = 'scale(1.28)';
-            marker.style.boxShadow = '0 0 0 2px #818cf8';
-            marker.style.background = 'rgba(99, 102, 241, 0.35)';
+    if (state.totalRounds <= 15) {
+      for (let i = 0; i < state.totalRounds; i += 1) {
+        const round = state.rounds[i];
+        const marker = document.createElement('span');
+        if (round && round.result === 'tick') {
+          marker.innerText = '✅';
+          if (state.phase === 'GAME_OVER' || state.phase === 'REVIEW') {
+            marker.style.cursor = 'pointer';
+            marker.title = `Tap to inspect Round ${i + 1}`;
+            marker.className = 'inline-flex items-center justify-center rounded-full px-0.5 transition-all';
+            if (state.phase === 'REVIEW' && i === state.reviewIndex) {
+              marker.style.transform = 'scale(1.28)';
+              marker.style.boxShadow = '0 0 0 2px #818cf8';
+              marker.style.background = 'rgba(99, 102, 241, 0.35)';
+            }
+            marker.addEventListener('click', (e) => {
+              e.stopPropagation();
+              if (state.phase === 'REVIEW') renderReviewRound(i);
+              else enterReviewMode(i);
+            });
           }
-          marker.addEventListener('click', (e) => {
-            e.stopPropagation();
-            if (state.phase === 'REVIEW') renderReviewRound(i);
-            else enterReviewMode(i);
-          });
-        }
-      } else if (round && round.result === 'cross') {
-        marker.innerText = '❌';
-        if (state.phase === 'GAME_OVER' || state.phase === 'REVIEW') {
-          marker.style.cursor = 'pointer';
-          marker.title = `Tap to inspect Round ${i + 1}`;
-          marker.className = 'inline-flex items-center justify-center rounded-full px-0.5 transition-all';
-          if (state.phase === 'REVIEW' && i === state.reviewIndex) {
-            marker.style.transform = 'scale(1.28)';
-            marker.style.boxShadow = '0 0 0 2px #818cf8';
-            marker.style.background = 'rgba(99, 102, 241, 0.35)';
+        } else if (round && round.result === 'cross') {
+          marker.innerText = '❌';
+          if (state.phase === 'GAME_OVER' || state.phase === 'REVIEW') {
+            marker.style.cursor = 'pointer';
+            marker.title = `Tap to inspect Round ${i + 1}`;
+            marker.className = 'inline-flex items-center justify-center rounded-full px-0.5 transition-all';
+            if (state.phase === 'REVIEW' && i === state.reviewIndex) {
+              marker.style.transform = 'scale(1.28)';
+              marker.style.boxShadow = '0 0 0 2px #818cf8';
+              marker.style.background = 'rgba(99, 102, 241, 0.35)';
+            }
+            marker.addEventListener('click', (e) => {
+              e.stopPropagation();
+              if (state.phase === 'REVIEW') renderReviewRound(i);
+              else enterReviewMode(i);
+            });
           }
-          marker.addEventListener('click', (e) => {
-            e.stopPropagation();
-            if (state.phase === 'REVIEW') renderReviewRound(i);
-            else enterReviewMode(i);
-          });
+        } else {
+          marker.innerText = '⚪';
+          marker.style.opacity = (i === state.currentRoundIndex && state.phase !== 'GAME_OVER' && state.phase !== 'REVIEW') ? '0.75' : '0.3';
         }
-      } else {
-        marker.innerText = '⚪';
-        marker.style.opacity = (i === state.currentRoundIndex && state.phase !== 'GAME_OVER' && state.phase !== 'REVIEW') ? '0.75' : '0.3';
+        dom.scoreboard.appendChild(marker);
       }
-      dom.scoreboard.appendChild(marker);
+    } else {
+      const completedCount = state.rounds.filter((r) => r.result !== null).length;
+      const correctCount = state.rounds.filter((r) => r.result === 'tick').length;
+      const wrongCount = completedCount - correctCount;
+      dom.scoreboard.innerHTML = `
+        <span class="text-sm font-black text-indigo-200">Round: ${completedCount} / ${state.totalRounds}</span>
+        <span class="text-slate-500">•</span>
+        <span class="text-sm font-black text-emerald-400">✅ ${correctCount}</span>
+        <span class="text-sm font-black text-rose-400">❌ ${wrongCount}</span>
+      `;
     }
   }
 
@@ -1305,7 +1375,7 @@
     if (dom.nextBtn) {
       dom.nextBtn.style.display = 'inline-flex';
       dom.nextBtn.style.animation = 'overlayPopIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards';
-      if (state.currentRoundIndex + 1 >= TOTAL_ROUNDS) {
+      if (state.currentRoundIndex + 1 >= state.totalRounds) {
         dom.nextBtn.innerHTML = 'See Results 🎉';
       } else {
         dom.nextBtn.innerHTML = 'Next ➡️';
@@ -1323,7 +1393,7 @@
     if (dom.nextBtn) dom.nextBtn.style.display = 'none';
     if (dom.scoreboard) dom.scoreboard.classList.remove('scoreboard-active-tap');
 
-    if (state.currentRoundIndex + 1 < TOTAL_ROUNDS) {
+    if (state.currentRoundIndex + 1 < state.totalRounds) {
       state.currentRoundIndex += 1;
       state.typedAnswer = '';
       state.phase = 'AWAITING_FIRST_ANSWER';
@@ -1342,6 +1412,13 @@
     if (!round) return;
 
     round.result = isCorrect ? 'tick' : 'cross';
+    window._swapCloudTracker?.recordRound({
+      round: state.currentRoundIndex + 1,
+      x: round.x,
+      y: round.y,
+      sum: round.sum,
+      correct: isCorrect
+    });
     state.phase = 'ROUND_FEEDBACK';
 
     if (dom.canvasCard) {
@@ -1419,7 +1496,7 @@
     }
 
     const prevBtnHtml = `<button type="button" id="revPrevBtn" ${idx <= 0 ? 'disabled' : ''} class="px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-xs md:text-sm font-black text-white cursor-pointer">⬅️</button>`;
-    const nextBtnHtml = `<button type="button" id="revNextBtn" ${idx >= TOTAL_ROUNDS - 1 ? 'disabled' : ''} class="px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-xs md:text-sm font-black text-white cursor-pointer">➡️</button>`;
+    const nextBtnHtml = `<button type="button" id="revNextBtn" ${idx >= state.totalRounds - 1 ? 'disabled' : ''} class="px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-xs md:text-sm font-black text-white cursor-pointer">➡️</button>`;
     const firstStr = round.firstAnswer !== null ? round.firstAnswer : '—';
     const secondPart = round.secondAnswer !== null ? ` / 2nd: <b>${round.secondAnswer}</b>` : '';
 
@@ -1469,12 +1546,13 @@
     renderScoreboard();
 
     const ticks = state.rounds.filter((r) => r.result === 'tick').length;
-    dom.summaryScoreNumber.textContent = `Score: ${ticks} / ${TOTAL_ROUNDS}`;
+    const total = state.totalRounds;
+    dom.summaryScoreNumber.textContent = `Score: ${ticks} / ${total}`;
 
-    if (ticks === TOTAL_ROUNDS) {
+    if (ticks === total) {
       dom.summaryTitle.textContent = '🎉 Amazing Job!';
       dom.summarySubtitle.innerHTML = 'Perfect score! <strong>x + y = y + x</strong>';
-    } else if (ticks >= 7) {
+    } else if (ticks >= Math.ceil(total * 0.7)) {
       dom.summaryTitle.textContent = '🎉 Awesome Job!';
       dom.summarySubtitle.innerHTML = 'You mastered swapping numbers: <strong>x + y = y + x</strong>';
     } else {
@@ -1498,6 +1576,20 @@
 
     dom.summaryOverlay.classList.remove('is-hidden');
     playFanfareSound();
+
+    if (window._swapCloudTracker) {
+      const completed = state.rounds.filter((r) => r.result !== null).length;
+      if (completed > 0) {
+        const syncPromise = window._swapCloudTracker.finishSession({
+          levelLabel: 'Single-Digit Swap',
+          modeKey: `swap_${total}r`,
+          config: { totalRounds: total },
+          score: ticks,
+          totalRounds: total
+        });
+        window.CloudSync?.appendScoreCardStats(dom.summaryOverlay, syncPromise, 0);
+      }
+    }
   }
 
   function startNewGame() {
@@ -1522,10 +1614,12 @@
     dom.rightCard.style.zIndex = '';
     dom.plusSymbol.classList.remove('operator-symbol--pulse');
 
-    state.rounds = generateRounds(TOTAL_ROUNDS);
+    state.rounds = generateRounds(state.totalRounds);
     state.currentRoundIndex = 0;
     state.typedAnswer = '';
     state.phase = 'AWAITING_FIRST_ANSWER';
+    window._swapCloudTracker = window._swapCloudTracker || window.CloudSync?.createSessionTracker('swap-n-add') || null;
+    window._swapCloudTracker?.startSession();
 
     clearCanvas();
     dom.summaryOverlay.classList.add('is-hidden');
@@ -1577,6 +1671,11 @@
   window.addEventListener('keydown', (e) => {
     if (e.repeat) return;
 
+    if (dom.settingsModal && !dom.settingsModal.classList.contains('hidden')) {
+      if (e.key === 'Escape') closeSettingsModal();
+      return;
+    }
+
     if (e.key === 'Enter') {
       e.preventDefault();
       unlockAudio();
@@ -1624,14 +1723,34 @@
   bindCleanClick(dom.scoreboard, () => goToNextRound());
   bindCleanClick(dom.soundBtn, () => toggleSound());
   bindCleanClick(dom.restartBtn, () => startNewGame());
+  bindCleanClick(dom.settingsBtn, () => openSettingsModal());
+  bindCleanClick(dom.closeSettingsBtn, () => closeSettingsModal());
+  bindCleanClick(dom.cancelSettingsBtn, () => closeSettingsModal());
+  bindCleanClick(dom.saveSettingsBtn, () => saveAndApplySettings());
+  if (dom.roundsInput) {
+    dom.roundsInput.addEventListener('input', updateSettingsUI);
+  }
+  if (dom.settingsModal) {
+    dom.settingsModal.addEventListener('click', (e) => {
+      if (e.target === dom.settingsModal) closeSettingsModal();
+    });
+  }
   bindCleanClick(dom.closeSummaryBtn, () => {
     if (dom.summaryOverlay) dom.summaryOverlay.classList.add('is-hidden');
   });
   bindCleanClick(dom.reviewBtn, () => enterReviewMode(0));
 
   // Initialize
+  loadSettings();
   initCanvas();
   mnistCNN.init();
   updateSoundUI();
   startNewGame();
+  window.CloudSync?.loadSettings('swap-n-add', (remote) => {
+    if (!remote || state.rounds.some((r) => r.result !== null) || state.phase === 'GAME_OVER') return;
+    if (remote.totalRounds >= 1 && remote.totalRounds <= 30 && state.totalRounds !== remote.totalRounds) {
+      state.totalRounds = remote.totalRounds;
+      startNewGame();
+    }
+  });
 })();

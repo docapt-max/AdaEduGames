@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Player Progress — AdaEduGames</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="shared/theme.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.min.js"></script>
+  <script src="shared/supabase-config.js"></script>
+  <script src="shared/cloud-sync.js"></script>
+</head>
+
+<body class="text-white min-h-[100dvh] w-full overflow-x-hidden overflow-y-auto flex flex-col items-center select-none px-3 md:px-6 py-4">
+
+  <!-- Top Navigation -->
+  <header class="w-full max-w-[1160px] flex flex-wrap items-center justify-between gap-2 mb-5">
+    <a href="index.html"
+      class="flex items-center gap-2 bg-slate-800/90 hover:bg-slate-700/90 py-2 px-4 rounded-full border border-slate-600 shadow-md text-sm font-extrabold text-slate-200 hover:text-white no-underline transition-all">
+      <span>🏠</span>
+      <span>All Games</span>
+    </a>
+
+    <div class="flex items-center gap-2">
+      <div id="header-account-pill" class="hidden items-center gap-2 bg-slate-800/90 py-1.5 px-3 rounded-full border border-slate-600 shadow-md text-xs md:text-sm font-bold">
+        <span id="header-account-email" class="text-indigo-200"></span>
+        <button id="btn-sign-out" type="button"
+          class="px-2.5 py-1 rounded-full bg-slate-700 hover:bg-rose-600/80 text-white text-xs font-extrabold transition-colors cursor-pointer">
+          Sign Out
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Loading Gate -->
+  <section id="auth-loading" class="w-full max-w-md my-auto bg-slate-800/90 border-2 border-slate-600 rounded-3xl p-8 text-center shadow-2xl">
+    <div class="text-4xl mb-3 animate-pulse">⏳</div>
+    <h1 class="text-xl font-black text-white mb-1">Checking Sign-In…</h1>
+    <p class="text-sm text-indigo-200/80 font-semibold">Verifying your protected AdaEduGames session.</p>
+  </section>
+
+  <!-- Protected Route Gate (Shown ONLY when not signed in) -->
+  <section id="auth-gate" class="hidden w-full max-w-md my-auto bg-slate-800/95 border-2 border-indigo-400/50 rounded-3xl p-7 text-center shadow-[0_0_40px_rgba(0,0,0,0.75)]">
+    <div class="text-5xl mb-3">🔒</div>
+    <h1 class="text-2xl font-black text-white mb-2">Protected Progress Page</h1>
+    <p class="text-sm text-indigo-200/90 font-semibold mb-6 leading-relaxed">
+      Sign in with your Google (Gmail) account to view scores, round timings, high scores, and synced settings across devices.
+    </p>
+    <button id="btn-google-login" type="button"
+      class="w-full min-h-[50px] py-3 px-5 rounded-2xl bg-white hover:bg-slate-100 active:scale-95 text-slate-900 font-black text-base shadow-xl transition-all cursor-pointer flex items-center justify-center gap-2.5 mb-3">
+      <svg class="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+        <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
+        <path fill="#FBBC05" d="M5.27 14.29A7.12 7.12 0 0 1 4.9 12c0-.79.14-1.56.37-2.29V6.62H1.29A11.97 11.97 0 0 0 0 12c0 1.93.46 3.77 1.29 5.38l3.98-3.09z"/>
+        <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+      </svg>
+      <span>Sign in with Google</span>
+    </button>
+    <p id="auth-error-msg" class="hidden text-xs text-rose-300 font-bold mb-3"></p>
+    <a href="index.html" class="inline-block text-xs font-bold text-indigo-300 hover:text-white underline">← Back to Games Hub</a>
+  </section>
+
+  <!-- Protected Dashboard (Hidden until authenticated) -->
+  <main id="protected-dashboard" class="hidden w-full max-w-[1160px] flex-col gap-5 pb-10">
+
+    <!-- Player Profiles Bar -->
+    <section class="bg-slate-800/90 border-2 border-slate-600/80 rounded-3xl p-4 md:p-5 shadow-xl">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+        <div>
+          <h1 class="text-xl md:text-2xl font-black text-white">📊 Player Progress &amp; Records</h1>
+          <p class="text-xs md:text-sm text-indigo-200/80 font-semibold">Switch child profiles or add a new learner under this Google account.</p>
+        </div>
+        <button id="btn-open-add-player" type="button"
+          class="px-4 py-2 rounded-full bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white text-xs md:text-sm font-extrabold shadow-md cursor-pointer transition-all">
+          + Add Player Profile
+        </button>
+      </div>
+
+      <div id="player-pills" class="flex flex-wrap items-center gap-2"></div>
+
+      <!-- Inline Add Player Form -->
+      <form id="add-player-form" class="hidden mt-4 pt-4 border-t border-slate-700/80 flex flex-wrap items-end gap-3">
+        <div>
+          <label for="new-player-name" class="block text-xs font-black uppercase tracking-wider text-indigo-300 mb-1">Player Name</label>
+          <input id="new-player-name" type="text" maxlength="40" required placeholder="e.g. Ada"
+            class="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-600 focus:border-indigo-400 focus:outline-none text-sm font-bold text-white" />
+        </div>
+        <div>
+          <label for="new-player-avatar" class="block text-xs font-black uppercase tracking-wider text-indigo-300 mb-1">Avatar</label>
+          <select id="new-player-avatar"
+            class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-600 focus:border-indigo-400 focus:outline-none text-base text-white">
+          </select>
+        </div>
+        <button type="submit"
+          class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-extrabold cursor-pointer">Save Profile</button>
+        <button id="btn-cancel-add-player" type="button"
+          class="px-3.5 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-200 text-sm font-bold cursor-pointer">Cancel</button>
+      </form>
+    </section>
+
+    <!-- Summary KPI Cards -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
+      <div class="bg-slate-800/90 border-2 border-slate-600/80 rounded-2xl p-4 shadow-lg">
+        <div class="text-xs font-black uppercase tracking-wider text-indigo-300">Games Played</div>
+        <div id="kpi-games" class="text-2xl md:text-3xl font-black text-white mt-1 tabular-nums">0</div>
+      </div>
+      <div class="bg-slate-800/90 border-2 border-slate-600/80 rounded-2xl p-4 shadow-lg">
+        <div class="text-xs font-black uppercase tracking-wider text-emerald-300">Avg Accuracy</div>
+        <div id="kpi-accuracy" class="text-2xl md:text-3xl font-black text-emerald-400 mt-1 tabular-nums">—</div>
+      </div>
+      <div class="bg-slate-800/90 border-2 border-slate-600/80 rounded-2xl p-4 shadow-lg">
+        <div class="text-xs font-black uppercase tracking-wider text-sky-300">Total Practice Time</div>
+        <div id="kpi-time" class="text-2xl md:text-3xl font-black text-sky-400 mt-1 tabular-nums">0s</div>
+      </div>
+      <div class="bg-slate-800/90 border-2 border-slate-600/80 rounded-2xl p-4 shadow-lg">
+        <div class="text-xs font-black uppercase tracking-wider text-amber-300">Personal Records</div>
+        <div id="kpi-records" class="text-2xl md:text-3xl font-black text-amber-400 mt-1 tabular-nums">0</div>
+      </div>
+    </section>
+
+    <!-- High Scores by Game & Mode -->
+    <section class="bg-slate-800/90 border-2 border-slate-600/80 rounded-3xl p-4 md:p-5 shadow-xl">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <h2 class="text-lg md:text-xl font-black text-white">🏆 Highest Scores &amp; Best Timings</h2>
+        <span class="text-xs font-bold text-indigo-200/80">Grouped by game &amp; mode</span>
+      </div>
+      <div id="high-scores-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+    </section>
+
+    <!-- Recent Sessions -->
+    <section class="bg-slate-800/90 border-2 border-slate-600/80 rounded-3xl p-4 md:p-5 shadow-xl">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <h2 class="text-lg md:text-xl font-black text-white">⏱️ Recent Game Sessions</h2>
+        <span class="text-xs font-bold text-indigo-200/80">Latest 40 completed rounds</span>
+      </div>
+      <div id="sessions-list" class="flex flex-col gap-2.5"></div>
+    </section>
+
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const loadingEl = document.getElementById('auth-loading');
+      const gateEl = document.getElementById('auth-gate');
+      const dashEl = document.getElementById('protected-dashboard');
+      const accountPillEl = document.getElementById('header-account-pill');
+      const accountEmailEl = document.getElementById('header-account-email');
+      const btnGoogleLogin = document.getElementById('btn-google-login');
+      const btnSignOut = document.getElementById('btn-sign-out');
+      const authErrEl = document.getElementById('auth-error-msg');
+
+      const playerPillsEl = document.getElementById('player-pills');
+      const addPlayerForm = document.getElementById('add-player-form');
+      const newPlayerNameInput = document.getElementById('new-player-name');
+      const newPlayerAvatarSelect = document.getElementById('new-player-avatar');
+      const btnOpenAddPlayer = document.getElementById('btn-open-add-player');
+      const btnCancelAddPlayer = document.getElementById('btn-cancel-add-player');
+
+      const kpiGames = document.getElementById('kpi-games');
+      const kpiAccuracy = document.getElementById('kpi-accuracy');
+      const kpiTime = document.getElementById('kpi-time');
+      const kpiRecords = document.getElementById('kpi-records');
+      const highScoresGrid = document.getElementById('high-scores-grid');
+      const sessionsList = document.getElementById('sessions-list');
+
+      // Populate avatar dropdown
+      CloudSync.AVATAR_OPTIONS.forEach((emoji) => {
+        const opt = document.createElement('option');
+        opt.value = emoji;
+        opt.textContent = emoji;
+        newPlayerAvatarSelect.appendChild(opt);
+      });
+
+      function renderPlayers(snapshot) {
+        playerPillsEl.innerHTML = '';
+        const activeId = snapshot.activePlayer?.id;
+        snapshot.players.forEach((player) => {
+          const isActive = player.id === activeId;
+          const wrap = document.createElement('div');
+          wrap.className = `inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1.5 text-sm font-extrabold transition-all ${
+            isActive
+              ? 'bg-indigo-600 border-indigo-300 text-white shadow-md'
+              : 'bg-slate-900/75 border-slate-600 text-slate-300 hover:text-white'
+          }`;
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'flex items-center gap-1.5 cursor-pointer';
+          btn.innerHTML = `<span>${CloudSync.escapeHtml(player.avatar)}</span><span>${CloudSync.escapeHtml(player.display_name)}</span>`;
+          btn.addEventListener('click', () => CloudSync.setActivePlayer(player.id));
+          wrap.appendChild(btn);
+
+          if (snapshot.players.length > 1 && !player.is_default) {
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.title = 'Remove player profile';
+            delBtn.className = 'ml-1 text-xs opacity-70 hover:opacity-100 hover:text-rose-200 cursor-pointer';
+            delBtn.textContent = '✕';
+            delBtn.addEventListener('click', async (e) => {
+              e.stopPropagation();
+              if (confirm(`Delete profile "${player.display_name}" and its saved scores?`)) {
+                await CloudSync.deletePlayer(player.id);
+              }
+            });
+            wrap.appendChild(delBtn);
+          }
+
+          playerPillsEl.appendChild(wrap);
+        });
+      }
+
+      async function renderProgressData() {
+        const { highScores, sessions } = await CloudSync.fetchProgressSummary(40);
+
+        kpiGames.textContent = String(sessions.length);
+        kpiRecords.textContent = String(highScores.length);
+
+        if (sessions.length > 0) {
+          const avgAcc = sessions.reduce((sum, s) => sum + Number(s.accuracy_pct || 0), 0) / sessions.length;
+          const totalMs = sessions.reduce((sum, s) => sum + Number(s.duration_ms || 0), 0);
+          kpiAccuracy.textContent = `${avgAcc.toFixed(0)}%`;
+          kpiTime.textContent = CloudSync.formatDuration(totalMs);
+        } else {
+          kpiAccuracy.textContent = '—';
+          kpiTime.textContent = '0s';
+        }
+
+        // High Scores
+        highScoresGrid.innerHTML = '';
+        if (highScores.length === 0) {
+          highScoresGrid.innerHTML = '<div class="col-span-full text-sm text-slate-400 font-semibold py-4 text-center">Play a round of any game while signed in to record your first high score!</div>';
+        } else {
+          highScores.forEach((hs) => {
+            const meta = CloudSync.GAME_META[hs.game_id] || { title: hs.game_id, icon: '🎮', path: 'index.html' };
+            const card = document.createElement('a');
+            card.href = meta.path;
+            card.className = 'bg-slate-900/75 hover:bg-slate-900 border border-slate-700 hover:border-indigo-400/70 rounded-2xl p-3.5 no-underline transition-all flex flex-col gap-1.5';
+            card.innerHTML = `
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-black text-white text-sm flex items-center gap-1.5">${meta.icon} ${CloudSync.escapeHtml(meta.title)}</span>
+                <span class="text-[11px] font-extrabold text-indigo-300 bg-indigo-950/70 border border-indigo-500/40 rounded-full px-2 py-0.5">${CloudSync.escapeHtml(hs.mode_key)}</span>
+              </div>
+              <div class="flex items-baseline justify-between mt-1">
+                <span class="text-lg font-black text-emerald-400 tabular-nums">${hs.best_score} / ${hs.best_total_rounds} (${Number(hs.best_accuracy_pct).toFixed(0)}%)</span>
+                <span class="text-xs font-bold text-sky-300 tabular-nums">⚡ ${CloudSync.formatDuration(hs.fastest_duration_ms)}</span>
+              </div>
+              <div class="text-[11px] text-slate-400 font-semibold">${hs.games_played} game${hs.games_played !== 1 ? 's' : ''} played</div>
+            `;
+            highScoresGrid.appendChild(card);
+          });
+        }
+
+        // Sessions list
+        sessionsList.innerHTML = '';
+        if (sessions.length === 0) {
+          sessionsList.innerHTML = '<div class="text-sm text-slate-400 font-semibold py-4 text-center">No completed game sessions yet.</div>';
+        } else {
+          sessions.forEach((sess) => {
+            const meta = CloudSync.GAME_META[sess.game_id] || { title: sess.game_id, icon: '🎮' };
+            const dateStr = new Date(sess.played_at).toLocaleString(undefined, {
+              month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'
+            });
+            const row = document.createElement('div');
+            row.className = 'bg-slate-900/75 border border-slate-700/80 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2';
+            row.innerHTML = `
+              <div class="flex items-center gap-2.5">
+                <span class="text-xl">${meta.icon}</span>
+                <div>
+                  <div class="text-sm font-black text-white">${CloudSync.escapeHtml(meta.title)} <span class="text-xs font-bold text-indigo-300">• ${CloudSync.escapeHtml(sess.level_label)}</span></div>
+                  <div class="text-[11px] text-slate-400 font-semibold">${CloudSync.escapeHtml(dateStr)} • Avg ${CloudSync.formatDuration(sess.avg_round_ms)}/round</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-3 text-sm font-black tabular-nums">
+                <span class="text-emerald-400">${sess.score} / ${sess.total_rounds} (${Number(sess.accuracy_pct).toFixed(0)}%)</span>
+                <span class="text-sky-300 text-xs font-bold">⏱️ ${CloudSync.formatDuration(sess.duration_ms)}</span>
+              </div>
+            `;
+            sessionsList.appendChild(row);
+          });
+        }
+      }
+
+      btnGoogleLogin.addEventListener('click', async () => {
+        authErrEl.classList.add('hidden');
+        const { error } = await CloudSync.signInWithGoogle();
+        if (error) {
+          authErrEl.textContent = error.message || 'Could not start Google sign-in.';
+          authErrEl.classList.remove('hidden');
+        }
+      });
+
+      btnSignOut.addEventListener('click', async () => {
+        await CloudSync.signOut();
+      });
+
+      btnOpenAddPlayer.addEventListener('click', () => {
+        addPlayerForm.classList.remove('hidden');
+        newPlayerNameInput.focus();
+      });
+
+      btnCancelAddPlayer.addEventListener('click', () => {
+        addPlayerForm.classList.add('hidden');
+        addPlayerForm.reset();
+      });
+
+      addPlayerForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const name = newPlayerNameInput.value.trim();
+        const avatar = newPlayerAvatarSelect.value;
+        const res = await CloudSync.createPlayer(name, avatar);
+        if (res.error) {
+          alert(res.error.message || 'Could not create player.');
+        } else {
+          addPlayerForm.classList.add('hidden');
+          addPlayerForm.reset();
+        }
+      });
+
+      // Strictly enforce protected route visibility
+      CloudSync.requireAuth({
+        onState(snapshot) {
+          loadingEl.classList.add('hidden');
+          if (snapshot.isSignedIn && snapshot.activePlayer) {
+            gateEl.classList.add('hidden');
+            dashEl.classList.remove('hidden');
+            dashEl.classList.add('flex');
+            accountPillEl.classList.remove('hidden');
+            accountPillEl.classList.add('flex');
+            accountEmailEl.textContent = snapshot.user?.email || '';
+            renderPlayers(snapshot);
+            void renderProgressData();
+          } else {
+            dashEl.classList.add('hidden');
+            dashEl.classList.remove('flex');
+            accountPillEl.classList.add('hidden');
+            accountPillEl.classList.remove('flex');
+            gateEl.classList.remove('hidden');
+          }
+        }
+      });
+    })();
+  </script>
+</body>
+
+</html>

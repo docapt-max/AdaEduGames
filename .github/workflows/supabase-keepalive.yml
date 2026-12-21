@@ -1,0 +1,16 @@
+name: Supabase Keepalive
+
+on:
+  schedule:
+    # Twice a week to prevent Supabase Free Plan 7-day inactivity pausing
+    - cron: '0 6 * * 1,4'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase Auth health endpoint
+        run: |
+          curl -fsS "https://gskwyzocjhclgilpkurv.supabase.co/auth/v1/health" \
+            -H "apikey: sb_publishable_hJeLU25aa-ol5QFf7FL1yQ_Qn5G3hrn" > /dev/null

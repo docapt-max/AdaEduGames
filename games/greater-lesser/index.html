@@ -63,9 +63,9 @@
                     </button>
                 </div>
 
-                <!-- Settings Gear Icon (Active on Level 3 & Level 4) -->
+                <!-- Settings Gear Icon (Active on All Levels) -->
                 <button id="settings-btn" onclick="openSettingsModal()" aria-label="Game Settings"
-                    class="hidden bg-slate-800/80 p-2 rounded-full border border-slate-600/80 shadow-md text-slate-300 hover:text-white active:scale-95 transition-all items-center justify-center min-w-[38px] min-h-[38px] opacity-60 hover:opacity-100 active:opacity-100 cursor-pointer"
+                    class="inline-flex bg-slate-800/80 p-2 rounded-full border border-slate-600/80 shadow-md text-slate-300 hover:text-white active:scale-95 transition-all items-center justify-center min-w-[38px] min-h-[38px] opacity-60 hover:opacity-100 active:opacity-100 cursor-pointer"
                     title="Game Settings">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -236,7 +236,7 @@
                 </div>
 
                 <!-- Visual Helpers: Counting Blocks & Guide Dots Toggles -->
-                <div class="mb-4">
+                <div id="settings-helpers-section" class="mb-4">
                     <label class="block text-xs font-black uppercase tracking-wider text-indigo-300 mb-2">Visual Helpers</label>
                     <div id="settings-helpers-grid" class="grid grid-cols-2 gap-2">
                         <button id="btn-toggle-blocks" type="button" onclick="toggleCountingBlocksSetting()" aria-pressed="true" aria-label="Toggle counting blocks"
@@ -258,6 +258,14 @@
                     </div>
                 </div>
 
+                <!-- Number of Rounds -->
+                <div class="mb-4">
+                    <label for="rounds-input"
+                        class="block text-xs font-black uppercase tracking-wider text-indigo-300 mb-2">Rounds per Game</label>
+                    <input id="rounds-input" type="number" inputmode="numeric" min="1" max="30" value="10"
+                        class="w-full py-2.5 px-4 rounded-2xl bg-slate-800 border-2 border-indigo-400/60 focus:border-indigo-400 focus:outline-none text-white font-black text-lg text-center tabular-nums" />
+                </div>
+
                 <!-- Dynamic Hint / Explanation Box -->
                 <div id="settings-hint" class="p-3 rounded-2xl bg-slate-800/80 border border-slate-700/80 text-xs text-indigo-200 mb-5 leading-relaxed">
                     <!-- Injected dynamically -->
@@ -272,6 +280,9 @@
         </div>
     </div>
 
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.min.js"></script>
+    <script src="../../shared/supabase-config.js"></script>
+    <script src="../../shared/cloud-sync.js"></script>
     <script src="recognizer.js"></script>
     <script src="game.js"></script>
 </body>

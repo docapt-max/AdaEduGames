@@ -100,6 +100,7 @@ function saveSettings() {
   } catch (e) {
     console.warn('Could not save Addition settings', e);
   }
+  window.CloudSync?.saveSettings('addition', { ...settings });
 }
 
 function hasAnyCarry(nums) {
@@ -1275,6 +1276,8 @@ function startGame() {
 
   updateLevelButtonsUI();
   updateScoreboardUI();
+  window._additionCloudTracker = window._additionCloudTracker || window.CloudSync?.createSessionTracker('addition') || null;
+  window._additionCloudTracker?.startSession();
   loadNextRound();
 }
 
@@ -1283,6 +1286,7 @@ function loadNextRound() {
   hideNextOverlay();
 
   currentRound += 1;
+  window._additionCloudTracker?.markRoundStart();
   const prob = generateProblem(settings.level, settings.carryMode);
   currentNums = prob.nums;
   currentSum = prob.sum;
@@ -1460,6 +1464,12 @@ function submitAnswer() {
 
   const check = checkPlaceValueAnswer(answerDigits, currentSum);
   stepResults.push(check.isCorrect);
+  window._additionCloudTracker?.recordRound({
+    round: currentRound,
+    nums: [...currentNums],
+    expected: currentSum,
+    correct: check.isCorrect
+  });
   stepLogs.push({
     round: currentRound,
     nums: [...currentNums],
@@ -1638,6 +1648,17 @@ function endGame() {
   `;
 
   document.body.appendChild(modal);
+
+  if (window._additionCloudTracker && stepResults.length > 0) {
+    const syncPromise = window._additionCloudTracker.finishSession({
+      levelLabel: `Level ${settings.level} (${settings.carryMode})`,
+      modeKey: `L${settings.level}_${settings.carryMode}_${settings.totalRounds}r`,
+      config: { ...settings },
+      score,
+      totalRounds: total
+    });
+    window.CloudSync?.appendScoreCardStats(modal, syncPromise, 0);
+  }
 }
 
 // =========================================================
@@ -1741,4 +1762,12 @@ window.onload = () => {
   initCanvases();
   mnistCNN.init();
   startGame();
+  window.CloudSync?.loadSettings('addition', (remote) => {
+    if (!remote || stepResults.length > 0 || phase === 'GAME_OVER') return;
+    let changed = false;
+    if ([1, 2, 3, 4].includes(remote.level) && settings.level !== remote.level) { settings.level = remote.level; changed = true; }
+    if (['mixed', 'carry', 'none'].includes(remote.carryMode) && settings.carryMode !== remote.carryMode) { settings.carryMode = remote.carryMode; changed = true; }
+    if (remote.totalRounds >= 1 && remote.totalRounds <= 30 && settings.totalRounds !== remote.totalRounds) { settings.totalRounds = remote.totalRounds; changed = true; }
+    if (changed) startGame();
+  });
 };
