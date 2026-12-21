@@ -5,6 +5,7 @@
   const STORAGE_KEYS = {
     ACTIVE_PLAYER: 'adae_active_player_id',
     PENDING_SESSIONS: 'adae_pending_sessions_v1',
+    PENDING_SETTINGS: 'adae_pending_settings_v1',
     LOCAL_SETTINGS_PREFIX: 'adae_settings_'
   };
 
@@ -222,6 +223,7 @@
     currentUser = session?.user || null;
     if (currentUser) {
       await loadPlayersForUser(currentUser);
+      await flushPendingSettings();
       void flushPendingSessions();
     } else {
       playersList = [];
@@ -378,10 +380,50 @@
     return { error: null };
   }
 
-  // Settings sync (non-blocking)
+  // Settings sync (offline queue + non-blocking upsert)
+  function readPendingSettings() {
+    const map = safeReadJson(STORAGE_KEYS.PENDING_SETTINGS, {});
+    return (map && typeof map === 'object' && !Array.isArray(map)) ? map : {};
+  }
+
+  function writePendingSettings(map) {
+    safeWriteStorage(STORAGE_KEYS.PENDING_SETTINGS, JSON.stringify(map || {}));
+  }
+
+  async function flushPendingSettings() {
+    if (!supabaseClient || !currentUser || !activePlayer) return;
+    const pending = readPendingSettings();
+    const gameIds = Object.keys(pending);
+    if (gameIds.length === 0) return;
+
+    const remaining = { ...pending };
+    for (const gid of gameIds) {
+      const entry = pending[gid];
+      if (!entry || typeof entry.settings !== 'object') {
+        delete remaining[gid];
+        continue;
+      }
+      const { error } = await supabaseClient
+        .from('game_settings')
+        .upsert({
+          user_id: currentUser.id,
+          player_id: activePlayer.id,
+          game_id: gid,
+          settings: entry.settings,
+          updated_at: entry.updatedAt || new Date().toISOString()
+        }, { onConflict: 'player_id,game_id' });
+      if (!error) {
+        delete remaining[gid];
+      }
+    }
+    writePendingSettings(remaining);
+  }
+
   async function loadSettings(gameId, onRemoteSettings) {
     await init();
     if (!supabaseClient || !currentUser || !activePlayer) return null;
+
+    await flushPendingSettings();
 
     const { data, error } = await supabaseClient
       .from('game_settings')
@@ -402,9 +444,16 @@
   }
 
   async function saveSettings(gameId, settingsObj) {
-    safeWriteStorage(`${STORAGE_KEYS.LOCAL_SETTINGS_PREFIX}${gameId}`, JSON.stringify(settingsObj || {}));
+    const cleanSettings = settingsObj || {};
+    const nowIso = new Date().toISOString();
+    safeWriteStorage(`${STORAGE_KEYS.LOCAL_SETTINGS_PREFIX}${gameId}`, JSON.stringify(cleanSettings));
+
+    const pending = readPendingSettings();
+    pending[gameId] = { settings: cleanSettings, updatedAt: nowIso };
+    writePendingSettings(pending);
+
     await init();
-    if (!supabaseClient || !currentUser || !activePlayer) return { synced: false };
+    if (!supabaseClient || !currentUser || !activePlayer) return { synced: false, queued: true };
 
     const { error } = await supabaseClient
       .from('game_settings')
@@ -412,15 +461,28 @@
         user_id: currentUser.id,
         player_id: activePlayer.id,
         game_id: gameId,
-        settings: settingsObj || {},
-        updated_at: new Date().toISOString()
+        settings: cleanSettings,
+        updated_at: nowIso
       }, { onConflict: 'player_id,game_id' });
 
     if (error) {
       console.warn(`CloudSync saveSettings(${gameId}) failed:`, error.message);
-      return { synced: false, error };
+      return { synced: false, queued: true, error };
+    }
+
+    const after = readPendingSettings();
+    if (after[gameId] && after[gameId].updatedAt === nowIso) {
+      delete after[gameId];
+      writePendingSettings(after);
     }
     return { synced: true };
+  }
+
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('online', () => {
+      void flushPendingSettings();
+      void flushPendingSessions();
+    });
   }
 
   async function upsertHighScoreRecord(entry) {

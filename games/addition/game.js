@@ -92,7 +92,7 @@ function loadSettings() {
   pendingRounds = settings.totalRounds;
 }
 
-function saveSettings() {
+function persistLocalSettings() {
   try {
     localStorage.setItem('addition_level', String(settings.level));
     localStorage.setItem('addition_carry_mode', settings.carryMode);
@@ -100,6 +100,10 @@ function saveSettings() {
   } catch (e) {
     console.warn('Could not save Addition settings', e);
   }
+}
+
+function saveSettings() {
+  persistLocalSettings();
   window.CloudSync?.saveSettings('addition', { ...settings });
 }
 
@@ -1768,6 +1772,10 @@ window.onload = () => {
     if ([1, 2, 3, 4].includes(remote.level) && settings.level !== remote.level) { settings.level = remote.level; changed = true; }
     if (['mixed', 'carry', 'none'].includes(remote.carryMode) && settings.carryMode !== remote.carryMode) { settings.carryMode = remote.carryMode; changed = true; }
     if (remote.totalRounds >= 1 && remote.totalRounds <= 30 && settings.totalRounds !== remote.totalRounds) { settings.totalRounds = remote.totalRounds; changed = true; }
+    pendingLevel = settings.level;
+    pendingCarryMode = settings.carryMode;
+    pendingRounds = settings.totalRounds;
+    persistLocalSettings();
     if (changed) startGame();
   });
 };

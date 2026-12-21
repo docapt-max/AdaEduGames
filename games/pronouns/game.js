@@ -124,9 +124,13 @@ const btnClearEl = document.getElementById('btn-clear');
 const btnSubmitEl = document.getElementById('btn-submit');
 const nextBtnEl = document.getElementById('next-btn');
 
-// Persistent Settings (Level 0 Easy / Normal)
+// Persistent Settings (Level + Level 1 Easy / Normal)
 function loadSettings() {
   try {
+    const savedLvl = parseInt(localStorage.getItem('pronouns_level'), 10);
+    if (savedLvl === 1 || savedLvl === 2) {
+      currentLevel = savedLvl;
+    }
     const savedDiff = localStorage.getItem('pronouns_l0_difficulty');
     if (savedDiff === 'easy' || savedDiff === 'normal') {
       level0Difficulty = savedDiff;
@@ -137,13 +141,18 @@ function loadSettings() {
   pendingLevel0Difficulty = level0Difficulty;
 }
 
-function saveSettings() {
+function persistLocalSettings() {
   try {
+    localStorage.setItem('pronouns_level', String(currentLevel));
     localStorage.setItem('pronouns_l0_difficulty', level0Difficulty);
   } catch (e) {
     console.warn('Could not save pronouns settings', e);
   }
-  window.CloudSync?.saveSettings('pronouns', { level0Difficulty });
+}
+
+function saveSettings() {
+  persistLocalSettings();
+  window.CloudSync?.saveSettings('pronouns', { currentLevel, level0Difficulty });
 }
 
 function updateLevelButtonsUI() {
@@ -173,6 +182,7 @@ function updateLevelButtonsUI() {
 function switchLevel(lvl) {
   if (currentLevel === lvl) return;
   currentLevel = lvl === 2 ? 2 : 1;
+  saveSettings();
   startGame();
 }
 window.switchLevel = switchLevel;
@@ -1498,8 +1508,18 @@ window.onload = () => {
   startGame();
   window.CloudSync?.loadSettings('pronouns', (remote) => {
     if (!remote || roundResults.length > 0 || phase === 'GAME_OVER') return;
+    let changed = false;
+    if ((remote.currentLevel === 1 || remote.currentLevel === 2) && currentLevel !== remote.currentLevel) {
+      currentLevel = remote.currentLevel;
+      changed = true;
+    }
     if ((remote.level0Difficulty === 'easy' || remote.level0Difficulty === 'normal') && level0Difficulty !== remote.level0Difficulty) {
       level0Difficulty = remote.level0Difficulty;
+      pendingLevel0Difficulty = level0Difficulty;
+      changed = true;
+    }
+    persistLocalSettings();
+    if (changed) {
       startGame();
     }
   });

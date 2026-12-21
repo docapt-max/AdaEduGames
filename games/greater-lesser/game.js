@@ -261,6 +261,7 @@ function updateLevelButtonsUI() {
 function switchLevel(lvl) {
     if (currentLevel === lvl) return;
     currentLevel = lvl;
+    saveSettings();
     updateLevelButtonsUI();
     startGame();
 }
@@ -268,6 +269,10 @@ function switchLevel(lvl) {
 // Load persistent settings from localStorage
 function loadSettings() {
     try {
+        const savedLevel = parseInt(localStorage.getItem('gt_lt_level'), 10);
+        if ([1, 2, 3, 4].includes(savedLevel)) {
+            currentLevel = savedLevel;
+        }
         const savedDigits = parseInt(localStorage.getItem('gt_lt_l2_digits'), 10);
         if ([1, 2, 3].includes(savedDigits)) {
             level2Settings.digits = savedDigits;
@@ -386,8 +391,9 @@ function updateLevel4ZebraStripes() {
     level4ZebraBackdrop.style.setProperty('--zebra-row', `${rowPitch.toFixed(2)}px`);
 }
 
-function saveSettings() {
+function persistLocalSettings() {
     try {
+        localStorage.setItem('gt_lt_level', String(currentLevel));
         localStorage.setItem('gt_lt_l2_digits', level2Settings.digits);
         localStorage.setItem('gt_lt_l2_difficulty', level2Settings.difficulty);
         localStorage.setItem('gt_lt_guide_dots', showGuideDots ? '1' : '0');
@@ -396,7 +402,12 @@ function saveSettings() {
     } catch (e) {
         console.warn('Could not save settings to localStorage', e);
     }
+}
+
+function saveSettings() {
+    persistLocalSettings();
     window.CloudSync?.saveSettings('greater-lesser', {
+        currentLevel,
         digits: level2Settings.digits,
         difficulty: level2Settings.difficulty,
         showGuideDots,
@@ -2611,6 +2622,7 @@ if (settingsModal && settingsModal.addEventListener) {
 // Start Game on window load
 window.onload = () => {
     loadSettings();
+    updateLevelButtonsUI();
     if (window.HandwritingCanvas) {
         window.HandwritingCanvas.init({
             canvasId: 'handwriting-canvas',
@@ -2627,6 +2639,10 @@ window.onload = () => {
     window.CloudSync?.loadSettings('greater-lesser', (remote) => {
         if (!remote || currentAttempt > 0 || isGameOver) return;
         let changed = false;
+        if ([1, 2, 3, 4].includes(remote.currentLevel) && currentLevel !== remote.currentLevel) {
+            currentLevel = remote.currentLevel;
+            changed = true;
+        }
         if ([1, 2, 3].includes(remote.digits) && level2Settings.digits !== remote.digits) {
             level2Settings.digits = remote.digits;
             changed = true;
@@ -2641,6 +2657,13 @@ window.onload = () => {
             totalRounds = remote.totalRounds;
             changed = true;
         }
+        pendingDigits = level2Settings.digits;
+        pendingDifficulty = level2Settings.difficulty;
+        pendingShowGuideDots = showGuideDots;
+        pendingShowCountingBlocks = showCountingBlocks;
+        pendingRounds = totalRounds;
+        persistLocalSettings();
+        updateLevelButtonsUI();
         applyGuideDotsUI();
         applyCountingBlocksUI();
         if (changed) startGame();

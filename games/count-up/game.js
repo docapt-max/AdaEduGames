@@ -125,7 +125,7 @@ function loadSettings() {
   pendingShowNumberName = settings.showNumberName;
 }
 
-function saveSettings() {
+function persistLocalSettings() {
   try {
     localStorage.setItem('count_up_digits', String(settings.digits));
     localStorage.setItem('count_up_series_length', String(settings.seriesLength));
@@ -134,6 +134,10 @@ function saveSettings() {
   } catch (e) {
     console.warn('Could not save Count Up settings', e);
   }
+}
+
+function saveSettings() {
+  persistLocalSettings();
   window.CloudSync?.saveSettings('count-up', { ...settings });
 }
 
@@ -1732,6 +1736,11 @@ window.onload = () => {
     if (remote.seriesLength >= 1 && remote.seriesLength <= 100 && settings.seriesLength !== remote.seriesLength) { settings.seriesLength = remote.seriesLength; changed = true; }
     if (['easy', 'medium', 'hard'].includes(remote.difficulty) && settings.difficulty !== remote.difficulty) { settings.difficulty = remote.difficulty; changed = true; }
     if (typeof remote.showNumberName === 'boolean') settings.showNumberName = remote.showNumberName;
+    pendingDigits = settings.digits;
+    pendingSeriesLength = settings.seriesLength;
+    pendingDifficulty = settings.difficulty;
+    pendingShowNumberName = settings.showNumberName;
+    persistLocalSettings();
     if (changed) startGame();
     else renderActiveCard(false);
   });

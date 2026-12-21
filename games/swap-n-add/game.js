@@ -73,12 +73,16 @@
     }
   }
 
-  function saveSettings() {
+  function persistLocalSettings() {
     try {
       localStorage.setItem('swap_n_add_total_rounds', String(state.totalRounds));
     } catch (e) {
       console.warn('Could not save Swap n Add settings', e);
     }
+  }
+
+  function saveSettings() {
+    persistLocalSettings();
     window.CloudSync?.saveSettings('swap-n-add', { totalRounds: state.totalRounds });
   }
 
@@ -1750,6 +1754,8 @@
     if (!remote || state.rounds.some((r) => r.result !== null) || state.phase === 'GAME_OVER') return;
     if (remote.totalRounds >= 1 && remote.totalRounds <= 30 && state.totalRounds !== remote.totalRounds) {
       state.totalRounds = remote.totalRounds;
+      if (dom.roundsInput) dom.roundsInput.value = String(state.totalRounds);
+      persistLocalSettings();
       startNewGame();
     }
   });

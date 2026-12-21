@@ -82,7 +82,7 @@ function loadSettings() {
   pendingRounds = settings.totalRounds;
 }
 
-function saveSettings() {
+function persistLocalSettings() {
   try {
     localStorage.setItem('subtraction_level', String(settings.level));
     localStorage.setItem('subtraction_borrow_mode', settings.borrowMode);
@@ -90,6 +90,10 @@ function saveSettings() {
   } catch (e) {
     console.warn('Could not save Subtraction settings', e);
   }
+}
+
+function saveSettings() {
+  persistLocalSettings();
   window.CloudSync?.saveSettings('subtraction', { ...settings });
 }
 
@@ -1736,6 +1740,10 @@ window.onload = () => {
     if ([1, 2].includes(remote.level) && settings.level !== remote.level) { settings.level = remote.level; changed = true; }
     if (['mixed', 'borrow', 'none'].includes(remote.borrowMode) && settings.borrowMode !== remote.borrowMode) { settings.borrowMode = remote.borrowMode; changed = true; }
     if (remote.totalRounds >= 1 && remote.totalRounds <= 30 && settings.totalRounds !== remote.totalRounds) { settings.totalRounds = remote.totalRounds; changed = true; }
+    pendingLevel = settings.level;
+    pendingBorrowMode = settings.borrowMode;
+    pendingRounds = settings.totalRounds;
+    persistLocalSettings();
     if (changed) startGame();
   });
 };

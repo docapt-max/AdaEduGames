@@ -161,7 +161,7 @@ function loadSettings() {
   pendingRounds = settings.totalRounds;
 }
 
-function saveSettings() {
+function persistLocalSettings() {
   try {
     localStorage.setItem('number_names_digits', String(settings.digits));
     localStorage.setItem('number_names_level', settings.level);
@@ -169,6 +169,10 @@ function saveSettings() {
   } catch (e) {
     console.warn('Could not save Number Names settings', e);
   }
+}
+
+function saveSettings() {
+  persistLocalSettings();
   window.CloudSync?.saveSettings('number-names', { ...settings });
 }
 
@@ -736,6 +740,10 @@ window.onload = () => {
       if (settings.level !== normalized) { settings.level = normalized; changed = true; }
     }
     if (remote.totalRounds >= 1 && remote.totalRounds <= 30 && settings.totalRounds !== remote.totalRounds) { settings.totalRounds = remote.totalRounds; changed = true; }
+    pendingDigits = settings.digits;
+    pendingLevel = settings.level;
+    pendingRounds = settings.totalRounds;
+    persistLocalSettings();
     if (changed) startGame();
   });
 };
