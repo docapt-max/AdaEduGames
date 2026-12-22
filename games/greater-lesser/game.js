@@ -53,8 +53,7 @@ let pendingDigits = 1;
 let pendingDifficulty = 'easy';
 let showGuideDots = true;
 let showCountingBlocks = true;
-let pendingShowGuideDots = true;
-let pendingShowCountingBlocks = true;
+let showNumberLine = false;
 
 function isLevel4CubesMode() {
     return currentLevel === 4 && level2Settings.digits === 1;
@@ -83,6 +82,8 @@ const settingsModal = document.getElementById('settings-modal');
 const settingsHint = document.getElementById('settings-hint');
 const roundsInput = document.getElementById('rounds-input');
 const level4ZebraBackdrop = document.getElementById('level4-zebra-backdrop');
+const gtNumberLineRowEl = document.getElementById('gt-number-line-row');
+const gtNumberLineEl = document.getElementById('gt-number-line');
 
 // Shape Color Palette (Vibrant, high-contrast, child-friendly)
 const SHAPE_COLORS = [
@@ -293,6 +294,12 @@ function loadSettings() {
         } else if (savedCountingBlocks === '1' || savedCountingBlocks === 'true') {
             showCountingBlocks = true;
         }
+        const savedNumberLine = localStorage.getItem('gt_lt_number_line');
+        if (savedNumberLine === '0' || savedNumberLine === 'false') {
+            showNumberLine = false;
+        } else if (savedNumberLine === '1' || savedNumberLine === 'true') {
+            showNumberLine = true;
+        }
         const savedRounds = parseInt(localStorage.getItem('gt_lt_total_rounds'), 10);
         if (!Number.isNaN(savedRounds) && savedRounds >= 1 && savedRounds <= 30) {
             totalRounds = savedRounds;
@@ -300,14 +307,126 @@ function loadSettings() {
     } catch (e) {
         console.warn('Could not load settings from localStorage', e);
     }
+    if (showCountingBlocks && showNumberLine) {
+        showNumberLine = false;
+    }
     pendingDigits = level2Settings.digits;
     pendingDifficulty = level2Settings.difficulty;
-    pendingShowGuideDots = showGuideDots;
-    pendingShowCountingBlocks = showCountingBlocks;
     pendingRounds = totalRounds;
+    renderGtNumberLine();
     applyGuideDotsUI();
     applyCountingBlocksUI();
+    applyNumberLineUI();
+    updateScoreboardTogglesUI();
 }
+
+function renderGtNumberLine() {
+    if (!gtNumberLineEl || gtNumberLineEl.dataset.rendered === '1') return;
+    gtNumberLineEl.dataset.rendered = '1';
+
+    let html = '<div class="gt-nl-inner"><div class="gt-nl-stops">';
+    for (let n = 0; n <= 9; n++) {
+        let blocksHtml = '';
+        for (let k = 0; k < n; k++) {
+            blocksHtml += '<img src="media/one.png" alt="" class="gt-nl-cube" draggable="false">';
+        }
+        html += `
+            <div class="gt-nl-stop">
+                <div class="gt-nl-header">
+                    <span class="gt-nl-num">${n}</span>
+                    <span class="gt-nl-tick" aria-hidden="true"></span>
+                </div>
+                <div class="gt-nl-blocks" aria-hidden="true">${blocksHtml}</div>
+            </div>
+        `;
+    }
+    html += '</div></div>';
+    gtNumberLineEl.innerHTML = html;
+}
+
+function applyNumberLineUI() {
+    renderGtNumberLine();
+    const showRow = currentLevel === 4 && !isGameOver;
+    if (gtNumberLineRowEl) {
+        gtNumberLineRowEl.classList.toggle('hidden', !showRow);
+        gtNumberLineRowEl.style.display = showRow ? 'flex' : 'none';
+    }
+    if (gtNumberLineEl) {
+        const visible = showRow && showNumberLine;
+        gtNumberLineEl.classList.toggle('hidden', !visible);
+        gtNumberLineEl.style.display = visible ? 'block' : 'none';
+    }
+    updateLevel4ZebraStripes();
+    if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(updateLevel4ZebraStripes);
+    }
+}
+
+function updateScoreboardTogglesUI() {
+    const blocksBtn = document.getElementById('btn-toggle-blocks');
+    if (blocksBtn) {
+        const showBtn = isLevel4CubesMode();
+        blocksBtn.classList.toggle('hidden', !showBtn);
+        blocksBtn.style.display = showBtn ? 'inline-flex' : 'none';
+        blocksBtn.setAttribute('aria-pressed', showCountingBlocks ? 'true' : 'false');
+        blocksBtn.classList.toggle('is-active', showCountingBlocks);
+        blocksBtn.classList.toggle('is-off', !showCountingBlocks);
+        blocksBtn.title = showCountingBlocks ? 'Counting Blocks: On' : 'Counting Blocks: Off';
+    }
+
+    const dotsBtn = document.getElementById('btn-toggle-guide-dots');
+    if (dotsBtn) {
+        const showBtn = currentLevel === 3 || currentLevel === 4;
+        dotsBtn.classList.toggle('hidden', !showBtn);
+        dotsBtn.style.display = showBtn ? 'inline-flex' : 'none';
+        dotsBtn.setAttribute('aria-pressed', showGuideDots ? 'true' : 'false');
+        dotsBtn.classList.toggle('is-active', showGuideDots);
+        dotsBtn.classList.toggle('is-off', !showGuideDots);
+        dotsBtn.title = showGuideDots ? 'Guide Dots: On' : 'Guide Dots: Off';
+    }
+
+    const nlBtn = document.getElementById('btn-toggle-number-line');
+    if (nlBtn) {
+        nlBtn.setAttribute('aria-pressed', showNumberLine ? 'true' : 'false');
+        nlBtn.classList.toggle('is-active', showNumberLine);
+        nlBtn.classList.toggle('is-off', !showNumberLine);
+        nlBtn.title = showNumberLine ? 'Number Line (0–9): On' : 'Number Line (0–9): Off';
+    }
+}
+
+function toggleCountingBlocksDirect() {
+    if (!isLevel4CubesMode()) return;
+    showCountingBlocks = !showCountingBlocks;
+    if (showCountingBlocks) {
+        showNumberLine = false;
+    }
+    saveSettings();
+    applyCountingBlocksUI();
+    applyNumberLineUI();
+    updateScoreboardTogglesUI();
+}
+window.toggleCountingBlocksDirect = toggleCountingBlocksDirect;
+
+function toggleGuideDotsDirect() {
+    showGuideDots = !showGuideDots;
+    saveSettings();
+    applyGuideDotsUI();
+    updateScoreboardTogglesUI();
+}
+window.toggleGuideDotsDirect = toggleGuideDotsDirect;
+
+function toggleNumberLineDirect() {
+    if (currentLevel !== 4) return;
+    showNumberLine = !showNumberLine;
+    if (showNumberLine) {
+        showCountingBlocks = false;
+    }
+    saveSettings();
+    applyNumberLineUI();
+    applyCountingBlocksUI();
+    updateScoreboardTogglesUI();
+}
+window.toggleNumberLineDirect = toggleNumberLineDirect;
 
 function applyGuideDotsUI() {
     const guideDotsEl = document.getElementById('canvas-guide-dots');
@@ -398,6 +517,7 @@ function persistLocalSettings() {
         localStorage.setItem('gt_lt_l2_difficulty', level2Settings.difficulty);
         localStorage.setItem('gt_lt_guide_dots', showGuideDots ? '1' : '0');
         localStorage.setItem('gt_lt_counting_blocks', showCountingBlocks ? '1' : '0');
+        localStorage.setItem('gt_lt_number_line', showNumberLine ? '1' : '0');
         localStorage.setItem('gt_lt_total_rounds', String(totalRounds));
     } catch (e) {
         console.warn('Could not save settings to localStorage', e);
@@ -412,6 +532,7 @@ function saveSettings() {
         difficulty: level2Settings.difficulty,
         showGuideDots,
         showCountingBlocks,
+        showNumberLine,
         totalRounds
     });
 }
@@ -425,8 +546,6 @@ function openSettingsModal() {
 
     pendingDigits = level2Settings.digits;
     pendingDifficulty = level2Settings.difficulty;
-    pendingShowGuideDots = showGuideDots;
-    pendingShowCountingBlocks = showCountingBlocks;
     pendingRounds = totalRounds;
     if (roundsInput) roundsInput.value = String(pendingRounds);
     updateSettingsUI();
@@ -453,35 +572,12 @@ function selectDifficultySetting(diff) {
     updateSettingsUI();
 }
 
-function toggleCountingBlocksSetting() {
-    if (pendingDigits !== 1) return;
-    pendingShowCountingBlocks = !pendingShowCountingBlocks;
-    updateSettingsUI();
-}
-window.toggleCountingBlocksSetting = toggleCountingBlocksSetting;
-
-function toggleGuideDotsSetting() {
-    pendingShowGuideDots = !pendingShowGuideDots;
-    updateSettingsUI();
-}
-window.toggleGuideDotsSetting = toggleGuideDotsSetting;
-
 function updateSettingsUI() {
     const isLevel4 = currentLevel === 4;
-    const hasHelpers = currentLevel === 3 || currentLevel === 4;
     const level4Opts = document.getElementById('settings-level4-options');
-    const helpersSection = document.getElementById('settings-helpers-section');
-    const helpersGrid = document.getElementById('settings-helpers-grid');
 
     if (level4Opts) {
         level4Opts.style.display = isLevel4 ? '' : 'none';
-    }
-    if (helpersSection) {
-        helpersSection.style.display = hasHelpers ? '' : 'none';
-    }
-    if (helpersGrid) {
-        helpersGrid.classList.toggle('grid-cols-2', isLevel4);
-        helpersGrid.classList.toggle('grid-cols-1', !isLevel4);
     }
 
     // Digit pills
@@ -507,40 +603,6 @@ function updateSettingsUI() {
             }
         }
     });
-
-    // Counting Blocks toggle inside Settings (Level 4, 1 Digit)
-    const blocksBtn = document.getElementById('btn-toggle-blocks');
-    const blocksLabel = document.getElementById('blocks-toggle-label');
-    const blocksSub = document.getElementById('blocks-toggle-sub');
-    if (blocksBtn) {
-        blocksBtn.style.display = isLevel4 ? 'flex' : 'none';
-        const isOneDigit = pendingDigits === 1;
-        blocksBtn.disabled = !isOneDigit;
-        blocksBtn.classList.toggle('opacity-40', !isOneDigit);
-        blocksBtn.classList.toggle('pointer-events-none', !isOneDigit);
-        const blocksActive = isOneDigit && pendingShowCountingBlocks;
-        blocksBtn.setAttribute('aria-pressed', blocksActive ? 'true' : 'false');
-        blocksBtn.classList.toggle('setting-pill-active', blocksActive);
-        blocksBtn.classList.toggle('is-off', !blocksActive);
-        if (blocksLabel) {
-            blocksLabel.textContent = blocksActive ? 'Blocks: On' : 'Blocks: Off';
-        }
-        if (blocksSub) {
-            blocksSub.textContent = isOneDigit ? 'Counting Cubes' : '1 Digit Only';
-        }
-    }
-
-    // Guide Dots toggle inside Settings (Level 3 & Level 4)
-    const dotsBtn = document.getElementById('btn-toggle-guide-dots');
-    const dotsLabel = document.getElementById('guide-dots-toggle-label');
-    if (dotsBtn) {
-        dotsBtn.setAttribute('aria-pressed', pendingShowGuideDots ? 'true' : 'false');
-        dotsBtn.classList.toggle('setting-pill-active', pendingShowGuideDots);
-        dotsBtn.classList.toggle('is-off', !pendingShowGuideDots);
-        if (dotsLabel) {
-            dotsLabel.textContent = pendingShowGuideDots ? 'Dots: On' : 'Dots: Off';
-        }
-    }
 
     const parsedRounds = roundsInput ? parseInt(roundsInput.value, 10) : pendingRounds;
     const safeRounds = (!Number.isNaN(parsedRounds) && parsedRounds >= 1 && parsedRounds <= 30) ? parsedRounds : DEFAULT_ROUNDS;
@@ -597,13 +659,13 @@ function saveAndApplySettings() {
     const roundsChanged = totalRounds !== rawRounds;
     level2Settings.digits = pendingDigits;
     level2Settings.difficulty = pendingDifficulty;
-    showGuideDots = pendingShowGuideDots;
-    showCountingBlocks = pendingShowCountingBlocks;
     totalRounds = rawRounds;
     saveSettings();
     closeSettingsModal();
     applyGuideDotsUI();
     applyCountingBlocksUI();
+    applyNumberLineUI();
+    updateScoreboardTogglesUI();
     if ((currentLevel === 4 && modeChanged) || roundsChanged) {
         startGame();
     }
@@ -1071,6 +1133,8 @@ function startGame() {
     updateLevelButtonsUI();
     applyGuideDotsUI();
     applyCountingBlocksUI();
+    applyNumberLineUI();
+    updateScoreboardTogglesUI();
     updateScoreboardUI();
     updateLivesUI();
     nextRound();
@@ -2540,6 +2604,7 @@ function endGame(isThreeStrikes = false) {
     if (window.HandwritingCanvas) window.HandwritingCanvas.disable();
     if (smallBoxLeft) smallBoxLeft.style.display = 'none';
     if (smallBoxRight) smallBoxRight.style.display = 'none';
+    applyNumberLineUI();
     updateLevel4ZebraStripes();
 
     const existingGameOver = document.getElementById('game-over-modal');
@@ -2653,19 +2718,21 @@ window.onload = () => {
         }
         if (typeof remote.showGuideDots === 'boolean') showGuideDots = remote.showGuideDots;
         if (typeof remote.showCountingBlocks === 'boolean') showCountingBlocks = remote.showCountingBlocks;
+        if (typeof remote.showNumberLine === 'boolean') showNumberLine = remote.showNumberLine;
+        if (showCountingBlocks && showNumberLine) showNumberLine = false;
         if (remote.totalRounds >= 1 && remote.totalRounds <= 30 && totalRounds !== remote.totalRounds) {
             totalRounds = remote.totalRounds;
             changed = true;
         }
         pendingDigits = level2Settings.digits;
         pendingDifficulty = level2Settings.difficulty;
-        pendingShowGuideDots = showGuideDots;
-        pendingShowCountingBlocks = showCountingBlocks;
         pendingRounds = totalRounds;
         persistLocalSettings();
         updateLevelButtonsUI();
         applyGuideDotsUI();
         applyCountingBlocksUI();
+        applyNumberLineUI();
+        updateScoreboardTogglesUI();
         if (changed) startGame();
     });
 };

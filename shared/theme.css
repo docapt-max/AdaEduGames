@@ -158,6 +158,113 @@ button, a, .chip-btn, .setting-pill {
     40%, 80% { transform: translateX(7px); }
 }
 
+/* Shared 0–9 Number Line & Toggle Button (Addition & Subtraction) */
+.number-line-slot {
+    position: relative;
+    width: min(94vw, 520px);
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+
+.number-line {
+    flex: 1;
+    min-width: 0;
+    padding: 2px 6px 4px;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    transition: opacity 0.18s ease;
+}
+
+.number-line.is-hidden-keep-space,
+.number-line-toggle-btn.is-hidden-keep-space {
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.number-line-inner {
+    position: relative;
+    width: 100%;
+}
+
+.number-line-axis {
+    position: absolute;
+    left: 5%;
+    right: 5%;
+    bottom: 2px;
+    height: 1.5px;
+    background: rgba(203, 213, 225, 0.18);
+    border-radius: 9999px;
+    pointer-events: none;
+}
+
+.number-line-stops {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    align-items: end;
+    z-index: 1;
+}
+
+.number-line-stop {
+    padding: 0;
+    border: none;
+    background: transparent;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 2px;
+    color: rgba(203, 213, 225, 0.22);
+}
+
+.number-line-num {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.92rem;
+    font-weight: 800;
+    line-height: 1.1;
+    padding: 1px 6px;
+    border-radius: 9999px;
+    transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+
+.number-line-stop.is-highlighted .number-line-num {
+    background: rgba(99, 102, 241, 0.45);
+    color: rgba(255, 255, 255, 0.85);
+    transform: scale(1.1);
+}
+
+.number-line-tick {
+    width: 1.5px;
+    height: 6px;
+    background: rgba(203, 213, 225, 0.2);
+    border-radius: 9999px;
+}
+
+.number-line-toggle-btn {
+    opacity: 0.45;
+    transition: opacity 0.18s ease, background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.number-line-toggle-btn:hover,
+.number-line-toggle-btn:active {
+    opacity: 0.95;
+}
+
+.number-line-toggle-btn.is-active {
+    background-color: rgba(79, 70, 229, 0.45) !important;
+    border-color: rgba(165, 180, 252, 0.65) !important;
+    color: rgba(255, 255, 255, 0.9) !important;
+    opacity: 0.72;
+}
+
+
 .canvas-shake {
     animation: canvasShake 0.35s ease-in-out !important;
     border-color: #f43f5e !important;

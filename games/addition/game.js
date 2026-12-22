@@ -6,7 +6,8 @@ const PLACES = ['H', 'T', 'O'];
 const settings = {
   level: 1,         // 1 = single-digit, 2 = 2-digit, 3 = three 2-digit numbers, 4 = 3-digit (all sums < 1000)
   carryMode: 'mixed', // 'mixed' | 'carry' | 'none'
-  totalRounds: 10
+  totalRounds: 10,
+  showNumberLine: true
 };
 
 let pendingLevel = 1;
@@ -38,8 +39,11 @@ const additionBoardEl = document.getElementById('addition-board');
 const carryRowEl = document.getElementById('carry-row');
 const answerAreaEl = document.getElementById('answer-area');
 const eraserBtnEl = document.getElementById('eraser-btn');
+const numberLineBtnEl = document.getElementById('number-line-btn');
+const numberLineEl = document.getElementById('number-line');
 const canvasSubmitBtnEl = document.getElementById('canvasSubmitBtn');
 const nextBtnEl = document.getElementById('next-btn');
+let numberLineCtrl = null;
 
 const num1Els = {
   H: document.getElementById('num1-H'),
@@ -84,6 +88,13 @@ function loadSettings() {
     if (!Number.isNaN(savedRounds) && savedRounds >= 1 && savedRounds <= 30) {
       settings.totalRounds = savedRounds;
     }
+
+    const savedNumberLine = localStorage.getItem('addition_show_number_line');
+    if (savedNumberLine === '0' || savedNumberLine === 'false') {
+      settings.showNumberLine = false;
+    } else if (savedNumberLine === '1' || savedNumberLine === 'true') {
+      settings.showNumberLine = true;
+    }
   } catch (e) {
     console.warn('Could not load Addition settings', e);
   }
@@ -97,10 +108,30 @@ function persistLocalSettings() {
     localStorage.setItem('addition_level', String(settings.level));
     localStorage.setItem('addition_carry_mode', settings.carryMode);
     localStorage.setItem('addition_total_rounds', String(settings.totalRounds));
+    localStorage.setItem('addition_show_number_line', settings.showNumberLine ? '1' : '0');
   } catch (e) {
     console.warn('Could not save Addition settings', e);
   }
 }
+
+function initNumberLine() {
+  if (numberLineCtrl || !window.NumberLineHelper) return;
+  numberLineCtrl = window.NumberLineHelper.create({
+    containerEl: numberLineEl,
+    toggleBtnEl: numberLineBtnEl,
+    initialVisible: settings.showNumberLine,
+    onToggle(visible) {
+      settings.showNumberLine = visible;
+      saveSettings();
+    }
+  });
+}
+
+function toggleNumberLine() {
+  if (!numberLineCtrl) initNumberLine();
+  if (numberLineCtrl) numberLineCtrl.toggle();
+}
+window.toggleNumberLine = toggleNumberLine;
 
 function saveSettings() {
   persistLocalSettings();
@@ -1299,6 +1330,7 @@ function loadNextRound() {
 
   renderProblem(currentNums, true);
   clearAllCanvases();
+  numberLineCtrl?.restoreForNextQuestion();
   updateScoreboardUI();
   updateControlsUI();
 
@@ -1356,7 +1388,7 @@ function updateControlsUI() {
   }
 
   if (turnPromptEl && phase === 'AWAITING_ANSWER') {
-    turnPromptEl.className = 'text-sm md:text-base font-extrabold text-indigo-200/90 mb-2 text-center select-none min-h-[28px] flex items-center justify-center';
+    turnPromptEl.className = 'absolute inset-0 text-sm md:text-base font-extrabold text-indigo-200/90 text-center select-none flex items-center justify-center pointer-events-none';
     turnPromptEl.textContent = '';
   }
 }
@@ -1487,10 +1519,11 @@ function submitAnswer() {
   });
 
   setAnswerFeedback(check.isCorrect ? 'canvas-success' : 'canvas-shake');
+  numberLineCtrl?.hideForResult();
 
   if (turnPromptEl) {
     const expr = currentNums.join(' + ');
-    turnPromptEl.className = 'mb-2 text-center select-none min-h-[28px] flex items-center justify-center';
+    turnPromptEl.className = 'absolute inset-0 text-center select-none flex items-center justify-center pointer-events-none';
     if (check.isCorrect) {
       turnPromptEl.innerHTML = `<span class="feedback-pill feedback-pill--correct">✓ ${expr} = ${currentSum}</span>`;
     } else if (check.placeMismatch) {
@@ -1575,10 +1608,11 @@ function renderReviewStep(idx) {
   });
 
   updateControlsUI();
+  numberLineCtrl?.hideForResult();
 
   if (turnPromptEl) {
     const expr = entry.nums.join(' + ');
-    turnPromptEl.className = 'mb-2 text-center select-none min-h-[28px] flex items-center justify-center';
+    turnPromptEl.className = 'absolute inset-0 text-center select-none flex items-center justify-center pointer-events-none';
     turnPromptEl.innerHTML = entry.isCorrect
       ? `<span class="feedback-pill feedback-pill--correct">✓ ${expr} = ${entry.expected}</span>`
       : `<span class="feedback-pill feedback-pill--wrong">✗ Read ${entry.entered} • Answer is ${entry.expected}</span>`;
@@ -1623,6 +1657,7 @@ function endGame() {
   const existingReviewBar = document.getElementById('review-bar');
   if (existingReviewBar) existingReviewBar.remove();
   phase = 'GAME_OVER';
+  numberLineCtrl?.hideForResult();
   updateControlsUI();
   updateScoreboardUI();
 
@@ -1763,6 +1798,7 @@ window.addEventListener('keydown', (e) => {
 // Initialize on load
 window.onload = () => {
   loadSettings();
+  initNumberLine();
   initCanvases();
   mnistCNN.init();
   startGame();
@@ -1772,6 +1808,10 @@ window.onload = () => {
     if ([1, 2, 3, 4].includes(remote.level) && settings.level !== remote.level) { settings.level = remote.level; changed = true; }
     if (['mixed', 'carry', 'none'].includes(remote.carryMode) && settings.carryMode !== remote.carryMode) { settings.carryMode = remote.carryMode; changed = true; }
     if (remote.totalRounds >= 1 && remote.totalRounds <= 30 && settings.totalRounds !== remote.totalRounds) { settings.totalRounds = remote.totalRounds; changed = true; }
+    if (typeof remote.showNumberLine === 'boolean') {
+      settings.showNumberLine = remote.showNumberLine;
+      numberLineCtrl?.setUserVisible(settings.showNumberLine);
+    }
     pendingLevel = settings.level;
     pendingCarryMode = settings.carryMode;
     pendingRounds = settings.totalRounds;

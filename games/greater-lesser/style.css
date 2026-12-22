@@ -1140,6 +1140,141 @@ button, .chip-btn, .setting-pill, #btn-clear-canvas, #btn-submit-canvas, #lvl-bt
     display: none;
 }
 
+/* Scoreboard-row Quick Toggles (Blocks, Dots, 0–9 Number Line) */
+.blocks-toggle,
+.guide-dots-toggle,
+.gt-nl-toggle {
+    opacity: 0.65;
+    transition: opacity 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+}
+
+.blocks-toggle:hover,
+.guide-dots-toggle:hover,
+.gt-nl-toggle:hover {
+    opacity: 1;
+}
+
+.blocks-toggle.is-active,
+.guide-dots-toggle.is-active,
+.gt-nl-toggle.is-active {
+    background-color: rgba(79, 70, 229, 0.45) !important;
+    border-color: rgba(165, 180, 252, 0.65) !important;
+    color: rgba(255, 255, 255, 0.92) !important;
+    opacity: 0.85;
+}
+
+.blocks-toggle.is-off,
+.guide-dots-toggle.is-off,
+.gt-nl-toggle.is-off {
+    border-color: rgba(148, 163, 184, 0.35);
+    color: #94a3b8;
+    opacity: 0.45;
+}
+
+.blocks-toggle.is-off .blocks-swatch,
+.guide-dots-toggle.is-off .guide-dots-swatch {
+    opacity: 0.35;
+    filter: grayscale(0.8);
+    box-shadow: none;
+}
+
+/* Level 4 Number Line (0–9) with Counting Blocks below each number (bubble-free, translucent) */
+.gt-number-line {
+    flex: 1;
+    min-width: 0;
+    max-width: 520px;
+    padding: 2px 6px 2px;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    user-select: none;
+}
+
+.gt-nl-inner {
+    position: relative;
+    width: 100%;
+}
+
+.gt-nl-stops {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    align-items: start;
+}
+
+.gt-nl-stop {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+}
+
+.gt-nl-header {
+    position: relative;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding-bottom: 3px;
+}
+
+.gt-nl-header::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 2px;
+    height: 1.5px;
+    background: rgba(203, 213, 225, 0.2);
+    pointer-events: none;
+}
+
+.gt-nl-stop:first-child .gt-nl-header::after {
+    left: 50%;
+}
+
+.gt-nl-stop:last-child .gt-nl-header::after {
+    right: 50%;
+}
+
+.gt-nl-num {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.88rem;
+    font-weight: 800;
+    line-height: 1.05;
+    color: rgba(203, 213, 225, 0.26);
+}
+
+.gt-nl-tick {
+    width: 1.5px;
+    height: 6px;
+    background: rgba(203, 213, 225, 0.24);
+    border-radius: 9999px;
+    position: relative;
+    z-index: 1;
+}
+
+.gt-nl-blocks {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 1.5px;
+    margin-top: 2px;
+}
+
+.gt-nl-cube {
+    width: 12px;
+    height: 8px;
+    object-fit: contain;
+    opacity: 0.55;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4));
+    pointer-events: none;
+    -webkit-user-drag: none;
+}
+
 /* Portrait helper overlay for iPad when held vertically */
 .rotate-device-overlay {
     display: none;

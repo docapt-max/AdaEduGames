@@ -4,9 +4,10 @@
 const PLACES = ['T', 'O'];
 
 const settings = {
-  level: 1,           // 1 = 2-digit minus 1-digit, 2 = 2-digit minus 2-digit (T and O only)
-  borrowMode: 'mixed', // 'mixed' | 'borrow' | 'none'
-  totalRounds: 10
+  level: 1,            // 1: 1-digit, 2: 2-digit no borrow, 3: 2-digit - 1-digit, 4: 2-digit - 2-digit, 5: all mixed
+  borrowMode: 'mixed', // 'mixed' | 'borrow' | 'none' (applies to Levels 3–5)
+  totalRounds: 10,
+  showNumberLine: true
 };
 
 let pendingLevel = 1;
@@ -15,6 +16,7 @@ let pendingRounds = 10;
 
 // Game Session State
 let currentRound = 0;       // 1..totalRounds
+let roundProblems = [];     // Pre-generated sequence for the game
 let currentA = 0;           // minuend
 let currentB = 0;           // subtrahend
 let currentDiff = 0;        // expected result (always >= 0)
@@ -39,8 +41,11 @@ const subtractionBoardEl = document.getElementById('subtraction-board');
 const borrowRowEl = document.getElementById('borrow-row');
 const answerAreaEl = document.getElementById('answer-area');
 const eraserBtnEl = document.getElementById('eraser-btn');
+const numberLineBtnEl = document.getElementById('number-line-btn');
+const numberLineEl = document.getElementById('number-line');
 const canvasSubmitBtnEl = document.getElementById('canvasSubmitBtn');
 const nextBtnEl = document.getElementById('next-btn');
+let numberLineCtrl = null;
 
 const num1Els = {
   T: document.getElementById('num1-T'),
@@ -65,7 +70,7 @@ function randomInt(min, max) {
 function loadSettings() {
   try {
     const savedLvl = parseInt(localStorage.getItem('subtraction_level'), 10);
-    if ([1, 2].includes(savedLvl)) settings.level = savedLvl;
+    if ([1, 2, 3, 4, 5].includes(savedLvl)) settings.level = savedLvl;
 
     const savedBorrow = localStorage.getItem('subtraction_borrow_mode');
     if (['mixed', 'borrow', 'none'].includes(savedBorrow)) settings.borrowMode = savedBorrow;
@@ -73,6 +78,13 @@ function loadSettings() {
     const savedRounds = parseInt(localStorage.getItem('subtraction_total_rounds'), 10);
     if (!Number.isNaN(savedRounds) && savedRounds >= 1 && savedRounds <= 30) {
       settings.totalRounds = savedRounds;
+    }
+
+    const savedNumberLine = localStorage.getItem('subtraction_show_number_line');
+    if (savedNumberLine === '0' || savedNumberLine === 'false') {
+      settings.showNumberLine = false;
+    } else if (savedNumberLine === '1' || savedNumberLine === 'true') {
+      settings.showNumberLine = true;
     }
   } catch (e) {
     console.warn('Could not load Subtraction settings', e);
@@ -87,10 +99,30 @@ function persistLocalSettings() {
     localStorage.setItem('subtraction_level', String(settings.level));
     localStorage.setItem('subtraction_borrow_mode', settings.borrowMode);
     localStorage.setItem('subtraction_total_rounds', String(settings.totalRounds));
+    localStorage.setItem('subtraction_show_number_line', settings.showNumberLine ? '1' : '0');
   } catch (e) {
     console.warn('Could not save Subtraction settings', e);
   }
 }
+
+function initNumberLine() {
+  if (numberLineCtrl || !window.NumberLineHelper) return;
+  numberLineCtrl = window.NumberLineHelper.create({
+    containerEl: numberLineEl,
+    toggleBtnEl: numberLineBtnEl,
+    initialVisible: settings.showNumberLine,
+    onToggle(visible) {
+      settings.showNumberLine = visible;
+      saveSettings();
+    }
+  });
+}
+
+function toggleNumberLine() {
+  if (!numberLineCtrl) initNumberLine();
+  if (numberLineCtrl) numberLineCtrl.toggle();
+}
+window.toggleNumberLine = toggleNumberLine;
 
 function saveSettings() {
   persistLocalSettings();
@@ -101,13 +133,42 @@ function needsBorrow(a, b) {
   return (a % 10) < (b % 10);
 }
 
-function generateProblem(level, borrowMode) {
+function generateProblemForSubLevel(subLevel, borrowMode, specialType = null) {
+  // Guarantees non-negative answers (a >= b, diff >= 0)
   for (let attempt = 0; attempt < 300; attempt += 1) {
     let a = 0;
     let b = 0;
 
-    if (level === 1) {
-      // 2-digit minus 1-digit (10–99 minus 0–9), always non-negative
+    if (specialType === 'same') {
+      if (subLevel === 1) {
+        a = randomInt(1, 9);
+        b = a;
+      } else {
+        a = randomInt(10, 99);
+        b = a;
+      }
+    } else if (specialType === 'zero') {
+      if (subLevel === 1) {
+        a = randomInt(1, 9);
+        b = 0;
+      } else {
+        a = randomInt(10, 99);
+        b = 0;
+      }
+    } else if (subLevel === 1) {
+      // Level 1: Single-digit subtraction (1..9 minus 0..a)
+      a = randomInt(1, 9);
+      b = Math.random() < 0.15 ? 0 : randomInt(1, a);
+    } else if (subLevel === 2) {
+      // Level 2: 2-digit subtraction WITHOUT borrowing (10..99 minus 10..a)
+      const aO = randomInt(0, 9);
+      const aT = randomInt(1, 9);
+      const bT = randomInt(1, aT);
+      const bO = randomInt(0, aO);
+      a = aT * 10 + aO;
+      b = bT * 10 + bO;
+    } else if (subLevel === 3) {
+      // Level 3: 2-digit minus single-digit WITH or WITHOUT borrowing
       if (borrowMode === 'borrow') {
         const aO = randomInt(0, 8);
         const aT = randomInt(1, 9);
@@ -119,7 +180,6 @@ function generateProblem(level, borrowMode) {
       } else {
         const r = Math.random();
         if (r < 0.15) {
-          // Occasional subtract-0 practice
           a = randomInt(10, 99);
           b = 0;
         } else if (r < 0.65) {
@@ -135,7 +195,7 @@ function generateProblem(level, borrowMode) {
         }
       }
     } else {
-      // Level 2: 2-digit minus 2-digit (10–99 minus 10–99), always non-negative
+      // Level 4: 2-digit minus 2-digit WITH or WITHOUT borrowing (10..99 minus 10..a)
       if (borrowMode === 'borrow') {
         const aO = randomInt(0, 8);
         const aT = randomInt(2, 9);
@@ -156,13 +216,17 @@ function generateProblem(level, borrowMode) {
       }
     }
 
-    if (b > a || a < 10 || a > 99) continue;
-    if (level === 1 && (b < 0 || b > 9)) continue;
-    if (level === 2 && (b < 10 || b > 99)) continue;
+    if (b > a || a < 0 || b < 0 || a > 99) continue;
+    if (subLevel === 1 && (a > 9 || b > 9)) continue;
+    if (subLevel === 2 && (a < 10 || b < 10 || needsBorrow(a, b))) continue;
+    if (subLevel === 3 && (a < 10 || b > 9)) continue;
+    if (subLevel === 4 && (a < 10 || b < 10)) continue;
 
-    const borrow = needsBorrow(a, b);
-    if (borrowMode === 'borrow' && !borrow) continue;
-    if (borrowMode === 'none' && borrow) continue;
+    if (!specialType && (subLevel === 3 || subLevel === 4)) {
+      const borrow = needsBorrow(a, b);
+      if (borrowMode === 'borrow' && !borrow) continue;
+      if (borrowMode === 'none' && borrow) continue;
+    }
 
     const key = `${a}-${b}`;
     if (key === lastProblemKey && attempt < 250) continue;
@@ -170,11 +234,60 @@ function generateProblem(level, borrowMode) {
     return { a, b, diff: a - b };
   }
 
-  // Fallback guaranteed valid problems
-  if (level === 1) {
-    return borrowMode === 'none' ? { a: 47, b: 3, diff: 44 } : { a: 42, b: 7, diff: 35 };
+  // Fallback guaranteed non-negative problems
+  if (specialType === 'same') {
+    const val = subLevel === 1 ? 6 : 45;
+    return { a: val, b: val, diff: 0 };
   }
+  if (specialType === 'zero') {
+    const val = subLevel === 1 ? 7 : 45;
+    return { a: val, b: 0, diff: val };
+  }
+  if (subLevel === 1) return { a: 8, b: 3, diff: 5 };
+  if (subLevel === 2) return { a: 68, b: 25, diff: 43 };
+  if (subLevel === 3) return borrowMode === 'none' ? { a: 47, b: 3, diff: 44 } : { a: 42, b: 7, diff: 35 };
   return borrowMode === 'none' ? { a: 68, b: 25, diff: 43 } : { a: 52, b: 27, diff: 25 };
+}
+
+function buildRoundProblems(level, borrowMode, totalRounds) {
+  const problems = [];
+  const specialIdx = randomInt(0, Math.max(0, totalRounds - 1));
+
+  // Build balanced random sub-level list for Level 5 (mix of Levels 1–4)
+  const subLevels = [];
+  if (level === 5) {
+    const pool = [1, 2, 3, 4];
+    for (let i = 0; i < totalRounds; i += 1) {
+      if (i % 4 === 0) {
+        // Shuffle 4-level block so all 4 levels appear evenly
+        for (let k = pool.length - 1; k > 0; k -= 1) {
+          const j = randomInt(0, k);
+          [pool[k], pool[j]] = [pool[j], pool[k]];
+        }
+      }
+      subLevels.push(pool[i % 4]);
+    }
+  } else {
+    for (let i = 0; i < totalRounds; i += 1) {
+      subLevels.push(level);
+    }
+  }
+
+  for (let i = 0; i < totalRounds; i += 1) {
+    const subLvl = subLevels[i];
+    let specialType = null;
+    if (i === specialIdx) {
+      if (subLvl === 1) {
+        specialType = Math.random() < 0.5 ? 'same' : 'zero';
+      } else if (subLvl === 3) {
+        specialType = 'zero';
+      } else {
+        specialType = 'same';
+      }
+    }
+    problems.push(generateProblemForSubLevel(subLvl, borrowMode, specialType));
+  }
+  return problems;
 }
 
 function splitDigits(n) {
@@ -1238,19 +1351,19 @@ function showNextOverlay() {
 }
 
 function updateLevelButtonsUI() {
-  [1, 2].forEach((lvl) => {
+  [1, 2, 3, 4, 5].forEach((lvl) => {
     const btn = document.getElementById(`lvl-btn-${lvl}`);
     if (!btn) return;
     if (settings.level === lvl) {
-      btn.className = 'px-2.5 py-1 md:px-3.5 md:py-1.5 min-h-[34px] rounded-full text-xs md:text-sm font-extrabold transition-all cursor-pointer bg-indigo-600 text-white shadow-md flex items-center justify-center';
+      btn.className = 'px-2 py-1 md:px-3 md:py-1.5 min-h-[34px] rounded-full text-xs md:text-sm font-extrabold transition-all cursor-pointer bg-indigo-600 text-white shadow-md flex items-center justify-center';
     } else {
-      btn.className = 'px-2.5 py-1 md:px-3.5 md:py-1.5 min-h-[34px] rounded-full text-xs md:text-sm font-extrabold transition-all cursor-pointer text-slate-300 hover:text-white flex items-center justify-center';
+      btn.className = 'px-2 py-1 md:px-3 md:py-1.5 min-h-[34px] rounded-full text-xs md:text-sm font-extrabold transition-all cursor-pointer text-slate-300 hover:text-white flex items-center justify-center';
     }
   });
 }
 
 function switchLevel(lvl) {
-  if (![1, 2].includes(lvl)) return;
+  if (![1, 2, 3, 4, 5].includes(lvl)) return;
   settings.level = lvl;
   pendingLevel = lvl;
   saveSettings();
@@ -1271,6 +1384,7 @@ function startGame() {
   stepResults = [];
   stepLogs = [];
   lastProblemKey = '';
+  roundProblems = buildRoundProblems(settings.level, settings.borrowMode, settings.totalRounds);
 
   updateLevelButtonsUI();
   updateScoreboardUI();
@@ -1285,7 +1399,7 @@ function loadNextRound() {
 
   currentRound += 1;
   window._subtractionCloudTracker?.markRoundStart();
-  const prob = generateProblem(settings.level, settings.borrowMode);
+  const prob = roundProblems[currentRound - 1] || generateProblemForSubLevel(settings.level === 5 ? randomInt(1, 4) : settings.level, settings.borrowMode);
   currentA = prob.a;
   currentB = prob.b;
   currentDiff = prob.diff;
@@ -1294,6 +1408,7 @@ function loadNextRound() {
 
   renderProblem(currentA, currentB, true);
   clearAllCanvases();
+  numberLineCtrl?.restoreForNextQuestion();
   updateScoreboardUI();
   updateControlsUI();
 
@@ -1332,7 +1447,7 @@ function updateControlsUI() {
   }
 
   if (turnPromptEl && phase === 'AWAITING_ANSWER') {
-    turnPromptEl.className = 'text-sm md:text-base font-extrabold text-indigo-200/90 mb-2 text-center select-none min-h-[28px] flex items-center justify-center';
+    turnPromptEl.className = 'absolute inset-0 text-sm md:text-base font-extrabold text-indigo-200/90 text-center select-none flex items-center justify-center pointer-events-none';
     turnPromptEl.textContent = '';
   }
 }
@@ -1461,9 +1576,10 @@ function submitAnswer() {
   });
 
   setAnswerFeedback(check.isCorrect ? 'canvas-success' : 'canvas-shake');
+  numberLineCtrl?.hideForResult();
 
   if (turnPromptEl) {
-    turnPromptEl.className = 'mb-2 text-center select-none min-h-[28px] flex items-center justify-center';
+    turnPromptEl.className = 'absolute inset-0 text-center select-none flex items-center justify-center pointer-events-none';
     if (check.isCorrect) {
       turnPromptEl.innerHTML = `<span class="feedback-pill feedback-pill--correct">✓ ${currentA} − ${currentB} = ${currentDiff}</span>`;
     } else if (check.placeMismatch) {
@@ -1548,9 +1664,10 @@ function renderReviewStep(idx) {
   });
 
   updateControlsUI();
+  numberLineCtrl?.hideForResult();
 
   if (turnPromptEl) {
-    turnPromptEl.className = 'mb-2 text-center select-none min-h-[28px] flex items-center justify-center';
+    turnPromptEl.className = 'absolute inset-0 text-center select-none flex items-center justify-center pointer-events-none';
     turnPromptEl.innerHTML = entry.isCorrect
       ? `<span class="feedback-pill feedback-pill--correct">✓ ${entry.a} − ${entry.b} = ${entry.expected}</span>`
       : `<span class="feedback-pill feedback-pill--wrong">✗ Read ${entry.entered} • Answer is ${entry.expected}</span>`;
@@ -1595,6 +1712,7 @@ function endGame() {
   const existingReviewBar = document.getElementById('review-bar');
   if (existingReviewBar) existingReviewBar.remove();
   phase = 'GAME_OVER';
+  numberLineCtrl?.hideForResult();
   updateControlsUI();
   updateScoreboardUI();
 
@@ -1618,7 +1736,6 @@ function endGame() {
       <div class="text-2xl md:text-3xl text-emerald-400 font-extrabold mb-6">Score: ${score} / ${total}</div>
       <div class="flex flex-col gap-3">
         <button type="button" onclick="enterReviewMode(0)" class="w-full min-h-[52px] py-3.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer flex items-center justify-center">Review 🔍</button>
-        <button type="button" onclick="startGame()" class="w-full min-h-[52px] py-3.5 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer flex items-center justify-center">Play Again 🔄</button>
       </div>
     </div>
   `;
@@ -1664,10 +1781,17 @@ function selectBorrowSetting(mode) {
 }
 
 function updateSettingsUI() {
-  [1, 2].forEach((lvl) => {
+  [1, 2, 3, 4, 5].forEach((lvl) => {
     const btn = document.getElementById(`opt-lvl-${lvl}`);
     if (btn) btn.classList.toggle('setting-pill-active', pendingLevel === lvl);
   });
+
+  const supportsBorrowToggle = pendingLevel >= 3;
+  const borrowGroupEl = document.getElementById('borrow-setting-group');
+  if (borrowGroupEl) {
+    borrowGroupEl.classList.toggle('opacity-40', !supportsBorrowToggle);
+    borrowGroupEl.classList.toggle('pointer-events-none', !supportsBorrowToggle);
+  }
 
   ['mixed', 'borrow', 'none'].forEach((mode) => {
     const btn = document.getElementById(`opt-borrow-${mode}`);
@@ -1678,14 +1802,21 @@ function updateSettingsUI() {
   const safeRounds = (!Number.isNaN(parsedRounds) && parsedRounds >= 1 && parsedRounds <= 30) ? parsedRounds : 10;
 
   if (settingsHintEl) {
-    const lvlDesc = pendingLevel === 1
-      ? '2-digit minus 1-digit (e.g. 42 − 7)'
-      : '2-digit minus 2-digit (e.g. 52 − 27)';
-    const borrowDesc = pendingBorrowMode === 'borrow'
-      ? 'Every question requires borrowing.'
-      : pendingBorrowMode === 'none'
-        ? 'No borrowing required.'
-        : 'Mix of simple and borrowing subtractions.';
+    const levelDescriptions = {
+      1: 'Single-digit subtraction (e.g. 8 − 3)',
+      2: '2-digit subtraction without borrowing (e.g. 68 − 25)',
+      3: '2-digit minus 1-digit with or without borrowing (e.g. 42 − 7)',
+      4: '2-digit minus 2-digit with or without borrowing (e.g. 52 − 27)',
+      5: 'Random mix of Levels 1–4'
+    };
+    const lvlDesc = levelDescriptions[pendingLevel] || levelDescriptions[1];
+    const borrowDesc = !supportsBorrowToggle
+      ? 'No borrowing in this level. Includes at least 1 same-number or − 0 question.'
+      : pendingBorrowMode === 'borrow'
+        ? 'With borrowing on normal rounds, plus at least 1 same-number or − 0 question.'
+        : pendingBorrowMode === 'none'
+          ? 'No borrowing required. Includes at least 1 same-number or − 0 question.'
+          : 'Mix of simple & borrowing subtractions, plus at least 1 same-number or − 0 question.';
     settingsHintEl.innerHTML = `➖ <b>Level ${pendingLevel}</b>: ${lvlDesc} • <b>${safeRounds}</b> rounds.<br>${borrowDesc}`;
   }
 }
@@ -1731,15 +1862,20 @@ window.addEventListener('keydown', (e) => {
 // Initialize on load
 window.onload = () => {
   loadSettings();
+  initNumberLine();
   initCanvases();
   mnistCNN.init();
   startGame();
   window.CloudSync?.loadSettings('subtraction', (remote) => {
     if (!remote || stepResults.length > 0 || phase === 'GAME_OVER') return;
     let changed = false;
-    if ([1, 2].includes(remote.level) && settings.level !== remote.level) { settings.level = remote.level; changed = true; }
+    if ([1, 2, 3, 4, 5].includes(remote.level) && settings.level !== remote.level) { settings.level = remote.level; changed = true; }
     if (['mixed', 'borrow', 'none'].includes(remote.borrowMode) && settings.borrowMode !== remote.borrowMode) { settings.borrowMode = remote.borrowMode; changed = true; }
     if (remote.totalRounds >= 1 && remote.totalRounds <= 30 && settings.totalRounds !== remote.totalRounds) { settings.totalRounds = remote.totalRounds; changed = true; }
+    if (typeof remote.showNumberLine === 'boolean') {
+      settings.showNumberLine = remote.showNumberLine;
+      numberLineCtrl?.setUserVisible(settings.showNumberLine);
+    }
     pendingLevel = settings.level;
     pendingBorrowMode = settings.borrowMode;
     pendingRounds = settings.totalRounds;

@@ -47,12 +47,24 @@
                 <div id="level-switcher"
                     class="translucent-pill flex items-center bg-slate-800/80 p-1 rounded-full border border-slate-600/80 shadow-md select-none backdrop-blur-sm gap-1">
                     <button id="lvl-btn-1" type="button" onclick="switchLevel(1)"
-                        class="px-2.5 py-1 md:px-3.5 md:py-1.5 min-h-[34px] rounded-full text-xs md:text-sm font-extrabold transition-all cursor-pointer bg-indigo-600 text-white shadow-md flex items-center justify-center">
-                        Level 1
+                        class="px-2 py-1 md:px-3 md:py-1.5 min-h-[34px] rounded-full text-xs md:text-sm font-extrabold transition-all cursor-pointer bg-indigo-600 text-white shadow-md flex items-center justify-center">
+                        <span class="hidden md:inline">Level&nbsp;</span>1
                     </button>
                     <button id="lvl-btn-2" type="button" onclick="switchLevel(2)"
-                        class="px-2.5 py-1 md:px-3.5 md:py-1.5 min-h-[34px] rounded-full text-xs md:text-sm font-extrabold transition-all cursor-pointer text-slate-300 hover:text-white flex items-center justify-center">
-                        Level 2
+                        class="px-2 py-1 md:px-3 md:py-1.5 min-h-[34px] rounded-full text-xs md:text-sm font-extrabold transition-all cursor-pointer text-slate-300 hover:text-white flex items-center justify-center">
+                        <span class="hidden md:inline">Level&nbsp;</span>2
+                    </button>
+                    <button id="lvl-btn-3" type="button" onclick="switchLevel(3)"
+                        class="px-2 py-1 md:px-3 md:py-1.5 min-h-[34px] rounded-full text-xs md:text-sm font-extrabold transition-all cursor-pointer text-slate-300 hover:text-white flex items-center justify-center">
+                        <span class="hidden md:inline">Level&nbsp;</span>3
+                    </button>
+                    <button id="lvl-btn-4" type="button" onclick="switchLevel(4)"
+                        class="px-2 py-1 md:px-3 md:py-1.5 min-h-[34px] rounded-full text-xs md:text-sm font-extrabold transition-all cursor-pointer text-slate-300 hover:text-white flex items-center justify-center">
+                        <span class="hidden md:inline">Level&nbsp;</span>4
+                    </button>
+                    <button id="lvl-btn-5" type="button" onclick="switchLevel(5)"
+                        class="px-2 py-1 md:px-3 md:py-1.5 min-h-[34px] rounded-full text-xs md:text-sm font-extrabold transition-all cursor-pointer text-slate-300 hover:text-white flex items-center justify-center">
+                        <span class="hidden md:inline">Level&nbsp;</span>5
                     </button>
                 </div>
 
@@ -103,9 +115,17 @@
     <main id="play-area"
         class="w-full max-w-[1040px] flex-1 flex flex-col items-center justify-center px-3 md:px-4 pb-2 relative min-h-0">
 
-        <!-- Feedback Status Line (blank until Submit so layout never jumps) -->
-        <div id="turn-prompt"
-            class="text-sm md:text-base font-extrabold text-indigo-200/90 mb-2 text-center select-none min-h-[28px] flex items-center justify-center">
+        <!-- Number Line (0–9) & Feedback Status Slot (between Scoreboard and T | O Grid) -->
+        <div class="number-line-slot">
+            <button id="number-line-btn" type="button" onclick="toggleNumberLine()" aria-label="Toggle 0 to 9 Number Line"
+                aria-pressed="true" title="Number Line (0–9): On"
+                class="number-line-toggle-btn is-active shrink-0 bg-slate-800/60 px-2 py-1 min-h-[30px] rounded-full border border-slate-600/60 text-slate-300 hover:text-white active:scale-95 flex items-center justify-center cursor-pointer select-none text-[11px] font-black tracking-tight tabular-nums whitespace-nowrap">
+                0–9
+            </button>
+            <div id="number-line" class="number-line" aria-label="Number line from 0 to 9"></div>
+            <div id="turn-prompt"
+                class="absolute inset-0 text-sm md:text-base font-extrabold text-indigo-200/90 text-center select-none flex items-center justify-center pointer-events-none">
+            </div>
         </div>
 
         <!-- Subtraction Workspace Row: Left Submit Gutter | Centered T O Grid | Right Spacer -->
@@ -199,20 +219,35 @@
                 <label class="block text-xs font-black uppercase tracking-wider text-indigo-300 mb-2">Level</label>
                 <div class="grid grid-cols-2 gap-2">
                     <button id="opt-lvl-1" type="button" onclick="selectLevelSetting(1)"
-                        class="setting-pill flex flex-col items-center justify-center py-2.5 px-2 rounded-2xl border-2 transition-all cursor-pointer">
-                        <span class="text-base font-black">Level 1</span>
-                        <span class="text-[11px] text-indigo-200/80 font-medium mt-0.5">2-Digit − 1-Digit</span>
+                        class="setting-pill flex flex-col items-center justify-center py-2 px-2 rounded-2xl border-2 transition-all cursor-pointer">
+                        <span class="text-sm font-black">Level 1</span>
+                        <span class="text-[11px] text-indigo-200/80 font-medium mt-0.5">1-Digit − 1-Digit</span>
                     </button>
                     <button id="opt-lvl-2" type="button" onclick="selectLevelSetting(2)"
-                        class="setting-pill flex flex-col items-center justify-center py-2.5 px-2 rounded-2xl border-2 transition-all cursor-pointer">
-                        <span class="text-base font-black">Level 2</span>
+                        class="setting-pill flex flex-col items-center justify-center py-2 px-2 rounded-2xl border-2 transition-all cursor-pointer">
+                        <span class="text-sm font-black">Level 2</span>
+                        <span class="text-[11px] text-indigo-200/80 font-medium mt-0.5">2-Digit (No Borrow)</span>
+                    </button>
+                    <button id="opt-lvl-3" type="button" onclick="selectLevelSetting(3)"
+                        class="setting-pill flex flex-col items-center justify-center py-2 px-2 rounded-2xl border-2 transition-all cursor-pointer">
+                        <span class="text-sm font-black">Level 3</span>
+                        <span class="text-[11px] text-indigo-200/80 font-medium mt-0.5">2-Digit − 1-Digit</span>
+                    </button>
+                    <button id="opt-lvl-4" type="button" onclick="selectLevelSetting(4)"
+                        class="setting-pill flex flex-col items-center justify-center py-2 px-2 rounded-2xl border-2 transition-all cursor-pointer">
+                        <span class="text-sm font-black">Level 4</span>
                         <span class="text-[11px] text-indigo-200/80 font-medium mt-0.5">2-Digit − 2-Digit</span>
+                    </button>
+                    <button id="opt-lvl-5" type="button" onclick="selectLevelSetting(5)"
+                        class="setting-pill col-span-2 flex flex-col items-center justify-center py-2 px-2 rounded-2xl border-2 transition-all cursor-pointer">
+                        <span class="text-sm font-black">Level 5 (All Mixed)</span>
+                        <span class="text-[11px] text-indigo-200/80 font-medium mt-0.5">Levels 1–4 Randomly Combined</span>
                     </button>
                 </div>
             </div>
 
             <!-- Option 2: Borrowing Mode -->
-            <div class="mb-4">
+            <div id="borrow-setting-group" class="mb-4">
                 <label class="block text-xs font-black uppercase tracking-wider text-indigo-300 mb-2">Borrowing</label>
                 <div class="grid grid-cols-3 gap-2">
                     <button id="opt-borrow-mixed" type="button" onclick="selectBorrowSetting('mixed')"
@@ -266,6 +301,7 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.min.js"></script>
     <script src="../../shared/supabase-config.js"></script>
     <script src="../../shared/cloud-sync.js"></script>
+    <script src="../../shared/number-line.js"></script>
     <script src="game.js"></script>
 </body>
 
