@@ -13,9 +13,14 @@ const HandwritingCanvas = (function () {
 
     let isEnabled = true;
     let isDrawing = false;
+    let activePointerId = null;
+    let activePenId = null;
+    let audioCtx = null;
     let currentStroke = [];
     let strokes = [];
     let evalTimer = null;
+    let rejectTimer = null;
+    let feedbackTimer = null;
     let onSymbolRecognizedCallback = null;
 
     // Line drawing styling
@@ -48,6 +53,7 @@ const HandwritingCanvas = (function () {
         canvas.addEventListener('pointermove', handlePointerMove);
         canvas.addEventListener('pointerup', handlePointerUp);
         canvas.addEventListener('pointercancel', handlePointerUp);
+        canvas.addEventListener('lostpointercapture', handlePointerUp);
 
         if (clearBtn) {
             clearBtn.addEventListener('click', (e) => {
@@ -63,16 +69,19 @@ const HandwritingCanvas = (function () {
             });
         }
 
-        // Enter key shortcut for desktop users
+        // Enter key shortcut for desktop users (ignore while settings modal is open)
         window.addEventListener('keydown', (e) => {
             if (e.key === 'Enter') {
+                const modal = document.getElementById('settings-modal');
+                if (modal && !modal.classList.contains('hidden')) return;
                 submit();
             }
         });
     }
 
     /**
-     * Handle high-DPI scaling for crisp lines on iPad Retina screens.
+     * Handle high-DPI scaling for crisp lines on iPad Retina screens
+     * without reallocating the backing buffer when dimensions are unchanged.
      */
     function resizeCanvas() {
         if (!canvas) return;
@@ -80,11 +89,16 @@ const HandwritingCanvas = (function () {
         if (rect.width === 0 || rect.height === 0) return;
 
         const dpr = window.devicePixelRatio || 1;
-        canvas.width = Math.round(rect.width * dpr);
-        canvas.height = Math.round(rect.height * dpr);
+        const targetW = Math.round(rect.width * dpr);
+        const targetH = Math.round(rect.height * dpr);
+
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+            canvas.width = targetW;
+            canvas.height = targetH;
+        }
 
         if (ctx) {
-            ctx.scale(dpr, dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
             redrawAllStrokes();
         }
     }
@@ -131,21 +145,39 @@ const HandwritingCanvas = (function () {
     }
 
     /**
-     * Pointerdown: start a new stroke and reset any pending evaluation.
+     * Pointerdown: start a new stroke and reset any pending evaluation/clear timers.
      */
     function handlePointerDown(e) {
         if (!isEnabled) return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+        if (e.pointerType === 'pen') {
+            activePenId = e.pointerId;
+        } else if (activePenId !== null && e.pointerType === 'touch') {
+            return;
+        }
+
+        // Ignore extra simultaneous touches while an active stroke is in progress
+        if (isDrawing && activePointerId !== null && e.pointerId !== activePointerId) {
+            return;
+        }
+
         e.preventDefault();
 
-        try {
-            canvas.setPointerCapture(e.pointerId);
-        } catch (_) {}
-
-        // Reset evaluation timer when a new stroke begins
+        // Cancel pending reject auto-clear so a fresh stroke is never wiped mid-draw
+        if (rejectTimer) {
+            clearTimeout(rejectTimer);
+            rejectTimer = null;
+            if (card) card.classList.remove('canvas-shake');
+        }
         if (evalTimer) {
             clearTimeout(evalTimer);
             evalTimer = null;
         }
+
+        try {
+            canvas.setPointerCapture(e.pointerId);
+        } catch (_) {}
 
         // Hide watermark hint when drawing begins
         if (hint) {
@@ -153,40 +185,59 @@ const HandwritingCanvas = (function () {
         }
 
         isDrawing = true;
+        activePointerId = e.pointerId;
         const pt = getCanvasCoordinates(e);
         currentStroke = [pt];
 
-        ctx.strokeStyle = STROKE_COLOR;
-        ctx.lineWidth = STROKE_WIDTH;
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.beginPath();
-        ctx.moveTo(pt.x, pt.y);
+        if (ctx) {
+            ctx.fillStyle = STROKE_COLOR;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, STROKE_WIDTH / 2, 0, Math.PI * 2);
+            ctx.fill();
+        }
     }
 
     /**
-     * Pointermove: append points and render line segment.
+     * Pointermove: render only the latest line segment (O(1) per event for 120Hz Apple Pencil).
      */
     function handlePointerMove(e) {
         if (!isDrawing || !isEnabled) return;
+        if (activePointerId !== null && e.pointerId !== activePointerId) return;
+        if (activePenId !== null && e.pointerType === 'touch') return;
         e.preventDefault();
 
         const pt = getCanvasCoordinates(e);
+        const prevPt = currentStroke[currentStroke.length - 1];
         currentStroke.push(pt);
 
-        ctx.lineTo(pt.x, pt.y);
-        ctx.stroke();
+        if (ctx && prevPt) {
+            ctx.strokeStyle = STROKE_COLOR;
+            ctx.lineWidth = STROKE_WIDTH;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            ctx.moveTo(prevPt.x, prevPt.y);
+            ctx.lineTo(pt.x, pt.y);
+            ctx.stroke();
+        }
     }
 
     /**
-     * Pointerup / pointercancel: finalize stroke, filter micro-taps, trigger auto-eval timer.
+     * Pointerup / pointercancel / lostpointercapture: finalize stroke safely.
      */
     function handlePointerUp(e) {
+        if (e.pointerId === activePenId) {
+            activePenId = null;
+        }
         if (!isDrawing) return;
+        if (activePointerId !== null && e.pointerId !== activePointerId) return;
+
+        const finishedId = activePointerId;
         isDrawing = false;
+        activePointerId = null;
 
         try {
-            canvas.releasePointerCapture(e.pointerId);
+            if (finishedId !== null) canvas.releasePointerCapture(finishedId);
         } catch (_) {}
 
         // Filter out micro-strokes/accidental taps shorter than 15px
@@ -521,24 +572,37 @@ const HandwritingCanvas = (function () {
     function triggerFeedback(type, symbol) {
         if (!card) return;
 
+        if (rejectTimer) {
+            clearTimeout(rejectTimer);
+            rejectTimer = null;
+        }
+        if (feedbackTimer) {
+            clearTimeout(feedbackTimer);
+            feedbackTimer = null;
+        }
+
+        const isLiteMode = document.body && document.body.classList && document.body.classList.contains('level4-lite');
+
         if (type === 'reject') {
             card.classList.remove('canvas-shake', 'canvas-success');
-            void card.offsetWidth; // Force reflow
+            if (!isLiteMode) void card.offsetWidth; // Force reflow only when shake animation is enabled
             card.classList.add('canvas-shake');
 
             // Play subtle rejection click / thud sound
             playRejectionSound();
 
-            setTimeout(() => {
+            rejectTimer = setTimeout(() => {
+                rejectTimer = null;
                 if (card) card.classList.remove('canvas-shake');
                 clear();
             }, 380);
         } else if (type === 'success') {
             card.classList.remove('canvas-shake', 'canvas-success');
-            void card.offsetWidth;
+            if (!isLiteMode) void card.offsetWidth;
             card.classList.add('canvas-success');
 
-            setTimeout(() => {
+            feedbackTimer = setTimeout(() => {
+                feedbackTimer = null;
                 if (card) card.classList.remove('canvas-success');
             }, 500);
         }
@@ -548,14 +612,32 @@ const HandwritingCanvas = (function () {
      * Submit manual drawing: evaluates the current strokes on the canvas.
      */
     function submit() {
-        if (!isEnabled || isDrawing) return;
+        if (!isEnabled) return;
+        if (isDrawing) {
+            // Safety recovery if a browser dropped pointerup on an edge/system gesture
+            if (currentStroke.length >= 2) {
+                const strokeLen = computeStrokeLength(currentStroke);
+                const bbox = computeBoundingBox(currentStroke);
+                if (strokeLen >= 15 || Math.hypot(bbox.width, bbox.height) >= 15) {
+                    strokes.push(currentStroke);
+                }
+            }
+            currentStroke = [];
+            isDrawing = false;
+            activePointerId = null;
+            activePenId = null;
+            redrawAllStrokes();
+        }
         if (strokes.length === 0) {
-            // If nothing has been drawn, gently shake the card as a subtle prompt
+            // If nothing has been drawn, briefly highlight the card border as a subtle prompt
             if (card) {
+                const isLiteMode = document.body && document.body.classList && document.body.classList.contains('level4-lite');
+                if (feedbackTimer) clearTimeout(feedbackTimer);
                 card.classList.remove('canvas-shake');
-                void card.offsetWidth;
+                if (!isLiteMode) void card.offsetWidth;
                 card.classList.add('canvas-shake');
-                setTimeout(() => {
+                feedbackTimer = setTimeout(() => {
+                    feedbackTimer = null;
                     if (card) card.classList.remove('canvas-shake');
                 }, 300);
             }
@@ -565,24 +647,38 @@ const HandwritingCanvas = (function () {
     }
 
     /**
+     * Reuse a single AudioContext to avoid exhausting iPadOS Safari's hardware AudioContext cap.
+     */
+    function getAudioContext() {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return null;
+        if (!audioCtx || audioCtx.state === 'closed') {
+            audioCtx = new AudioCtx();
+        }
+        if (audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+    }
+
+    /**
      * Subtle audio feedback on rejection.
      */
     function playRejectionSound() {
         try {
-            const AudioCtx = window.AudioContext || window.webkitAudioContext;
-            if (!AudioCtx) return;
-            const ctx = new AudioCtx();
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
+            const audio = getAudioContext();
+            if (!audio) return;
+            const osc = audio.createOscillator();
+            const gain = audio.createGain();
             osc.type = 'sawtooth';
-            osc.frequency.setValueAtTime(140, ctx.currentTime);
-            osc.frequency.exponentialRampToValueAtTime(70, ctx.currentTime + 0.12);
-            gain.gain.setValueAtTime(0.08, ctx.currentTime);
-            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.12);
+            osc.frequency.setValueAtTime(140, audio.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(70, audio.currentTime + 0.12);
+            gain.gain.setValueAtTime(0.08, audio.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.12);
             osc.connect(gain);
-            gain.connect(ctx.destination);
+            gain.connect(audio.destination);
             osc.start();
-            osc.stop(ctx.currentTime + 0.12);
+            osc.stop(audio.currentTime + 0.12);
         } catch (_) {}
     }
 
@@ -594,9 +690,22 @@ const HandwritingCanvas = (function () {
             clearTimeout(evalTimer);
             evalTimer = null;
         }
+        if (rejectTimer) {
+            clearTimeout(rejectTimer);
+            rejectTimer = null;
+        }
+        if (feedbackTimer) {
+            clearTimeout(feedbackTimer);
+            feedbackTimer = null;
+        }
+        if (card) {
+            card.classList.remove('canvas-shake', 'canvas-success');
+        }
         strokes = [];
         currentStroke = [];
         isDrawing = false;
+        activePointerId = null;
+        activePenId = null;
 
         if (ctx && canvas) {
             const rect = canvas.getBoundingClientRect();
@@ -617,9 +726,17 @@ const HandwritingCanvas = (function () {
 
     function disable() {
         isEnabled = false;
+        isDrawing = false;
+        activePointerId = null;
+        activePenId = null;
+        currentStroke = [];
         if (evalTimer) {
             clearTimeout(evalTimer);
             evalTimer = null;
+        }
+        if (rejectTimer) {
+            clearTimeout(rejectTimer);
+            rejectTimer = null;
         }
         if (canvas) canvas.style.pointerEvents = 'none';
         if (clearBtn) clearBtn.disabled = true;
@@ -639,11 +756,17 @@ const HandwritingCanvas = (function () {
             clearTimeout(evalTimer);
             evalTimer = null;
         }
+        if (rejectTimer) {
+            clearTimeout(rejectTimer);
+            rejectTimer = null;
+        }
         strokes = Array.isArray(strokeList)
             ? strokeList.map((s) => s.map((p) => ({ x: p.x, y: p.y })))
             : [];
         currentStroke = [];
         isDrawing = false;
+        activePointerId = null;
+        activePenId = null;
         redrawAllStrokes();
         if (hint) {
             hint.style.opacity = strokes.length > 0 ? '0' : '1';

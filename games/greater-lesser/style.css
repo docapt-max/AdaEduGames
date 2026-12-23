@@ -1026,8 +1026,7 @@ button, .chip-btn, .setting-pill, #btn-clear-canvas, #btn-submit-canvas, #lvl-bt
 .place-icon {
     object-fit: contain;
     cursor: pointer;
-    filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.4));
-    transition: transform 0.15s cubic-bezier(0.175, 0.885, 0.32, 1.275), filter 0.15s ease;
+    transition: transform 0.15s cubic-bezier(0.175, 0.885, 0.32, 1.275);
     -webkit-user-drag: none;
     user-select: none;
 }
@@ -1057,7 +1056,9 @@ button, .chip-btn, .setting-pill, #btn-clear-canvas, #btn-submit-canvas, #lvl-bt
 }
 
 .block-counted {
-    filter: drop-shadow(0 0 10px rgba(99, 102, 241, 0.9)) brightness(1.25) !important;
+    filter: brightness(1.25) !important;
+    box-shadow: 0 0 8px rgba(99, 102, 241, 0.75);
+    border-radius: 4px;
     transform: scale(1.06);
 }
 
@@ -1092,8 +1093,7 @@ button, .chip-btn, .setting-pill, #btn-clear-canvas, #btn-submit-canvas, #lvl-bt
     max-height: clamp(26px, 4.2vh, 36px);
     object-fit: contain;
     cursor: pointer;
-    filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.45));
-    transition: transform 0.16s cubic-bezier(0.175, 0.885, 0.32, 1.275), filter 0.16s ease;
+    transition: transform 0.16s cubic-bezier(0.175, 0.885, 0.32, 1.275);
     -webkit-user-drag: none;
     user-select: none;
     flex-shrink: 1;
@@ -1108,7 +1108,9 @@ button, .chip-btn, .setting-pill, #btn-clear-canvas, #btn-submit-canvas, #lvl-bt
 }
 
 .unit-stack-icon.block-counted {
-    filter: drop-shadow(0 0 12px rgba(99, 102, 241, 0.95)) brightness(1.3) !important;
+    filter: brightness(1.28) !important;
+    box-shadow: 0 0 10px rgba(99, 102, 241, 0.8);
+    border-radius: 4px;
     transform: scale(1.08);
 }
 
@@ -1270,9 +1272,100 @@ button, .chip-btn, .setting-pill, #btn-clear-canvas, #btn-submit-canvas, #lvl-bt
     height: 8px;
     object-fit: contain;
     opacity: 0.55;
-    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4));
     pointer-events: none;
     -webkit-user-drag: none;
+}
+
+/* Level 4 Lite Mode: disable non-essential animations, transitions, blurs, and heavy filters for older iPads */
+body.level4-lite,
+body.level4-lite *,
+body.level4-lite *::before,
+body.level4-lite *::after {
+    animation: none !important;
+    transition: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+}
+
+body.level4-lite .number-display {
+    background: none !important;
+    -webkit-background-clip: border-box !important;
+    -webkit-text-fill-color: #e2e8f0 !important;
+    color: #e2e8f0 !important;
+    filter: none !important;
+}
+
+body.level4-lite #play-area.level4-layout:not(.level4-cubes-mode) .border-emerald-400 .number-display,
+body.level4-lite #play-area.level4-layout:not(.level4-cubes-mode) .box-correct .number-display {
+    -webkit-text-fill-color: #6ee7b7 !important;
+    color: #6ee7b7 !important;
+    filter: none !important;
+}
+
+body.level4-lite #play-area.level4-layout:not(.level4-cubes-mode) .border-rose-400 .number-display,
+body.level4-lite #play-area.level4-layout:not(.level4-cubes-mode) .box-wrong .number-display {
+    -webkit-text-fill-color: #fda4af !important;
+    color: #fda4af !important;
+    filter: none !important;
+}
+
+body.level4-lite .guide-dot,
+body.level4-lite .block-counted,
+body.level4-lite .unit-stack-icon,
+body.level4-lite .place-icon,
+body.level4-lite .gt-nl-cube {
+    filter: none !important;
+    box-shadow: none !important;
+}
+
+body.level4-lite .block-counted,
+body.level4-lite .unit-stack-icon.block-counted {
+    transform: none !important;
+    outline: 2px solid #818cf8;
+    outline-offset: -1px;
+    border-radius: 3px;
+}
+
+body.level4-lite .scoreboard-active-tap {
+    box-shadow: none !important;
+    border-color: #818cf8 !important;
+    transform: none !important;
+}
+
+body.level4-lite .canvas-shake {
+    border-color: #f43f5e !important;
+    box-shadow: none !important;
+    transform: none !important;
+}
+
+body.level4-lite .canvas-success {
+    border-color: #34d399 !important;
+    box-shadow: none !important;
+}
+
+body.level4-lite #canvas-card,
+body.level4-lite #next-btn,
+body.level4-lite .game-board {
+    box-shadow: none !important;
+}
+
+body.level4-lite #play-area.level4-cubes-mode #left-column,
+body.level4-lite #play-area.level4-cubes-mode #right-column {
+    box-shadow: none !important;
+}
+
+body.level4-lite #play-area.level4-cubes-mode #left-column.box-correct,
+body.level4-lite #play-area.level4-cubes-mode #right-column.box-correct,
+body.level4-lite .box-correct {
+    box-shadow: none !important;
+    border-color: #10b981 !important;
+}
+
+body.level4-lite #play-area.level4-cubes-mode #left-column.box-wrong,
+body.level4-lite #play-area.level4-cubes-mode #right-column.box-wrong,
+body.level4-lite .box-wrong {
+    box-shadow: none !important;
+    border-color: #f43f5e !important;
 }
 
 /* Portrait helper overlay for iPad when held vertically */

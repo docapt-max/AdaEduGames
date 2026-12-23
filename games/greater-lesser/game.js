@@ -313,7 +313,6 @@ function loadSettings() {
     pendingDigits = level2Settings.digits;
     pendingDifficulty = level2Settings.difficulty;
     pendingRounds = totalRounds;
-    renderGtNumberLine();
     applyGuideDotsUI();
     applyCountingBlocksUI();
     applyNumberLineUI();
@@ -345,14 +344,16 @@ function renderGtNumberLine() {
 }
 
 function applyNumberLineUI() {
-    renderGtNumberLine();
     const showRow = currentLevel === 4 && !isGameOver;
+    const visible = showRow && showNumberLine;
+    if (visible) {
+        renderGtNumberLine();
+    }
     if (gtNumberLineRowEl) {
         gtNumberLineRowEl.classList.toggle('hidden', !showRow);
         gtNumberLineRowEl.style.display = showRow ? 'flex' : 'none';
     }
     if (gtNumberLineEl) {
-        const visible = showRow && showNumberLine;
         gtNumberLineEl.classList.toggle('hidden', !visible);
         gtNumberLineEl.style.display = visible ? 'block' : 'none';
     }
@@ -1015,6 +1016,10 @@ function startGame() {
     const canvasActionBar = document.getElementById('canvas-action-bar');
     const canvasCard = document.getElementById('canvas-card');
 
+    if (document.body && document.body.classList) {
+        document.body.classList.toggle('level4-lite', currentLevel === 4);
+    }
+
     if (playArea && playArea.classList) {
         playArea.classList.toggle('level4-layout', currentLevel === 4);
         playArea.classList.toggle('level4-cubes-mode', isLevel4CubesMode());
@@ -1151,9 +1156,11 @@ function resetSmallNumberBoxes() {
 }
 
 function applySmallNumberBoxesFeedback(isCorrect, highlightColumns = isLevel4CubesMode()) {
-    const addClasses = isCorrect
-        ? ['text-emerald-300', 'drop-shadow-[0_0_16px_rgba(16,185,129,0.65)]']
-        : ['text-rose-300', 'drop-shadow-[0_0_16px_rgba(244,63,94,0.65)]'];
+    const addClasses = currentLevel === 4
+        ? (isCorrect ? ['text-emerald-300'] : ['text-rose-300'])
+        : (isCorrect
+            ? ['text-emerald-300', 'drop-shadow-[0_0_16px_rgba(16,185,129,0.65)]']
+            : ['text-rose-300', 'drop-shadow-[0_0_16px_rgba(244,63,94,0.65)]']);
     [smallBoxLeft, smallBoxRight].forEach((box) => {
         if (!box) return;
         box.className = SMALL_BOX_BASE_CLASS;
@@ -2009,9 +2016,9 @@ function drawDots(container, count, emojiChar, side) {
     }
 }
 
-// Trigger a bump animation on the small count box
+// Trigger a bump animation on the small count box (skipped in Level 4 for old iPads)
 function triggerBoxBump(box) {
-    if (!box) return;
+    if (!box || currentLevel === 4) return;
     box.classList.remove('count-bump');
     void box.offsetWidth; // Force DOM reflow to re-trigger CSS keyframe
     box.classList.add('count-bump');
@@ -2213,8 +2220,10 @@ function showNextPrompt() {
         nextBtn.classList.remove('hidden');
         nextBtn.style.display = 'inline-flex';
         nextBtn.style.animation = 'none';
-        void nextBtn.offsetWidth;
-        nextBtn.style.animation = 'overlayPopIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards';
+        if (currentLevel !== 4) {
+            void nextBtn.offsetWidth;
+            nextBtn.style.animation = 'overlayPopIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards';
+        }
         if (currentAttempt >= totalRounds) {
             nextBtn.innerHTML = 'See Results 🎉';
         } else {
@@ -2250,8 +2259,9 @@ function goToNextRound() {
     }
 }
 
-// Emoji Feedback Animation
+// Emoji Feedback Animation (skipped in Level 4 to keep old iPads smooth)
 function showEmojiFeedback(isCorrect) {
+    if (currentLevel === 4) return;
     const emoji = document.createElement('div');
     emoji.classList.add('emoji-feedback');
 
@@ -2475,11 +2485,6 @@ function renderReviewRound(idx) {
                 window.HandwritingCanvas.setStrokes(entry.strokes || []);
             }
         }
-    }
-
-    updateLevel4ZebraStripes();
-    if (typeof requestAnimationFrame === 'function') {
-        requestAnimationFrame(updateLevel4ZebraStripes);
     } else {
         // Level 4
         if (leftColumn) leftColumn.style.display = 'flex';
@@ -2617,8 +2622,9 @@ function endGame(isThreeStrikes = false) {
     const title = isThreeStrikes ? 'Game Over!' : (score >= Math.ceil(totalRounds * 0.8) ? '🎉 Amazing Job!' : '🎉 Game Over!');
     const reason = isThreeStrikes ? '<div class="text-rose-400 font-extrabold text-sm md:text-base uppercase tracking-wider mb-2">❌ 3 Wrong Answers</div>' : '';
 
+    const modalAnim = currentLevel === 4 ? '' : ' style="animation: shapePopIn 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;"';
     gameOverModal.innerHTML = `
-        <div class="relative text-center bg-slate-800/95 backdrop-blur-md p-6 md:p-7 rounded-3xl border-4 border-slate-600 shadow-[0_0_40px_rgba(0,0,0,0.85)] w-[92vw] max-w-md max-h-[90dvh] overflow-y-auto" style="animation: shapePopIn 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;">
+        <div class="relative text-center bg-slate-800/95 backdrop-blur-md p-6 md:p-7 rounded-3xl border-4 border-slate-600 shadow-[0_0_40px_rgba(0,0,0,0.85)] w-[92vw] max-w-md max-h-[90dvh] overflow-y-auto"${modalAnim}>
             <button type="button" onclick="closeScoreCardModal()" aria-label="Close score card" title="Close"
                 class="absolute top-3.5 right-3.5 w-9 h-9 rounded-full bg-slate-700/80 hover:bg-slate-600 active:scale-95 text-slate-300 hover:text-white flex items-center justify-center text-lg font-black transition-all cursor-pointer">✕</button>
             <div class="text-3xl md:text-4xl font-black text-white mb-1 pr-8 whitespace-nowrap">${title}</div>
