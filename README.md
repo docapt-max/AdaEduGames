@@ -18,6 +18,8 @@ A unified collection of tactile, distraction-free educational games optimized fo
    - Columnar `H | T | O` addition with handwriting recognition, faint place-value guide lines, writable carry-over area directly over pale gray `H`, `T`, and `O` watermarks, top-right eraser toggle, and 4 levels: 1-digit including `0` (Level 1), 2-digit (Level 2), three 2-digit numbers (Level 3), and 3-digit (Level 4), all with sums under 1000.
 7. **Subtraction** (`games/subtraction/`)
    - Columnar `T | O` subtraction (no hundreds place) matching Addition's borderless layout, faint guide lines, writable borrow area over pale gray `T` and `O` watermarks, top-right eraser toggle, and 2 levels: 2-digit minus 1-digit (Level 1) and 2-digit minus 2-digit (Level 2).
+8. **Multiplication** (`games/multiplication/`)
+   - Columnar `H | T | O` multiplication replicating Addition's borderless layout, faint guide lines, writable carry area over pale gray `H`, `T`, and `O` watermarks, and top-right eraser toggle. Defaults to random `0–10 × 0–10`, with Settings toggles to choose specific multiplicands (`0–10`) and multipliers (`0–10`).
 
 ## Publishing to GitHub Pages
 

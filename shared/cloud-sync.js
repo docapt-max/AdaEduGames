@@ -16,6 +16,7 @@
     'number-names': { title: 'Number Names', icon: '📝', path: 'games/number-names/index.html' },
     'addition': { title: 'Addition', icon: '➕', path: 'games/addition/index.html' },
     'subtraction': { title: 'Subtraction', icon: '➖', path: 'games/subtraction/index.html' },
+    'multiplication': { title: 'Multiplication', icon: '✖️', path: 'games/multiplication/index.html' },
     'pronouns': { title: 'Pronouns Game', icon: '💬', path: 'games/pronouns/index.html' },
     'pictalk': { title: 'PicTalk', icon: '🖼️', path: 'games/pictalk/index.html' }
   };

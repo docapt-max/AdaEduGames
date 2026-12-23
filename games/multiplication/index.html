@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Multiplication">
+    <meta name="theme-color" content="#0f172a">
+    <title>Multiplication — AdaEduGames</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="../../shared/theme.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body
+    class="text-white h-full min-h-[100dvh] w-screen overflow-hidden flex flex-col select-none items-center justify-between">
+
+    <!-- Portrait Notice for iPad (Prompts child to rotate to landscape) -->
+    <div class="rotate-device-overlay">
+        <div class="text-7xl mb-6 animate-bounce">📱 🔄</div>
+        <h2 class="text-2xl md:text-3xl font-bold text-white mb-2">Please Rotate Your iPad</h2>
+        <p class="text-indigo-200 text-lg max-w-sm">This game is designed to be played horizontally in landscape
+            orientation.</p>
+    </div>
+
+    <!-- Top: Minimal Status Bar & Scoreboard (Matches AdaEduGames suite) -->
+    <header class="w-full max-w-[1040px] flex flex-col items-center justify-center shrink-0 pt-1 pb-1 z-20 px-2">
+        <div class="w-full flex items-center justify-between mb-1 px-2">
+            <!-- Top Left: Subtle Home Pill & Round Progress Pill -->
+            <div class="flex items-center gap-2">
+                <a href="../../index.html" aria-label="Back to AdaEduGames Hub" title="All Games"
+                    class="translucent-pill flex items-center gap-1.5 bg-slate-800/80 py-1 px-3 md:py-1.5 md:px-3.5 min-h-[38px] rounded-full border border-slate-600/80 shadow-md text-xs md:text-sm font-extrabold text-slate-300 hover:text-white no-underline select-none backdrop-blur-sm">
+                    <span>🏠</span>
+                    <span class="hidden sm:inline">Games</span>
+                </a>
+
+                <div id="round-badge"
+                    class="bg-slate-800/90 py-1 px-3.5 md:py-1.5 md:px-4 min-h-[38px] rounded-full border border-slate-600 shadow-md text-xs md:text-sm font-extrabold text-indigo-200 flex items-center justify-center select-none backdrop-blur-sm">
+                    Round 1 of 10
+                </div>
+            </div>
+
+            <!-- Top Right: Restart + Settings (Eraser anchored below Settings) -->
+            <div class="flex items-center gap-2">
+                <button id="restart-btn" type="button" onclick="startGame()" aria-label="New Game"
+                    title="Start a new game"
+                    class="translucent-pill bg-slate-800/80 p-2 rounded-full border border-slate-600/80 shadow-md text-slate-300 hover:text-white active:scale-95 transition-all flex items-center justify-center min-w-[38px] min-h-[38px] cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                </button>
+
+                <div class="relative flex items-center justify-center">
+                    <button id="settings-btn" type="button" onclick="openSettingsModal()" aria-label="Game Settings"
+                        title="Game Settings"
+                        class="translucent-pill bg-slate-800/80 p-2 rounded-full border border-slate-600/80 shadow-md text-slate-300 hover:text-white active:scale-95 transition-all flex items-center justify-center min-w-[38px] min-h-[38px] cursor-pointer">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                    </button>
+
+                    <button id="eraser-btn" type="button" onclick="toggleEraser()" aria-label="Toggle Eraser"
+                        aria-pressed="false" title="Eraser"
+                        class="eraser-btn absolute top-[calc(100%+10px)] right-0 bg-slate-800/90 p-2 min-w-[38px] min-h-[38px] rounded-full border-2 border-slate-600/80 shadow-md text-slate-200 hover:text-white active:scale-95 transition-all flex items-center justify-center cursor-pointer select-none backdrop-blur-sm">
+                        <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path
+                                d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21" />
+                            <path d="M22 21H7" />
+                            <path d="m5 11 9 9" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Centered Scoreboard Pill -->
+        <div id="scoreboard" onclick="handleScoreboardTap()" role="button" tabindex="0" aria-label="Scoreboard"
+            title="Tap to continue when highlighted"
+            class="flex items-center justify-center gap-1.5 md:gap-2 text-base md:text-lg bg-slate-800/90 py-1 px-3.5 md:py-1.5 md:px-5 rounded-full border border-slate-600 shadow-md select-none backdrop-blur-sm transition-all mb-1">
+            <!-- Score indicators injected by JS -->
+        </div>
+    </header>
+
+    <!-- Center: Main Play Area (Columnar H | T | O Multiplication Board) -->
+    <main id="play-area"
+        class="w-full max-w-[1040px] flex-1 flex flex-col items-center justify-center px-3 md:px-4 pb-2 relative min-h-0">
+
+        <!-- Feedback Status Slot (reserved space above H | T | O Grid so layout never jumps) -->
+        <div class="relative w-full max-w-[520px] min-h-[44px] flex items-center justify-center mb-1.5">
+            <div id="turn-prompt"
+                class="absolute inset-0 text-sm md:text-base font-extrabold text-indigo-200/90 text-center select-none flex items-center justify-center pointer-events-none">
+            </div>
+        </div>
+
+        <!-- Multiplication Workspace Row: Left Controls Gutter (Submit) | Centered H T O Grid Board | Right Spacer -->
+        <div class="multiplication-workspace w-full flex flex-row items-stretch justify-center gap-2.5 md:gap-3 min-h-0">
+
+            <!-- Left Gutter: Aligns 'Submit' at bottom-left edge of Answer Writing Area -->
+            <div class="left-gutter shrink-0 w-[92px] md:w-[100px] flex flex-col items-end justify-end pb-1">
+                <button id="canvasSubmitBtn" type="button" onclick="submitAnswer()" aria-label="Submit answer"
+                    title="Submit answer"
+                    class="w-full py-2 md:py-2.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-95 text-white text-xs md:text-sm font-black rounded-full border border-emerald-400/70 shadow-[0_2px_12px_rgba(16,185,129,0.35)] transition-all flex items-center justify-center gap-1.5 cursor-pointer select-none">
+                    <span>✓</span> Submit
+                </button>
+            </div>
+
+            <!-- Borderless H | T | O Multiplication Grid (Sits directly on page background) -->
+            <div id="multiplication-board"
+                class="multiplication-board relative bg-transparent flex flex-col overflow-visible transition-all"
+                role="region" aria-label="H T O Multiplication grid">
+
+                <!-- Row 1: Writable Carry Row with very pale gray H | T | O background watermarks -->
+                <div id="carry-row" class="hto-row carry-row grid grid-cols-3 relative"
+                    aria-label="Carry row over Hundreds, Tens, and Ones">
+                    <!-- Carry canvas slots (H, T, O) injected by JS -->
+                </div>
+
+                <!-- Horizontal Dashed Line under H | T | O -->
+                <div class="divider-dashed" aria-hidden="true"></div>
+
+                <!-- Row 2: Multiplicand (Top number, 0–10) -->
+                <div id="multiplicand-row" class="hto-row number-row grid grid-cols-3 relative"
+                    aria-label="Multiplicand">
+                    <div class="hto-cell number-cell" data-place="H"><span id="num1-H" class="operand-digit"></span>
+                    </div>
+                    <div class="hto-cell number-cell" data-place="T"><span id="num1-T" class="operand-digit"></span>
+                    </div>
+                    <div class="hto-cell number-cell" data-place="O"><span id="num1-O" class="operand-digit"></span>
+                    </div>
+                </div>
+
+                <!-- Horizontal Dashed Line between Multiplicand and Multiplier -->
+                <div class="divider-dashed" aria-hidden="true"></div>
+
+                <!-- Row 3: Multiplier (Bottom number, 0–10) with '×' operator -->
+                <div id="multiplier-row" class="hto-row number-row grid grid-cols-3 relative" aria-label="Multiplier">
+                    <span id="times-op" class="times-operator" aria-hidden="true">×</span>
+                    <div class="hto-cell number-cell" data-place="H"><span id="num2-H" class="operand-digit"></span>
+                    </div>
+                    <div class="hto-cell number-cell" data-place="T"><span id="num2-T" class="operand-digit"></span>
+                    </div>
+                    <div class="hto-cell number-cell" data-place="O"><span id="num2-O" class="operand-digit"></span>
+                    </div>
+                </div>
+
+                <!-- Answer Writing Area wrapped between two solid horizontal lines (Matches Addition & Count Up writing area) -->
+                <div id="answer-area" class="answer-area relative grid grid-cols-3 transition-all" role="region"
+                    aria-label="Answer writing area">
+                    <!-- Answer digit canvas slots (H, T, O) injected by JS -->
+                </div>
+
+                <!-- Continuous Vertical Dotted Column Lines spanning ALL 4 rows -->
+                <div class="col-divider-layer" aria-hidden="true">
+                    <div class="col-dotted-line col-dotted-1"></div>
+                    <div class="col-dotted-line col-dotted-2"></div>
+                </div>
+            </div>
+
+            <!-- Balancing Right Spacer so H | T | O board stays dead-center on tablet/desktop -->
+            <div class="hidden md:block shrink-0 w-[100px]" aria-hidden="true"></div>
+        </div>
+    </main>
+
+    <!-- Bottom Spacer -->
+    <div class="w-full h-1.5 shrink-0"></div>
+
+    <!-- Overlay Next Button (Floats in lower center so layout never jumps) -->
+    <button id="next-btn" type="button" onclick="handleNextButtonTap()"
+        class="hidden px-8 py-2.5 md:px-11 md:py-3 rounded-full text-lg md:text-xl font-black text-white bg-gradient-to-r from-emerald-500 via-indigo-500 to-purple-600 hover:from-emerald-400 hover:to-purple-500 border-2 border-indigo-300 shadow-[0_0_35px_rgba(99,102,241,0.75),0_8px_25px_rgba(0,0,0,0.6)] cursor-pointer select-none items-center justify-center whitespace-nowrap">
+        Next ➡️
+    </button>
+
+    <!-- Settings Modal (Select Multiplicands 0–10, Multipliers 0–10 & Rounds) -->
+    <div id="settings-modal"
+        class="hidden fixed inset-0 bg-black/75 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div
+            class="bg-slate-900 border-2 border-slate-700 rounded-3xl p-5 md:p-6 shadow-[0_0_50px_rgba(0,0,0,0.85)] max-w-md w-full max-h-[90dvh] overflow-y-auto text-white animate-popIn">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-800 mb-4">
+                <div class="flex items-center gap-2">
+                    <span class="text-2xl">⚙️</span>
+                    <h3 class="text-xl font-black text-white">Multiplication Settings</h3>
+                </div>
+                <button type="button" onclick="closeSettingsModal()"
+                    class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center text-lg font-bold transition-all cursor-pointer">✕</button>
+            </div>
+
+            <!-- Option 1: Multiplicand (Top number, 0–10) -->
+            <div class="mb-4">
+                <div class="flex items-center justify-between mb-2">
+                    <label class="text-xs font-black uppercase tracking-wider text-indigo-300">Multiplicand (Top:
+                        0–10)</label>
+                    <button type="button" onclick="selectAllFactors('multiplicand')"
+                        class="px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-600/80 text-[11px] font-extrabold text-indigo-200 hover:text-white transition-all cursor-pointer">All</button>
+                </div>
+                <div id="multiplicand-grid" class="grid grid-cols-6 gap-1.5" role="group"
+                    aria-label="Choose multiplicands from 0 to 10">
+                    <!-- 0–10 toggle pills injected by JS -->
+                </div>
+            </div>
+
+            <!-- Option 2: Multiplier (Bottom number, 0–10) -->
+            <div class="mb-4">
+                <div class="flex items-center justify-between mb-2">
+                    <label class="text-xs font-black uppercase tracking-wider text-indigo-300">Multiplier (Bottom:
+                        0–10)</label>
+                    <button type="button" onclick="selectAllFactors('multiplier')"
+                        class="px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-600/80 text-[11px] font-extrabold text-indigo-200 hover:text-white transition-all cursor-pointer">All</button>
+                </div>
+                <div id="multiplier-grid" class="grid grid-cols-6 gap-1.5" role="group"
+                    aria-label="Choose multipliers from 0 to 10">
+                    <!-- 0–10 toggle pills injected by JS -->
+                </div>
+            </div>
+
+            <!-- Option 3: Number of Rounds -->
+            <div class="mb-4">
+                <label for="rounds-input"
+                    class="block text-xs font-black uppercase tracking-wider text-indigo-300 mb-2">Rounds per
+                    Game</label>
+                <input id="rounds-input" type="number" inputmode="numeric" min="1" max="30" value="10"
+                    class="w-full py-2.5 px-4 rounded-2xl bg-slate-800 border-2 border-indigo-400/60 focus:border-indigo-400 focus:outline-none text-white font-black text-lg text-center tabular-nums" />
+            </div>
+
+            <!-- Dynamic Hint Box -->
+            <div id="settings-hint"
+                class="p-3 rounded-2xl bg-slate-800/80 border border-slate-700/80 text-xs text-indigo-200 mb-5 leading-relaxed">
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex gap-2.5">
+                <button type="button" onclick="closeSettingsModal()"
+                    class="flex-1 min-h-[46px] py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-300 font-bold text-sm transition-all cursor-pointer">Cancel</button>
+                <button type="button" onclick="saveAndApplySettings()"
+                    class="flex-1 min-h-[46px] py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-emerald-600 hover:from-indigo-500 hover:to-emerald-500 active:scale-95 text-white font-extrabold text-sm shadow-lg transition-all cursor-pointer">Save
+                    &amp; Play 🎮</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="../swap-n-add/tf.min.js"></script>
+    <script>
+        if (typeof tf === 'undefined') {
+            document.write('<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"><\/script>');
+        }
+    </script>
+    <script src="../swap-n-add/model/mnist_embedded.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.min.js"></script>
+    <script src="../../shared/supabase-config.js"></script>
+    <script src="../../shared/cloud-sync.js"></script>
+    <script src="game.js"></script>
+</body>
+
+</html>

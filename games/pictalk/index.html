@@ -130,11 +130,16 @@
         </button>
       </div>
 
-      <!-- Active Question State (Wide horizontal card + Prev/Next controls) -->
-      <div id="question-active-row" class="question-active-row flex items-center justify-between gap-3 md:gap-5" hidden>
+      <!-- Active Question State (Wide horizontal card + Show Answer / Prev / Next controls) -->
+      <div id="question-active-row" class="question-active-row flex items-center justify-between gap-3 md:gap-5 flex-wrap sm:flex-nowrap" hidden>
         <div id="question-card-slot" class="question-card-slot flex-1 min-w-0"></div>
 
-        <div id="nav-area" class="nav-btns flex items-center gap-2.5 shrink-0">
+        <div id="nav-area" class="nav-btns flex items-center gap-2 shrink-0 flex-wrap justify-end">
+          <button type="button" id="toggle-answer-btn"
+            class="nav-btn answer-btn rounded-full border-2 border-emerald-400/75 bg-emerald-600/25 hover:bg-emerald-600/40 active:scale-95 text-emerald-200 font-black shadow-md transition-all cursor-pointer whitespace-nowrap"
+            aria-expanded="false">
+            👁 Show Answer
+          </button>
           <button type="button" id="prev-btn"
             class="nav-btn rounded-full border-2 border-slate-500 bg-slate-700/80 hover:bg-slate-600 active:scale-95 text-slate-100 font-extrabold transition-all cursor-pointer whitespace-nowrap">
             ⬅️ Prev
@@ -149,6 +154,9 @@
     </div>
   </section>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.min.js"></script>
+  <script src="../../shared/supabase-config.js"></script>
+  <script src="../../shared/cloud-sync.js"></script>
   <script src="app.js" defer></script>
 </body>
 

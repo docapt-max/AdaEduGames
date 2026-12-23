@@ -22,7 +22,6 @@
 
     <!-- Portrait Notice for iPad (Prompts child to rotate to landscape) -->
     <div class="rotate-device-overlay">
-        <div class="text-7xl mb-6 animate-bounce">📱 🔄</div>
         <h2 class="text-2xl md:text-3xl font-bold text-white mb-2">Please Rotate Your iPad</h2>
         <p class="text-indigo-200 text-lg max-w-sm">These games are designed to be played horizontally in landscape
             orientation.</p>
@@ -31,20 +30,17 @@
     <!-- Top Header: Brand + Auth / Progress Controls -->
     <header class="w-full max-w-[1280px] flex flex-wrap items-center justify-between gap-2.5 shrink-0 pt-2 pb-1 z-20 px-3 md:px-4">
         <div class="flex items-center gap-3 bg-slate-800/90 py-1.5 px-5 rounded-full border border-slate-600 shadow-lg backdrop-blur-sm">
-            <span class="text-2xl">🎮</span>
             <h1 class="text-xl md:text-2xl font-black tracking-tight text-white">AdaEduGames</h1>
         </div>
 
         <div class="flex items-center gap-2 flex-wrap">
             <a href="progress.html"
-                class="flex items-center gap-1.5 bg-slate-800/90 hover:bg-slate-700/90 py-2 px-4 rounded-full border border-slate-600 shadow-md text-xs md:text-sm font-extrabold text-indigo-200 hover:text-white no-underline transition-all">
-                <span>📊</span>
+                class="flex items-center bg-slate-800/90 hover:bg-slate-700/90 py-2 px-4 rounded-full border border-slate-600 shadow-md text-xs md:text-sm font-extrabold text-indigo-200 hover:text-white no-underline transition-all">
                 <span>Progress</span>
             </a>
 
             <button id="hub-login-btn" type="button"
-                class="flex items-center gap-2 bg-white hover:bg-slate-100 active:scale-95 text-slate-900 py-2 px-4 rounded-full shadow-md text-xs md:text-sm font-black transition-all cursor-pointer">
-                <span>🔑</span>
+                class="flex items-center bg-white hover:bg-slate-100 active:scale-95 text-slate-900 py-2 px-4 rounded-full shadow-md text-xs md:text-sm font-black transition-all cursor-pointer">
                 <span>Sign in with Google</span>
             </button>
 
@@ -66,69 +62,49 @@
         <!-- Section: Maths -->
         <section aria-labelledby="heading-maths" class="w-full">
             <div class="flex items-center gap-2.5 mb-3 px-1">
-                <span class="text-xl md:text-2xl">📐</span>
                 <h2 id="heading-maths" class="text-lg md:text-2xl font-black tracking-tight text-white">Maths</h2>
-                <span class="text-xs font-extrabold text-indigo-300 bg-indigo-950/80 border border-indigo-500/40 rounded-full px-2.5 py-0.5">6 Games</span>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div class="flex flex-wrap gap-3">
                 <a href="games/greater-lesser/index.html"
-                    class="hub-card bg-slate-800/95 hover:bg-slate-800 rounded-2xl border-2 border-slate-600/90 p-3.5 flex items-center gap-3.5 no-underline">
-                    <div class="w-12 h-12 rounded-xl bg-sky-500/15 border border-sky-400/40 flex items-center justify-center text-2xl shrink-0">⚖️</div>
-                    <div class="min-w-0 flex-1">
-                        <h3 class="text-base font-black text-white leading-tight truncate">Greater or Lesser</h3>
-                        <p class="text-xs font-semibold text-indigo-200/80 mt-0.5 truncate">Shapes, Numbers &amp; Symbols</p>
-                    </div>
+                    class="hub-card bg-slate-800/95 hover:bg-slate-800 rounded-2xl border-2 border-slate-600/90 py-4 px-5 inline-flex items-center gap-3.5 no-underline">
+                    <h3 class="text-base font-black text-white leading-tight whitespace-nowrap">Greater or Lesser</h3>
                     <span class="text-indigo-300 font-black text-lg shrink-0">→</span>
                 </a>
 
                 <a href="games/swap-n-add/index.html"
-                    class="hub-card bg-slate-800/95 hover:bg-slate-800 rounded-2xl border-2 border-slate-600/90 p-3.5 flex items-center gap-3.5 no-underline">
-                    <div class="w-12 h-12 rounded-xl bg-orange-500/15 border border-orange-400/40 flex items-center justify-center text-2xl shrink-0">🔀</div>
-                    <div class="min-w-0 flex-1">
-                        <h3 class="text-base font-black text-white leading-tight truncate">Swap n Add</h3>
-                        <p class="text-xs font-semibold text-indigo-200/80 mt-0.5 truncate">Write &amp; Swap Addition</p>
-                    </div>
+                    class="hub-card bg-slate-800/95 hover:bg-slate-800 rounded-2xl border-2 border-slate-600/90 py-4 px-5 inline-flex items-center gap-3.5 no-underline">
+                    <h3 class="text-base font-black text-white leading-tight whitespace-nowrap">Swap n Add</h3>
                     <span class="text-indigo-300 font-black text-lg shrink-0">→</span>
                 </a>
 
                 <a href="games/count-up/index.html"
-                    class="hub-card bg-slate-800/95 hover:bg-slate-800 rounded-2xl border-2 border-slate-600/90 p-3.5 flex items-center gap-3.5 no-underline">
-                    <div class="w-12 h-12 rounded-xl bg-indigo-500/15 border border-indigo-400/40 flex items-center justify-center text-2xl shrink-0">🔢</div>
-                    <div class="min-w-0 flex-1">
-                        <h3 class="text-base font-black text-white leading-tight truncate">Count Up</h3>
-                        <p class="text-xs font-semibold text-indigo-200/80 mt-0.5 truncate">Count 0 to 1000</p>
-                    </div>
+                    class="hub-card bg-slate-800/95 hover:bg-slate-800 rounded-2xl border-2 border-slate-600/90 py-4 px-5 inline-flex items-center gap-3.5 no-underline">
+                    <h3 class="text-base font-black text-white leading-tight whitespace-nowrap">Count Up</h3>
                     <span class="text-indigo-300 font-black text-lg shrink-0">→</span>
                 </a>
 
                 <a href="games/number-names/index.html"
-                    class="hub-card bg-slate-800/95 hover:bg-slate-800 rounded-2xl border-2 border-slate-600/90 p-3.5 flex items-center gap-3.5 no-underline">
-                    <div class="w-12 h-12 rounded-xl bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-center text-2xl shrink-0">📝</div>
-                    <div class="min-w-0 flex-1">
-                        <h3 class="text-base font-black text-white leading-tight truncate">Number Names</h3>
-                        <p class="text-xs font-semibold text-indigo-200/80 mt-0.5 truncate">Numbers &amp; Words</p>
-                    </div>
+                    class="hub-card bg-slate-800/95 hover:bg-slate-800 rounded-2xl border-2 border-slate-600/90 py-4 px-5 inline-flex items-center gap-3.5 no-underline">
+                    <h3 class="text-base font-black text-white leading-tight whitespace-nowrap">Number Names</h3>
                     <span class="text-indigo-300 font-black text-lg shrink-0">→</span>
                 </a>
 
                 <a href="games/addition/index.html"
-                    class="hub-card bg-slate-800/95 hover:bg-slate-800 rounded-2xl border-2 border-slate-600/90 p-3.5 flex items-center gap-3.5 no-underline">
-                    <div class="w-12 h-12 rounded-xl bg-blue-500/15 border border-blue-400/40 flex items-center justify-center text-2xl shrink-0">➕</div>
-                    <div class="min-w-0 flex-1">
-                        <h3 class="text-base font-black text-white leading-tight truncate">Addition</h3>
-                        <p class="text-xs font-semibold text-indigo-200/80 mt-0.5 truncate">H, T, O &amp; Carry Over</p>
-                    </div>
+                    class="hub-card bg-slate-800/95 hover:bg-slate-800 rounded-2xl border-2 border-slate-600/90 py-4 px-5 inline-flex items-center gap-3.5 no-underline">
+                    <h3 class="text-base font-black text-white leading-tight whitespace-nowrap">Addition</h3>
                     <span class="text-indigo-300 font-black text-lg shrink-0">→</span>
                 </a>
 
                 <a href="games/subtraction/index.html"
-                    class="hub-card bg-slate-800/95 hover:bg-slate-800 rounded-2xl border-2 border-slate-600/90 p-3.5 flex items-center gap-3.5 no-underline">
-                    <div class="w-12 h-12 rounded-xl bg-purple-500/15 border border-purple-400/40 flex items-center justify-center text-2xl shrink-0">➖</div>
-                    <div class="min-w-0 flex-1">
-                        <h3 class="text-base font-black text-white leading-tight truncate">Subtraction</h3>
-                        <p class="text-xs font-semibold text-indigo-200/80 mt-0.5 truncate">T, O &amp; Borrow</p>
-                    </div>
+                    class="hub-card bg-slate-800/95 hover:bg-slate-800 rounded-2xl border-2 border-slate-600/90 py-4 px-5 inline-flex items-center gap-3.5 no-underline">
+                    <h3 class="text-base font-black text-white leading-tight whitespace-nowrap">Subtraction</h3>
+                    <span class="text-indigo-300 font-black text-lg shrink-0">→</span>
+                </a>
+
+                <a href="games/multiplication/index.html"
+                    class="hub-card bg-slate-800/95 hover:bg-slate-800 rounded-2xl border-2 border-slate-600/90 py-4 px-5 inline-flex items-center gap-3.5 no-underline">
+                    <h3 class="text-base font-black text-white leading-tight whitespace-nowrap">Multiplication</h3>
                     <span class="text-indigo-300 font-black text-lg shrink-0">→</span>
                 </a>
             </div>
@@ -137,29 +113,19 @@
         <!-- Section: English -->
         <section aria-labelledby="heading-english" class="w-full">
             <div class="flex items-center gap-2.5 mb-3 px-1">
-                <span class="text-xl md:text-2xl">📖</span>
                 <h2 id="heading-english" class="text-lg md:text-2xl font-black tracking-tight text-white">English</h2>
-                <span class="text-xs font-extrabold text-emerald-300 bg-emerald-950/80 border border-emerald-500/40 rounded-full px-2.5 py-0.5">2 Games</span>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div class="flex flex-wrap gap-3">
                 <a href="games/pictalk/index.html"
-                    class="hub-card bg-slate-800/95 hover:bg-slate-800 rounded-2xl border-2 border-slate-600/90 p-3.5 flex items-center gap-3.5 no-underline">
-                    <div class="w-12 h-12 rounded-xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center text-2xl shrink-0">🖼️</div>
-                    <div class="min-w-0 flex-1">
-                        <h3 class="text-base font-black text-white leading-tight truncate">PicTalk</h3>
-                        <p class="text-xs font-semibold text-indigo-200/80 mt-0.5 truncate">Look, Zoom &amp; Answer</p>
-                    </div>
+                    class="hub-card bg-slate-800/95 hover:bg-slate-800 rounded-2xl border-2 border-slate-600/90 py-4 px-5 inline-flex items-center gap-3.5 no-underline">
+                    <h3 class="text-base font-black text-white leading-tight whitespace-nowrap">PicTalk</h3>
                     <span class="text-indigo-300 font-black text-lg shrink-0">→</span>
                 </a>
 
                 <a href="games/pronouns/index.html"
-                    class="hub-card bg-slate-800/95 hover:bg-slate-800 rounded-2xl border-2 border-slate-600/90 p-3.5 flex items-center gap-3.5 no-underline">
-                    <div class="w-12 h-12 rounded-xl bg-teal-500/15 border border-teal-400/40 flex items-center justify-center text-2xl shrink-0">💬</div>
-                    <div class="min-w-0 flex-1">
-                        <h3 class="text-base font-black text-white leading-tight truncate">Pronouns Game</h3>
-                        <p class="text-xs font-semibold text-indigo-200/80 mt-0.5 truncate">Tap the Pronouns</p>
-                    </div>
+                    class="hub-card bg-slate-800/95 hover:bg-slate-800 rounded-2xl border-2 border-slate-600/90 py-4 px-5 inline-flex items-center gap-3.5 no-underline">
+                    <h3 class="text-base font-black text-white leading-tight whitespace-nowrap">Pronouns Game</h3>
                     <span class="text-indigo-300 font-black text-lg shrink-0">→</span>
                 </a>
             </div>
@@ -200,7 +166,7 @@
                         const opt = document.createElement('option');
                         opt.value = p.id;
                         opt.className = 'bg-slate-900 text-white';
-                        opt.textContent = `${p.avatar} ${p.display_name}`;
+                        opt.textContent = p.display_name;
                         if (p.id === snapshot.activePlayer.id) opt.selected = true;
                         playerSelect.appendChild(opt);
                     });
