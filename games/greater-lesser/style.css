@@ -768,6 +768,20 @@ button, .chip-btn, .setting-pill, #btn-clear-canvas, #btn-submit-canvas, #lvl-bt
     flex-shrink: 0;
 }
 
+.unit-stack-number-block {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid #f8fafc;
+    border-radius: 6px;
+    background: rgba(15, 23, 42, 0.72);
+    color: #ffffff;
+    font-size: clamp(0.75rem, 1.8vh, 1.05rem);
+    font-weight: 900;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+
 /* Level 4 Counting Blocks Zebra Striping (10 rows from bottom, spanning across both boxes and middle gap) */
 .level4-zebra-backdrop {
     position: absolute;
@@ -1316,6 +1330,11 @@ body.level4-lite .place-icon,
 body.level4-lite .gt-nl-cube {
     filter: none !important;
     box-shadow: none !important;
+}
+
+body.level4-lite .emoji-feedback {
+    transform: translate(-50%, -50%);
+    filter: none !important;
 }
 
 body.level4-lite .block-counted,

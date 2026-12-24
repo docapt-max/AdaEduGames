@@ -876,7 +876,7 @@ function handleBlockTap(img, side, unitValue) {
     }
 }
 
-// Render vertically stacked unit cubes (media/one.png) for 1-Digit mode
+// Render vertically stacked numbered unit blocks (1 at bottom .. count at top) for Level 4 1-Digit mode
 function renderVerticalUnitStack(container, count, side) {
     const wrapper = document.createElement('div');
     wrapper.className = 'vertical-unit-stack-wrapper';
@@ -885,19 +885,18 @@ function renderVerticalUnitStack(container, count, side) {
     stack.className = 'vertical-unit-stack';
 
     for (let i = 0; i < count; i++) {
-        const img = document.createElement('img');
-        img.src = 'media/one.png';
-        img.alt = 'Unit cube';
-        img.className = 'place-icon unit-stack-icon';
-        img.draggable = false;
+        const block = document.createElement('div');
+        block.className = 'place-icon unit-stack-icon unit-stack-number-block';
+        block.textContent = String(i + 1);
+        block.setAttribute('aria-label', `Block ${i + 1}`);
 
-        // Interactive tactile audio and bump feedback when tapping blocks
-        img.addEventListener('pointerdown', (e) => {
+        // Interactive tactile bump feedback when tapping blocks
+        block.addEventListener('pointerdown', (e) => {
             e.stopPropagation();
-            handleBlockTap(img, side, 1);
+            handleBlockTap(block, side, 1);
         });
 
-        stack.appendChild(img);
+        stack.appendChild(block);
     }
 
     wrapper.appendChild(stack);
@@ -2259,9 +2258,8 @@ function goToNextRound() {
     }
 }
 
-// Emoji Feedback Animation (skipped in Level 4 to keep old iPads smooth)
+// Emoji Feedback (shown across all levels; static centered in Level 4 lite mode for old iPads)
 function showEmojiFeedback(isCorrect) {
-    if (currentLevel === 4) return;
     const emoji = document.createElement('div');
     emoji.classList.add('emoji-feedback');
 
