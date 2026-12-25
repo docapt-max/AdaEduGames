@@ -113,14 +113,8 @@
     <main id="play-area"
         class="w-full max-w-[1040px] flex-1 flex flex-col items-center justify-center px-3 md:px-4 pb-2 relative min-h-0">
 
-        <!-- Number Line (0–9) & Feedback Status Slot (between Scoreboard and H | T | O Grid) -->
-        <div class="number-line-slot">
-            <button id="number-line-btn" type="button" onclick="toggleNumberLine()" aria-label="Toggle 0 to 9 Number Line"
-                aria-pressed="true" title="Number Line (0–9): On"
-                class="number-line-toggle-btn is-active shrink-0 bg-slate-800/60 px-2 py-1 min-h-[30px] rounded-full border border-slate-600/60 text-slate-300 hover:text-white active:scale-95 flex items-center justify-center cursor-pointer select-none text-[11px] font-black tracking-tight tabular-nums whitespace-nowrap">
-                0–9
-            </button>
-            <div id="number-line" class="number-line" aria-label="Number line from 0 to 9"></div>
+        <!-- Feedback Status Slot (reserved space above H | T | O Grid so layout never jumps) -->
+        <div class="relative w-full max-w-[520px] min-h-[44px] flex items-center justify-center mb-1.5">
             <div id="turn-prompt"
                 class="absolute inset-0 text-sm md:text-base font-extrabold text-indigo-200/90 text-center select-none flex items-center justify-center pointer-events-none">
             </div>
@@ -315,7 +309,6 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.min.js"></script>
     <script src="../../shared/supabase-config.js"></script>
     <script src="../../shared/cloud-sync.js"></script>
-    <script src="../../shared/number-line.js"></script>
     <script src="game.js"></script>
 </body>
 

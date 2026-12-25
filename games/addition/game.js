@@ -6,8 +6,7 @@ const PLACES = ['H', 'T', 'O'];
 const settings = {
   level: 1,         // 1 = single-digit, 2 = 2-digit, 3 = three 2-digit numbers, 4 = 3-digit (all sums < 1000)
   carryMode: 'mixed', // 'mixed' | 'carry' | 'none'
-  totalRounds: 10,
-  showNumberLine: true
+  totalRounds: 10
 };
 
 let pendingLevel = 1;
@@ -27,6 +26,7 @@ let lastProblemKey = '';
 
 // Canvas Slots & Tool Mode
 let carryBoxes = [];  // 3 slots: H, T, O (child writes over pale gray H, T, O — no digit recognition)
+let addendBoxes = []; // Writable scratch canvases over the addend squares (H, T, O rows above answer)
 let answerBoxes = []; // 3 slots: H, T, O (matches Count Up writing area)
 let eraserMode = false;
 const ERASER_RADIUS = 20;
@@ -39,11 +39,8 @@ const additionBoardEl = document.getElementById('addition-board');
 const carryRowEl = document.getElementById('carry-row');
 const answerAreaEl = document.getElementById('answer-area');
 const eraserBtnEl = document.getElementById('eraser-btn');
-const numberLineBtnEl = document.getElementById('number-line-btn');
-const numberLineEl = document.getElementById('number-line');
 const canvasSubmitBtnEl = document.getElementById('canvasSubmitBtn');
 const nextBtnEl = document.getElementById('next-btn');
-let numberLineCtrl = null;
 
 const num1Els = {
   H: document.getElementById('num1-H'),
@@ -88,13 +85,6 @@ function loadSettings() {
     if (!Number.isNaN(savedRounds) && savedRounds >= 1 && savedRounds <= 30) {
       settings.totalRounds = savedRounds;
     }
-
-    const savedNumberLine = localStorage.getItem('addition_show_number_line');
-    if (savedNumberLine === '0' || savedNumberLine === 'false') {
-      settings.showNumberLine = false;
-    } else if (savedNumberLine === '1' || savedNumberLine === 'true') {
-      settings.showNumberLine = true;
-    }
   } catch (e) {
     console.warn('Could not load Addition settings', e);
   }
@@ -108,30 +98,10 @@ function persistLocalSettings() {
     localStorage.setItem('addition_level', String(settings.level));
     localStorage.setItem('addition_carry_mode', settings.carryMode);
     localStorage.setItem('addition_total_rounds', String(settings.totalRounds));
-    localStorage.setItem('addition_show_number_line', settings.showNumberLine ? '1' : '0');
   } catch (e) {
     console.warn('Could not save Addition settings', e);
   }
 }
-
-function initNumberLine() {
-  if (numberLineCtrl || !window.NumberLineHelper) return;
-  numberLineCtrl = window.NumberLineHelper.create({
-    containerEl: numberLineEl,
-    toggleBtnEl: numberLineBtnEl,
-    initialVisible: settings.showNumberLine,
-    onToggle(visible) {
-      settings.showNumberLine = visible;
-      saveSettings();
-    }
-  });
-}
-
-function toggleNumberLine() {
-  if (!numberLineCtrl) initNumberLine();
-  if (numberLineCtrl) numberLineCtrl.toggle();
-}
-window.toggleNumberLine = toggleNumberLine;
 
 function saveSettings() {
   persistLocalSettings();
@@ -926,22 +896,24 @@ function drawEraserRing(box, pt) {
 // =========================================================
 // Canvas Factory for Carry Row (over pale gray H/T/O) & Answer Row
 // =========================================================
-function createWritingBox(place, isCarry) {
-  const slotEl = document.createElement('div');
-  slotEl.className = isCarry ? 'carry-slot' : 'digit-canvas-slot';
-  slotEl.dataset.place = place;
+function createWritingBox(place, isCarry, existingSlotEl = null) {
+  const slotEl = existingSlotEl || document.createElement('div');
+  if (!existingSlotEl) {
+    slotEl.className = isCarry ? 'carry-slot' : 'digit-canvas-slot';
+    slotEl.dataset.place = place;
+  }
 
   let readPill = null;
   let readEl = null;
 
-  // For the carry row, place a very pale gray H, T, or O watermark behind the canvas (no digit recognition UI)
-  if (isCarry) {
+  // For the carry row (standalone slot), place a very pale gray H, T, or O watermark behind the canvas
+  if (isCarry && !existingSlotEl) {
     const wm = document.createElement('div');
     wm.className = 'hto-watermark';
     wm.setAttribute('aria-hidden', 'true');
     wm.textContent = place;
     slotEl.appendChild(wm);
-  } else {
+  } else if (!isCarry) {
     const slotHeader = document.createElement('div');
     slotHeader.className = 'digit-slot-header select-none';
 
@@ -1118,6 +1090,19 @@ function initCanvases() {
     });
   }
 
+  // Attach writable scratch canvases over all addend squares above the answer row
+  addendBoxes = [];
+  ['addend1-row', 'addend2-row', 'addend3-row'].forEach((rowId) => {
+    const rowEl = document.getElementById(rowId);
+    if (!rowEl) return;
+    rowEl.querySelectorAll('.number-cell').forEach((cellEl) => {
+      const existingCanvas = cellEl.querySelector('canvas.write-canvas');
+      if (existingCanvas) existingCanvas.remove();
+      const place = cellEl.dataset.place || 'O';
+      addendBoxes.push(createWritingBox(place, true, cellEl));
+    });
+  });
+
   if (answerAreaEl) {
     answerAreaEl.innerHTML = '';
     answerBoxes = PLACES.map((p) => {
@@ -1149,6 +1134,7 @@ function resizeBoxCanvas(box) {
 
 function resizeAllCanvases() {
   carryBoxes.forEach(resizeBoxCanvas);
+  addendBoxes.forEach(resizeBoxCanvas);
   answerBoxes.forEach(resizeBoxCanvas);
 }
 
@@ -1195,7 +1181,7 @@ function evaluateBox(box) {
 
 function clearAllCanvases() {
   clearAnswerFeedback();
-  [...carryBoxes, ...answerBoxes].forEach((box) => {
+  [...carryBoxes, ...addendBoxes, ...answerBoxes].forEach((box) => {
     box.strokes = [];
     box.currentStroke = [];
     box.isDrawing = false;
@@ -1330,7 +1316,6 @@ function loadNextRound() {
 
   renderProblem(currentNums, true);
   clearAllCanvases();
-  numberLineCtrl?.restoreForNextQuestion();
   updateScoreboardUI();
   updateControlsUI();
 
@@ -1515,11 +1500,11 @@ function submitAnswer() {
     placeMismatch: check.placeMismatch,
     answerDigits: answerBoxes.map((b) => b.recognizedDigit),
     answerStrokes: answerBoxes.map((b) => b.strokes.map((s) => s.map((p) => ({ x: p.x, y: p.y })))),
-    carryStrokes: carryBoxes.map((b) => b.strokes.map((s) => s.map((p) => ({ x: p.x, y: p.y }))))
+    carryStrokes: carryBoxes.map((b) => b.strokes.map((s) => s.map((p) => ({ x: p.x, y: p.y })))),
+    addendStrokes: addendBoxes.map((b) => b.strokes.map((s) => s.map((p) => ({ x: p.x, y: p.y }))))
   });
 
   setAnswerFeedback(check.isCorrect ? 'canvas-success' : 'canvas-shake');
-  numberLineCtrl?.hideForResult();
 
   if (turnPromptEl) {
     const expr = currentNums.join(' + ');
@@ -1597,6 +1582,15 @@ function renderReviewStep(idx) {
     redrawBox(box);
   });
 
+  // Restore addend scratch strokes
+  addendBoxes.forEach((box, boxIdx) => {
+    const strokesForBox = Array.isArray(entry.addendStrokes?.[boxIdx]) ? entry.addendStrokes[boxIdx] : [];
+    box.strokes = strokesForBox.map((s) => s.map((p) => ({ x: p.x, y: p.y })));
+    box.currentStroke = [];
+    box.recognizedDigit = '';
+    redrawBox(box);
+  });
+
   // Restore answer row strokes
   answerBoxes.forEach((box, boxIdx) => {
     const strokesForBox = Array.isArray(entry.answerStrokes?.[boxIdx]) ? entry.answerStrokes[boxIdx] : [];
@@ -1608,7 +1602,6 @@ function renderReviewStep(idx) {
   });
 
   updateControlsUI();
-  numberLineCtrl?.hideForResult();
 
   if (turnPromptEl) {
     const expr = entry.nums.join(' + ');
@@ -1657,7 +1650,6 @@ function endGame() {
   const existingReviewBar = document.getElementById('review-bar');
   if (existingReviewBar) existingReviewBar.remove();
   phase = 'GAME_OVER';
-  numberLineCtrl?.hideForResult();
   updateControlsUI();
   updateScoreboardUI();
 
@@ -1798,7 +1790,6 @@ window.addEventListener('keydown', (e) => {
 // Initialize on load
 window.onload = () => {
   loadSettings();
-  initNumberLine();
   initCanvases();
   mnistCNN.init();
   startGame();
@@ -1808,10 +1799,6 @@ window.onload = () => {
     if ([1, 2, 3, 4].includes(remote.level) && settings.level !== remote.level) { settings.level = remote.level; changed = true; }
     if (['mixed', 'carry', 'none'].includes(remote.carryMode) && settings.carryMode !== remote.carryMode) { settings.carryMode = remote.carryMode; changed = true; }
     if (remote.totalRounds >= 1 && remote.totalRounds <= 30 && settings.totalRounds !== remote.totalRounds) { settings.totalRounds = remote.totalRounds; changed = true; }
-    if (typeof remote.showNumberLine === 'boolean') {
-      settings.showNumberLine = remote.showNumberLine;
-      numberLineCtrl?.setUserVisible(settings.showNumberLine);
-    }
     pendingLevel = settings.level;
     pendingCarryMode = settings.carryMode;
     pendingRounds = settings.totalRounds;

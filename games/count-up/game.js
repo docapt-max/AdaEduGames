@@ -35,6 +35,7 @@ const activeCardEl = document.getElementById('active-card');
 const activeDisplayEl = document.getElementById('active-number-display');
 const numberNameBoxEl = document.getElementById('number-name-box');
 const numberNameTextEl = document.getElementById('number-name-text');
+const toggleNameBtnEl = document.getElementById('toggle-name-btn');
 const peekBtnEl = document.getElementById('peek-btn');
 const turnPromptEl = document.getElementById('turn-prompt');
 const drawPanelEl = document.getElementById('drawPanel');
@@ -63,7 +64,7 @@ function numberToWords(n) {
   if (n < 100) {
     const t = Math.floor(n / 10);
     const o = n % 10;
-    return o === 0 ? NUMBER_TENS[t] : `${NUMBER_TENS[t]}-${NUMBER_ONES[o]}`;
+    return o === 0 ? NUMBER_TENS[t] : `${NUMBER_TENS[t]} ${NUMBER_ONES[o]}`;
   }
   if (n < 1000) {
     const h = Math.floor(n / 100);
@@ -1160,6 +1161,7 @@ function startGame() {
   updateWritingBoxLayout(startNumber + 1);
   clearWritingCanvas();
   updateModePill();
+  updateNumberNameToggleUI();
   renderTrail();
   renderActiveCard(false);
   updateScoreboardUI();
@@ -1168,6 +1170,25 @@ function startGame() {
   window._countUpCloudTracker?.startSession();
   showNextOverlay();
 }
+
+function updateNumberNameToggleUI() {
+  if (!toggleNameBtnEl) return;
+  const on = Boolean(settings.showNumberName);
+  toggleNameBtnEl.textContent = on ? 'Name: On' : 'Name: Off';
+  toggleNameBtnEl.classList.toggle('is-active', on);
+  toggleNameBtnEl.setAttribute('aria-pressed', on ? 'true' : 'false');
+  toggleNameBtnEl.title = on ? 'Number Name: On (tap to hide)' : 'Number Name: Off (tap to show)';
+}
+
+function toggleNumberName() {
+  settings.showNumberName = !settings.showNumberName;
+  pendingShowNumberName = settings.showNumberName;
+  saveSettings();
+  updateNumberNameToggleUI();
+  renderTrail();
+  renderActiveCard(false);
+}
+window.toggleNumberName = toggleNumberName;
 
 function updateModePill() {
   if (!modePillEl) return;
@@ -1231,17 +1252,27 @@ function renderTrail() {
   for (let i = recent.length - 1; i >= 0; i -= 1) {
     const item = recent[i];
     const age = recent.length - 1 - i;
+    const row = document.createElement('div');
+    row.className = 'trail-row';
+    row.style.opacity = String(fadeOpacities[age] ?? 0.04);
+    row.style.transform = `scale(${scales[age] ?? 0.6})`;
+
     const div = document.createElement('div');
     div.className = 'trail-item';
     if (!item.shown) div.classList.add('trail-item--hidden');
     if (item.result === true) div.classList.add('trail-item--correct');
     if (item.result === false) div.classList.add('trail-item--wrong');
-
     div.textContent = item.shown ? String(item.value) : '?';
-    div.style.opacity = String(fadeOpacities[age] ?? 0.04);
-    div.style.transform = `scale(${scales[age] ?? 0.6})`;
+    row.appendChild(div);
 
-    historyTrailEl.appendChild(div);
+    if (settings.showNumberName && item.shown) {
+      const nameDiv = document.createElement('div');
+      nameDiv.className = 'trail-name-box';
+      nameDiv.textContent = formatNumberName(item.value);
+      row.appendChild(nameDiv);
+    }
+
+    historyTrailEl.appendChild(row);
   }
 }
 
@@ -1741,6 +1772,9 @@ window.onload = () => {
     pendingDifficulty = settings.difficulty;
     pendingShowNumberName = settings.showNumberName;
     persistLocalSettings();
+    updateNumberNameToggleUI();
+    renderTrail();
+    renderActiveCard(false);
     if (changed) startGame();
     else renderActiveCard(false);
   });

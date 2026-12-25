@@ -70,11 +70,19 @@
             </div>
         </div>
 
-        <!-- Centered Scoreboard Pill -->
-        <div id="scoreboard" onclick="handleScoreboardTap()" role="button" tabindex="0" aria-label="Scoreboard"
-            title="Tap to continue when highlighted"
-            class="flex items-center justify-center gap-1.5 md:gap-2 text-base md:text-lg bg-slate-800/90 py-1 px-3.5 md:py-1.5 md:px-5 rounded-full border border-slate-600 shadow-md select-none backdrop-blur-sm transition-all mb-1">
-            <!-- Score indicators injected by JS -->
+        <!-- Centered Scoreboard Pill + Name Toggle Button -->
+        <div class="flex items-center justify-center gap-2 mb-1 flex-wrap">
+            <div id="scoreboard" onclick="handleScoreboardTap()" role="button" tabindex="0" aria-label="Scoreboard"
+                title="Tap to continue when highlighted"
+                class="flex items-center justify-center gap-1.5 md:gap-2 text-base md:text-lg bg-slate-800/90 py-1 px-3.5 md:py-1.5 md:px-5 rounded-full border border-slate-600 shadow-md select-none backdrop-blur-sm transition-all">
+                <!-- Score indicators injected by JS -->
+            </div>
+
+            <button id="toggle-name-btn" type="button" onclick="toggleNumberName()"
+                aria-label="Toggle Number Name" aria-pressed="true" title="Number Name: On"
+                class="translucent-pill name-toggle-btn is-active bg-slate-800/80 py-1 px-3 min-h-[36px] rounded-full border border-slate-600/80 shadow-md text-xs font-extrabold transition-all flex items-center justify-center cursor-pointer select-none backdrop-blur-sm active:scale-95 whitespace-nowrap">
+                Name: On
+            </button>
         </div>
     </header>
 

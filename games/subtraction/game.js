@@ -29,6 +29,7 @@ let lastProblemKey = '';
 
 // Canvas Slots & Tool Mode
 let borrowBoxes = []; // 2 slots: T, O (child writes over pale gray T, O — no digit recognition)
+let numberBoxes = []; // Writable scratch canvases over the top & bottom number boxes (T, O)
 let answerBoxes = []; // 2 slots: T, O (matches Addition writing area)
 let eraserMode = false;
 const ERASER_RADIUS = 20;
@@ -1002,22 +1003,24 @@ function drawEraserRing(box, pt) {
 // =========================================================
 // Canvas Factory for Borrow Row (over pale gray T/O) & Answer Row
 // =========================================================
-function createWritingBox(place, isBorrow) {
-  const slotEl = document.createElement('div');
-  slotEl.className = isBorrow ? 'borrow-slot' : 'digit-canvas-slot';
-  slotEl.dataset.place = place;
+function createWritingBox(place, isBorrow, existingSlotEl = null) {
+  const slotEl = existingSlotEl || document.createElement('div');
+  if (!existingSlotEl) {
+    slotEl.className = isBorrow ? 'borrow-slot' : 'digit-canvas-slot';
+    slotEl.dataset.place = place;
+  }
 
   let readPill = null;
   let readEl = null;
 
-  // For the borrow row, place a very pale gray T or O watermark behind the canvas (no digit recognition UI)
-  if (isBorrow) {
+  // For the borrow row (standalone slot), place a very pale gray T or O watermark behind the canvas
+  if (isBorrow && !existingSlotEl) {
     const wm = document.createElement('div');
     wm.className = 'to-watermark';
     wm.setAttribute('aria-hidden', 'true');
     wm.textContent = place;
     slotEl.appendChild(wm);
-  } else {
+  } else if (!isBorrow) {
     const slotHeader = document.createElement('div');
     slotHeader.className = 'digit-slot-header select-none';
 
@@ -1194,6 +1197,19 @@ function initCanvases() {
     });
   }
 
+  // Attach writable scratch canvases over all number boxes above the answer row
+  numberBoxes = [];
+  ['num1-row', 'num2-row'].forEach((rowId) => {
+    const rowEl = document.getElementById(rowId);
+    if (!rowEl) return;
+    rowEl.querySelectorAll('.number-cell').forEach((cellEl) => {
+      const existingCanvas = cellEl.querySelector('canvas.write-canvas');
+      if (existingCanvas) existingCanvas.remove();
+      const place = cellEl.dataset.place || 'O';
+      numberBoxes.push(createWritingBox(place, true, cellEl));
+    });
+  });
+
   if (answerAreaEl) {
     answerAreaEl.innerHTML = '';
     answerBoxes = PLACES.map((p) => {
@@ -1225,6 +1241,7 @@ function resizeBoxCanvas(box) {
 
 function resizeAllCanvases() {
   borrowBoxes.forEach(resizeBoxCanvas);
+  numberBoxes.forEach(resizeBoxCanvas);
   answerBoxes.forEach(resizeBoxCanvas);
 }
 
@@ -1271,7 +1288,7 @@ function evaluateBox(box) {
 
 function clearAllCanvases() {
   clearAnswerFeedback();
-  [...borrowBoxes, ...answerBoxes].forEach((box) => {
+  [...borrowBoxes, ...numberBoxes, ...answerBoxes].forEach((box) => {
     box.strokes = [];
     box.currentStroke = [];
     box.isDrawing = false;
@@ -1572,7 +1589,8 @@ function submitAnswer() {
     placeMismatch: check.placeMismatch,
     answerDigits: answerBoxes.map((b) => b.recognizedDigit),
     answerStrokes: answerBoxes.map((b) => b.strokes.map((s) => s.map((p) => ({ x: p.x, y: p.y })))),
-    borrowStrokes: borrowBoxes.map((b) => b.strokes.map((s) => s.map((p) => ({ x: p.x, y: p.y }))))
+    borrowStrokes: borrowBoxes.map((b) => b.strokes.map((s) => s.map((p) => ({ x: p.x, y: p.y })))),
+    numberStrokes: numberBoxes.map((b) => b.strokes.map((s) => s.map((p) => ({ x: p.x, y: p.y }))))
   });
 
   setAnswerFeedback(check.isCorrect ? 'canvas-success' : 'canvas-shake');
@@ -1647,6 +1665,15 @@ function renderReviewStep(idx) {
   // Restore borrow row strokes
   borrowBoxes.forEach((box, boxIdx) => {
     const strokesForBox = Array.isArray(entry.borrowStrokes?.[boxIdx]) ? entry.borrowStrokes[boxIdx] : [];
+    box.strokes = strokesForBox.map((s) => s.map((p) => ({ x: p.x, y: p.y })));
+    box.currentStroke = [];
+    box.recognizedDigit = '';
+    redrawBox(box);
+  });
+
+  // Restore number scratch strokes
+  numberBoxes.forEach((box, boxIdx) => {
+    const strokesForBox = Array.isArray(entry.numberStrokes?.[boxIdx]) ? entry.numberStrokes[boxIdx] : [];
     box.strokes = strokesForBox.map((s) => s.map((p) => ({ x: p.x, y: p.y })));
     box.currentStroke = [];
     box.recognizedDigit = '';

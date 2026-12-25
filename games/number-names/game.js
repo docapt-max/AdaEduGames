@@ -79,7 +79,7 @@ function numberToWords(n) {
   if (n < 100) {
     const t = Math.floor(n / 10);
     const o = n % 10;
-    return o === 0 ? TENS[t] : `${TENS[t]}-${ONES[o]}`;
+    return o === 0 ? TENS[t] : `${TENS[t]} ${ONES[o]}`;
   }
   const h = Math.floor(n / 100);
   const rem = n % 100;
@@ -176,24 +176,24 @@ function saveSettings() {
   window.CloudSync?.saveSettings('number-names', { ...settings });
 }
 
-// Generate alternating rounds (Number->Name and Name->Number)
+// Grouped rounds: Name -> Number first, then Number -> Name next
 function buildRounds(digits, level, totalRounds = settings.totalRounds) {
   const shuffledPool = shuffleArray(getNumberPool(digits, level));
+  const firstHalfCount = Math.ceil(totalRounds / 2);
   let nums;
 
   if (shuffledPool.length >= totalRounds) {
     nums = shuffledPool.slice(0, totalRounds);
   } else {
     // Pool has fewer items than totalRounds (e.g. 2-digit multiples of 10 has 9 numbers: 10..90).
-    // Include every number once, then fill remaining slots without adjacent repeats.
+    // Include every number once, then fill remaining slots avoiding repeats within the same half.
     nums = [...shuffledPool];
     while (nums.length < totalRounds) {
-      const targetParity = nums.length % 2;
-      const candidates = nums
-        .map((val, idx) => ({ val, idx }))
-        .filter(({ val, idx }) => val !== nums[nums.length - 1] && idx % 2 !== targetParity);
+      const inSecondHalf = nums.length >= firstHalfCount;
+      const usedInHalf = new Set(inSecondHalf ? nums.slice(firstHalfCount) : nums);
+      const candidates = shuffledPool.filter((val) => !usedInHalf.has(val) && val !== nums[nums.length - 1]);
       const fallback = shuffledPool.filter((val) => val !== nums[nums.length - 1]);
-      const pickFrom = candidates.length > 0 ? candidates.map((c) => c.val) : fallback;
+      const pickFrom = candidates.length > 0 ? candidates : fallback;
       nums.push(pickFrom[randomInt(0, pickFrom.length - 1)]);
     }
   }
@@ -201,7 +201,7 @@ function buildRounds(digits, level, totalRounds = settings.totalRounds) {
   return nums.map((num, idx) => ({
     num,
     words: capitalizeFirst(numberToWords(num)),
-    mode: idx % 2 === 0 ? 'num-to-word' : 'word-to-num'
+    mode: idx < firstHalfCount ? 'word-to-num' : 'num-to-word'
   }));
 }
 
@@ -642,9 +642,9 @@ function getSettingsHintText(digits, level, totalRounds) {
   const levelLine = levelCfg
     ? ` • <b>${levelCfg.label}</b> (${levelCfg.sub})`
     : ' • No sub-levels';
-  const circleCount = Math.ceil(totalRounds / 2);
-  const diamondCount = Math.floor(totalRounds / 2);
-  return `🔢 <b>${digits} Digit${digits > 1 ? 's' : ''}</b> (${rangeStr})${levelLine}<br>${totalRounds} alternating round${totalRounds > 1 ? 's' : ''}: ${circleCount} circle${circleCount !== 1 ? 's' : ''} (name) &amp; ${diamondCount} diamond${diamondCount !== 1 ? 's' : ''} (write).`;
+  const wordToNumCount = Math.ceil(totalRounds / 2);
+  const numToWordCount = Math.floor(totalRounds / 2);
+  return `🔢 <b>${digits} Digit${digits > 1 ? 's' : ''}</b> (${rangeStr})${levelLine}<br>${totalRounds} round${totalRounds > 1 ? 's' : ''}: ${wordToNumCount} diamond${wordToNumCount !== 1 ? 's' : ''} (name → number) first, then ${numToWordCount} circle${numToWordCount !== 1 ? 's' : ''} (number → name).`;
 }
 
 function updateSettingsUI() {
