@@ -22,7 +22,7 @@
 
 /* Main H | T | O Addition Board (no outer box; blends with page background) */
 .addition-board {
-  width: clamp(312px, 46vw, 456px);
+  width: clamp(225px, 33.1vw, 329px);
   padding: 4px 0 8px 0;
   transition: border-color 0.25s ease, box-shadow 0.25s ease;
 }
@@ -81,11 +81,30 @@
   pointer-events: none;
 }
 
-/* Carry Row (Writable over pale gray H | T | O watermarks) */
+/* Unified Writable Scratch Area spanning the entire grid above the answer lines */
+.scratch-area {
+  position: relative;
+  width: 100%;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.scratch-area > .scratch-write-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 25;
+}
+
+/* Carry Row (pale gray H | T | O watermarks behind the unified scratch canvas) */
 .carry-row {
   position: relative;
   z-index: 10;
   margin-top: 0;
+  pointer-events: none;
 }
 
 .carry-slot {
@@ -93,7 +112,7 @@
   width: 100%;
   height: clamp(68px, 11.5vh, 96px);
   min-width: 0;
-  touch-action: none;
+  pointer-events: none;
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
@@ -120,6 +139,7 @@
 .number-row {
   position: relative;
   z-index: 10;
+  pointer-events: none;
 }
 
 .number-cell {
@@ -128,18 +148,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  touch-action: none;
+  pointer-events: none;
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
-}
-
-.number-cell .write-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 10;
 }
 
 .addend-digit {
@@ -242,6 +254,30 @@
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
+}
+
+/* H | T | O Watermark & Grid Lines Toggle (vertical + horizontal dashed lines; keeps solid answer lines) */
+.addition-board.hide-hto-guides .hto-watermark,
+.addition-board.hide-hto-guides .col-divider-layer,
+.addition-board.hide-hto-guides .divider-dashed {
+  display: none;
+}
+
+.hto-grid-btn {
+  opacity: 0.65;
+  transition: opacity 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.hto-grid-btn:hover {
+  opacity: 1;
+}
+
+.hto-grid-btn-active {
+  opacity: 0.92;
+  background-color: rgba(79, 70, 229, 0.35) !important;
+  border-color: #818cf8 !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 14px rgba(99, 102, 241, 0.45) !important;
 }
 
 /* Eraser button & active cursor state */

@@ -6,7 +6,8 @@ const PLACES = ['H', 'T', 'O'];
 const settings = {
   level: 1,         // 1 = single-digit, 2 = 2-digit, 3 = three 2-digit numbers, 4 = 3-digit (all sums < 1000)
   carryMode: 'mixed', // 'mixed' | 'carry' | 'none'
-  totalRounds: 10
+  totalRounds: 10,
+  showHtoGrid: true
 };
 
 let pendingLevel = 1;
@@ -25,9 +26,8 @@ let reviewIndex = 0;
 let lastProblemKey = '';
 
 // Canvas Slots & Tool Mode
-let carryBoxes = [];  // 3 slots: H, T, O (child writes over pale gray H, T, O — no digit recognition)
-let addendBoxes = []; // Writable scratch canvases over the addend squares (H, T, O rows above answer)
-let answerBoxes = []; // 3 slots: H, T, O (matches Count Up writing area)
+let scratchBox = null; // Single continuous writable canvas covering the entire grid above the blue answer lines
+let answerBoxes = [];  // 3 slots: H, T, O (matches Count Up writing area)
 let eraserMode = false;
 const ERASER_RADIUS = 20;
 
@@ -36,9 +36,11 @@ const roundBadgeEl = document.getElementById('round-badge');
 const scoreboardEl = document.getElementById('scoreboard');
 const turnPromptEl = document.getElementById('turn-prompt');
 const additionBoardEl = document.getElementById('addition-board');
+const scratchAreaEl = document.getElementById('scratch-area');
 const carryRowEl = document.getElementById('carry-row');
 const answerAreaEl = document.getElementById('answer-area');
 const eraserBtnEl = document.getElementById('eraser-btn');
+const htoGridBtnEl = document.getElementById('hto-grid-btn');
 const canvasSubmitBtnEl = document.getElementById('canvasSubmitBtn');
 const nextBtnEl = document.getElementById('next-btn');
 
@@ -85,6 +87,13 @@ function loadSettings() {
     if (!Number.isNaN(savedRounds) && savedRounds >= 1 && savedRounds <= 30) {
       settings.totalRounds = savedRounds;
     }
+
+    const savedHtoGrid = localStorage.getItem('addition_show_hto_grid');
+    if (savedHtoGrid === '0' || savedHtoGrid === 'false') {
+      settings.showHtoGrid = false;
+    } else if (savedHtoGrid === '1' || savedHtoGrid === 'true') {
+      settings.showHtoGrid = true;
+    }
   } catch (e) {
     console.warn('Could not load Addition settings', e);
   }
@@ -98,10 +107,30 @@ function persistLocalSettings() {
     localStorage.setItem('addition_level', String(settings.level));
     localStorage.setItem('addition_carry_mode', settings.carryMode);
     localStorage.setItem('addition_total_rounds', String(settings.totalRounds));
+    localStorage.setItem('addition_show_hto_grid', settings.showHtoGrid ? '1' : '0');
   } catch (e) {
     console.warn('Could not save Addition settings', e);
   }
 }
+
+function applyHtoGridUI() {
+  const show = Boolean(settings.showHtoGrid);
+  if (additionBoardEl) {
+    additionBoardEl.classList.toggle('hide-hto-guides', !show);
+  }
+  if (htoGridBtnEl) {
+    htoGridBtnEl.classList.toggle('hto-grid-btn-active', show);
+    htoGridBtnEl.setAttribute('aria-pressed', show ? 'true' : 'false');
+    htoGridBtnEl.title = show ? 'H T O & Grid Lines: On' : 'H T O & Grid Lines: Off';
+  }
+}
+
+function toggleHtoGrid() {
+  settings.showHtoGrid = !settings.showHtoGrid;
+  applyHtoGridUI();
+  saveSettings();
+}
+window.toggleHtoGrid = toggleHtoGrid;
 
 function saveSettings() {
   persistLocalSettings();
@@ -931,7 +960,9 @@ function createWritingBox(place, isCarry, existingSlotEl = null) {
   }
 
   const canvasEl = document.createElement('canvas');
-  canvasEl.className = 'write-canvas relative z-10 w-full h-full cursor-crosshair';
+  canvasEl.className = existingSlotEl
+    ? 'write-canvas scratch-write-canvas absolute inset-0 z-25 w-full h-full cursor-crosshair'
+    : 'write-canvas relative z-10 w-full h-full cursor-crosshair';
 
   slotEl.appendChild(canvasEl);
 
@@ -1083,25 +1114,25 @@ function createWritingBox(place, isCarry, existingSlotEl = null) {
 function initCanvases() {
   if (carryRowEl) {
     carryRowEl.innerHTML = '';
-    carryBoxes = PLACES.map((p) => {
-      const box = createWritingBox(p, true);
-      carryRowEl.appendChild(box.slotEl);
-      return box;
+    PLACES.forEach((p) => {
+      const slotEl = document.createElement('div');
+      slotEl.className = 'carry-slot';
+      slotEl.dataset.place = p;
+      const wm = document.createElement('div');
+      wm.className = 'hto-watermark';
+      wm.setAttribute('aria-hidden', 'true');
+      wm.textContent = p;
+      slotEl.appendChild(wm);
+      carryRowEl.appendChild(slotEl);
     });
   }
 
-  // Attach writable scratch canvases over all addend squares above the answer row
-  addendBoxes = [];
-  ['addend1-row', 'addend2-row', 'addend3-row'].forEach((rowId) => {
-    const rowEl = document.getElementById(rowId);
-    if (!rowEl) return;
-    rowEl.querySelectorAll('.number-cell').forEach((cellEl) => {
-      const existingCanvas = cellEl.querySelector('canvas.write-canvas');
-      if (existingCanvas) existingCanvas.remove();
-      const place = cellEl.dataset.place || 'O';
-      addendBoxes.push(createWritingBox(place, true, cellEl));
-    });
-  });
+  // Single continuous writable canvas spanning the entire grid above the answer lines
+  if (scratchAreaEl) {
+    const existingCanvas = scratchAreaEl.querySelector(':scope > canvas.write-canvas');
+    if (existingCanvas) existingCanvas.remove();
+    scratchBox = createWritingBox('SCRATCH', true, scratchAreaEl);
+  }
 
   if (answerAreaEl) {
     answerAreaEl.innerHTML = '';
@@ -1133,8 +1164,7 @@ function resizeBoxCanvas(box) {
 }
 
 function resizeAllCanvases() {
-  carryBoxes.forEach(resizeBoxCanvas);
-  addendBoxes.forEach(resizeBoxCanvas);
+  if (scratchBox) resizeBoxCanvas(scratchBox);
   answerBoxes.forEach(resizeBoxCanvas);
 }
 
@@ -1181,7 +1211,7 @@ function evaluateBox(box) {
 
 function clearAllCanvases() {
   clearAnswerFeedback();
-  [...carryBoxes, ...addendBoxes, ...answerBoxes].forEach((box) => {
+  [scratchBox, ...answerBoxes].filter(Boolean).forEach((box) => {
     box.strokes = [];
     box.currentStroke = [];
     box.isDrawing = false;
@@ -1500,8 +1530,7 @@ function submitAnswer() {
     placeMismatch: check.placeMismatch,
     answerDigits: answerBoxes.map((b) => b.recognizedDigit),
     answerStrokes: answerBoxes.map((b) => b.strokes.map((s) => s.map((p) => ({ x: p.x, y: p.y })))),
-    carryStrokes: carryBoxes.map((b) => b.strokes.map((s) => s.map((p) => ({ x: p.x, y: p.y })))),
-    addendStrokes: addendBoxes.map((b) => b.strokes.map((s) => s.map((p) => ({ x: p.x, y: p.y }))))
+    scratchStrokes: scratchBox ? scratchBox.strokes.map((s) => s.map((p) => ({ x: p.x, y: p.y }))) : []
   });
 
   setAnswerFeedback(check.isCorrect ? 'canvas-success' : 'canvas-shake');
@@ -1573,23 +1602,14 @@ function renderReviewStep(idx) {
   setAnswerFeedback(entry.isCorrect ? 'canvas-success' : 'canvas-shake');
   resizeAllCanvases();
 
-  // Restore carry row strokes
-  carryBoxes.forEach((box, boxIdx) => {
-    const strokesForBox = Array.isArray(entry.carryStrokes?.[boxIdx]) ? entry.carryStrokes[boxIdx] : [];
-    box.strokes = strokesForBox.map((s) => s.map((p) => ({ x: p.x, y: p.y })));
-    box.currentStroke = [];
-    box.recognizedDigit = '';
-    redrawBox(box);
-  });
-
-  // Restore addend scratch strokes
-  addendBoxes.forEach((box, boxIdx) => {
-    const strokesForBox = Array.isArray(entry.addendStrokes?.[boxIdx]) ? entry.addendStrokes[boxIdx] : [];
-    box.strokes = strokesForBox.map((s) => s.map((p) => ({ x: p.x, y: p.y })));
-    box.currentStroke = [];
-    box.recognizedDigit = '';
-    redrawBox(box);
-  });
+  // Restore unified scratch strokes above answer lines
+  if (scratchBox) {
+    const strokesForScratch = Array.isArray(entry.scratchStrokes) ? entry.scratchStrokes : [];
+    scratchBox.strokes = strokesForScratch.map((s) => s.map((p) => ({ x: p.x, y: p.y })));
+    scratchBox.currentStroke = [];
+    scratchBox.recognizedDigit = '';
+    redrawBox(scratchBox);
+  }
 
   // Restore answer row strokes
   answerBoxes.forEach((box, boxIdx) => {
@@ -1790,6 +1810,7 @@ window.addEventListener('keydown', (e) => {
 // Initialize on load
 window.onload = () => {
   loadSettings();
+  applyHtoGridUI();
   initCanvases();
   mnistCNN.init();
   startGame();
@@ -1799,6 +1820,10 @@ window.onload = () => {
     if ([1, 2, 3, 4].includes(remote.level) && settings.level !== remote.level) { settings.level = remote.level; changed = true; }
     if (['mixed', 'carry', 'none'].includes(remote.carryMode) && settings.carryMode !== remote.carryMode) { settings.carryMode = remote.carryMode; changed = true; }
     if (remote.totalRounds >= 1 && remote.totalRounds <= 30 && settings.totalRounds !== remote.totalRounds) { settings.totalRounds = remote.totalRounds; changed = true; }
+    if (typeof remote.showHtoGrid === 'boolean') {
+      settings.showHtoGrid = remote.showHtoGrid;
+      applyHtoGridUI();
+    }
     pendingLevel = settings.level;
     pendingCarryMode = settings.carryMode;
     pendingRounds = settings.totalRounds;
