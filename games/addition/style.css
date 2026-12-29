@@ -93,8 +93,11 @@
 
 .scratch-area > .scratch-write-canvas {
   position: absolute;
-  inset: 0;
-  width: 100%;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: auto;
+  width: 110% !important;
   height: 100%;
   z-index: 25;
 }
@@ -229,6 +232,10 @@
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
+}
+
+.digit-canvas-slot[data-place="O"] > .write-canvas {
+  width: 130% !important;
 }
 
 .digit-slot-header {

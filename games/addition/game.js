@@ -969,7 +969,7 @@ function createWritingBox(place, isCarry, existingSlotEl = null) {
   // Same ink color as answer row for both carry and answer writing areas
   const strokeColor = '#38bdf8';
   const strokeGlow = 'rgba(56, 189, 248, 0.45)';
-  const lineWidth = isCarry ? 5.5 : 7.5;
+  const lineWidth = isCarry ? 2.75 : 3.75;
 
   const box = {
     place,
