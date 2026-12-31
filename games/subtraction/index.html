@@ -89,25 +89,35 @@
                         </svg>
                     </button>
 
-                    <button id="eraser-btn" type="button" onclick="toggleEraser()" aria-label="Toggle Eraser"
-                        aria-pressed="false" title="Eraser"
-                        class="eraser-btn absolute top-[calc(100%+10px)] right-0 bg-slate-800/90 p-2 min-w-[38px] min-h-[38px] rounded-full border-2 border-slate-600/80 shadow-md text-slate-200 hover:text-white active:scale-95 transition-all flex items-center justify-center cursor-pointer select-none backdrop-blur-sm">
-                        <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
-                            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21" />
-                            <path d="M22 21H7" />
-                            <path d="m5 11 9 9" />
-                        </svg>
+                    <button id="to-grid-btn" type="button" onclick="toggleToGrid()" aria-label="Toggle T O and grid lines"
+                        aria-pressed="true" title="T O &amp; Grid: On"
+                        class="to-grid-btn to-grid-btn-active absolute top-[calc(100%+10px)] right-0 bg-slate-800/90 px-2.5 min-w-[38px] min-h-[38px] rounded-full border-2 border-slate-600/80 shadow-md text-slate-200 hover:text-white active:scale-95 transition-all flex items-center justify-center cursor-pointer select-none backdrop-blur-sm text-[11px] font-black tracking-wider whitespace-nowrap">
+                        T|O
                     </button>
                 </div>
             </div>
         </div>
 
-        <!-- Centered Scoreboard Pill -->
-        <div id="scoreboard" onclick="handleScoreboardTap()" role="button" tabindex="0" aria-label="Scoreboard"
-            title="Tap to continue when highlighted"
-            class="flex items-center justify-center gap-1.5 md:gap-2 text-base md:text-lg bg-slate-800/90 py-1 px-3.5 md:py-1.5 md:px-5 rounded-full border border-slate-600 shadow-md select-none backdrop-blur-sm transition-all mb-1">
-            <!-- Score indicators injected by JS -->
+        <!-- Centered Scoreboard Pill with Eraser Next to Scoreboard -->
+        <div id="scoreboard-row" class="w-full flex items-center justify-center gap-2 mb-1">
+            <div class="hidden sm:block w-[38px] shrink-0" aria-hidden="true"></div>
+
+            <div id="scoreboard" onclick="handleScoreboardTap()" role="button" tabindex="0" aria-label="Scoreboard"
+                title="Tap to continue when highlighted"
+                class="flex items-center justify-center gap-1.5 md:gap-2 text-base md:text-lg bg-slate-800/90 py-1 px-3.5 md:py-1.5 md:px-5 rounded-full border border-slate-600 shadow-md select-none backdrop-blur-sm transition-all">
+                <!-- Score indicators injected by JS -->
+            </div>
+
+            <button id="eraser-btn" type="button" onclick="toggleEraser()" aria-label="Toggle Eraser"
+                aria-pressed="false" title="Eraser"
+                class="eraser-btn shrink-0 bg-slate-800/90 p-2 min-w-[38px] min-h-[38px] rounded-full border-2 border-slate-600/80 shadow-md text-slate-200 hover:text-white active:scale-95 transition-all flex items-center justify-center cursor-pointer select-none backdrop-blur-sm">
+                <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21" />
+                    <path d="M22 21H7" />
+                    <path d="m5 11 9 9" />
+                </svg>
+            </button>
         </div>
     </header>
 
@@ -145,32 +155,35 @@
                 class="subtraction-board relative bg-transparent flex flex-col overflow-visible transition-all"
                 role="region" aria-label="T O Subtraction grid">
 
-                <!-- Row 1: Writable Borrow Row with very pale gray T | O background watermarks -->
-                <div id="borrow-row" class="to-row borrow-row grid grid-cols-2 relative"
-                    aria-label="Borrow row over Tens and Ones">
-                    <!-- Borrow canvas slots (T, O) injected by JS -->
-                </div>
-
-                <!-- Horizontal Dashed Line under T | O -->
-                <div class="divider-dashed" aria-hidden="true"></div>
-
-                <!-- Row 2: First Number (Minuend) -->
-                <div id="num1-row" class="to-row number-row grid grid-cols-2 relative" aria-label="First number">
-                    <div class="to-cell number-cell" data-place="T"><span id="num1-T" class="operand-digit"></span>
+                <!-- Unified Writable Scratch Area (Entire Grid Above Blue Answer Lines) -->
+                <div id="scratch-area" class="scratch-area relative">
+                    <!-- Row 1: Pale gray T | O background watermarks -->
+                    <div id="borrow-row" class="to-row borrow-row grid grid-cols-2 relative"
+                        aria-label="Borrow row over Tens and Ones">
+                        <!-- T, O watermark slots injected by JS -->
                     </div>
-                    <div class="to-cell number-cell" data-place="O"><span id="num1-O" class="operand-digit"></span>
-                    </div>
-                </div>
 
-                <!-- Horizontal Dashed Line between First and Second Numbers -->
-                <div class="divider-dashed" aria-hidden="true"></div>
+                    <!-- Horizontal Dashed Line under T | O -->
+                    <div class="divider-dashed" aria-hidden="true"></div>
 
-                <!-- Row 3: Second Number (Subtrahend) with '−' operator anchored to the left edge -->
-                <div id="num2-row" class="to-row number-row grid grid-cols-2 relative" aria-label="Second number">
-                    <span class="minus-operator" aria-hidden="true">−</span>
-                    <div class="to-cell number-cell" data-place="T"><span id="num2-T" class="operand-digit"></span>
+                    <!-- Row 2: First Number (Minuend) -->
+                    <div id="num1-row" class="to-row number-row grid grid-cols-2 relative" aria-label="First number">
+                        <div class="to-cell number-cell" data-place="T"><span id="num1-T" class="operand-digit"></span>
+                        </div>
+                        <div class="to-cell number-cell" data-place="O"><span id="num1-O" class="operand-digit"></span>
+                        </div>
                     </div>
-                    <div class="to-cell number-cell" data-place="O"><span id="num2-O" class="operand-digit"></span>
+
+                    <!-- Horizontal Dashed Line between First and Second Numbers -->
+                    <div class="divider-dashed" aria-hidden="true"></div>
+
+                    <!-- Row 3: Second Number (Subtrahend) with '−' operator anchored to the left edge -->
+                    <div id="num2-row" class="to-row number-row grid grid-cols-2 relative" aria-label="Second number">
+                        <span class="minus-operator" aria-hidden="true">−</span>
+                        <div class="to-cell number-cell" data-place="T"><span id="num2-T" class="operand-digit"></span>
+                        </div>
+                        <div class="to-cell number-cell" data-place="O"><span id="num2-O" class="operand-digit"></span>
+                        </div>
                     </div>
                 </div>
 

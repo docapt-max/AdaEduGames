@@ -7,7 +7,8 @@ const settings = {
   level: 1,            // 1: 1-digit, 2: 2-digit no borrow, 3: 2-digit - 1-digit, 4: 2-digit - 2-digit, 5: all mixed
   borrowMode: 'mixed', // 'mixed' | 'borrow' | 'none' (applies to Levels 3–5)
   totalRounds: 10,
-  showNumberLine: true
+  showNumberLine: true,
+  showToGrid: true
 };
 
 let pendingLevel = 1;
@@ -28,8 +29,7 @@ let reviewIndex = 0;
 let lastProblemKey = '';
 
 // Canvas Slots & Tool Mode
-let borrowBoxes = []; // 2 slots: T, O (child writes over pale gray T, O — no digit recognition)
-let numberBoxes = []; // Writable scratch canvases over the top & bottom number boxes (T, O)
+let scratchBox = null; // 1 unified writable scratch canvas spanning the entire grid above the answer row
 let answerBoxes = []; // 2 slots: T, O (matches Addition writing area)
 let eraserMode = false;
 const ERASER_RADIUS = 20;
@@ -39,9 +39,11 @@ const roundBadgeEl = document.getElementById('round-badge');
 const scoreboardEl = document.getElementById('scoreboard');
 const turnPromptEl = document.getElementById('turn-prompt');
 const subtractionBoardEl = document.getElementById('subtraction-board');
+const scratchAreaEl = document.getElementById('scratch-area');
 const borrowRowEl = document.getElementById('borrow-row');
 const answerAreaEl = document.getElementById('answer-area');
 const eraserBtnEl = document.getElementById('eraser-btn');
+const toGridBtnEl = document.getElementById('to-grid-btn');
 const numberLineBtnEl = document.getElementById('number-line-btn');
 const numberLineEl = document.getElementById('number-line');
 const canvasSubmitBtnEl = document.getElementById('canvasSubmitBtn');
@@ -87,6 +89,13 @@ function loadSettings() {
     } else if (savedNumberLine === '1' || savedNumberLine === 'true') {
       settings.showNumberLine = true;
     }
+
+    const savedToGrid = localStorage.getItem('subtraction_show_to_grid');
+    if (savedToGrid === '0' || savedToGrid === 'false') {
+      settings.showToGrid = false;
+    } else if (savedToGrid === '1' || savedToGrid === 'true') {
+      settings.showToGrid = true;
+    }
   } catch (e) {
     console.warn('Could not load Subtraction settings', e);
   }
@@ -101,10 +110,30 @@ function persistLocalSettings() {
     localStorage.setItem('subtraction_borrow_mode', settings.borrowMode);
     localStorage.setItem('subtraction_total_rounds', String(settings.totalRounds));
     localStorage.setItem('subtraction_show_number_line', settings.showNumberLine ? '1' : '0');
+    localStorage.setItem('subtraction_show_to_grid', settings.showToGrid ? '1' : '0');
   } catch (e) {
     console.warn('Could not save Subtraction settings', e);
   }
 }
+
+function applyToGridUI() {
+  const show = settings.showToGrid !== false;
+  if (subtractionBoardEl) {
+    subtractionBoardEl.classList.toggle('hide-to-guides', !show);
+  }
+  if (toGridBtnEl) {
+    toGridBtnEl.setAttribute('aria-pressed', show ? 'true' : 'false');
+    toGridBtnEl.classList.toggle('to-grid-btn-active', show);
+    toGridBtnEl.title = show ? 'T O & Grid: On' : 'T O & Grid: Off';
+  }
+}
+
+function toggleToGrid() {
+  settings.showToGrid = !settings.showToGrid;
+  applyToGridUI();
+  saveSettings();
+}
+window.toggleToGrid = toggleToGrid;
 
 function initNumberLine() {
   if (numberLineCtrl || !window.NumberLineHelper) return;
@@ -1001,26 +1030,30 @@ function drawEraserRing(box, pt) {
 }
 
 // =========================================================
-// Canvas Factory for Borrow Row (over pale gray T/O) & Answer Row
+// Canvas Factory for Unified Scratch Area & Answer Row
 // =========================================================
-function createWritingBox(place, isBorrow, existingSlotEl = null) {
+function getCanvasPoint(box, e) {
+  const rect = box.canvasEl.getBoundingClientRect();
+  const scaleX = rect.width ? (box.cssWidth / rect.width) : 1;
+  const scaleY = rect.height ? (box.cssHeight / rect.height) : 1;
+  return {
+    x: (e.clientX - rect.left) * scaleX,
+    y: (e.clientY - rect.top) * scaleY,
+    t: performance.now()
+  };
+}
+
+function createWritingBox(place, isScratch, existingSlotEl = null) {
   const slotEl = existingSlotEl || document.createElement('div');
   if (!existingSlotEl) {
-    slotEl.className = isBorrow ? 'borrow-slot' : 'digit-canvas-slot';
+    slotEl.className = isScratch ? 'scratch-area-slot' : 'digit-canvas-slot';
     slotEl.dataset.place = place;
   }
 
   let readPill = null;
   let readEl = null;
 
-  // For the borrow row (standalone slot), place a very pale gray T or O watermark behind the canvas
-  if (isBorrow && !existingSlotEl) {
-    const wm = document.createElement('div');
-    wm.className = 'to-watermark';
-    wm.setAttribute('aria-hidden', 'true');
-    wm.textContent = place;
-    slotEl.appendChild(wm);
-  } else if (!isBorrow) {
+  if (!isScratch) {
     const slotHeader = document.createElement('div');
     slotHeader.className = 'digit-slot-header select-none';
 
@@ -1038,18 +1071,20 @@ function createWritingBox(place, isBorrow, existingSlotEl = null) {
   }
 
   const canvasEl = document.createElement('canvas');
-  canvasEl.className = 'write-canvas relative z-10 w-full h-full cursor-crosshair';
+  canvasEl.className = isScratch
+    ? 'write-canvas scratch-write-canvas cursor-crosshair'
+    : 'write-canvas relative z-10 w-full h-full cursor-crosshair';
 
   slotEl.appendChild(canvasEl);
 
-  // Same ink color as answer row for both borrow and answer writing areas
-  const strokeColor = '#38bdf8';
-  const strokeGlow = 'rgba(56, 189, 248, 0.45)';
-  const lineWidth = isBorrow ? 5.5 : 7.5;
+  // Orange ink at 50% canvas opacity for scratch area; sky-blue for answer row; identical 3.75 stroke width
+  const strokeColor = isScratch ? '#f97316' : '#38bdf8';
+  const strokeGlow = isScratch ? 'rgba(249, 115, 22, 0.35)' : 'rgba(56, 189, 248, 0.45)';
+  const lineWidth = 3.75;
 
   const box = {
     place,
-    isBorrow,
+    isScratch,
     slotEl,
     canvasEl,
     ctx: canvasEl.getContext('2d'),
@@ -1064,8 +1099,8 @@ function createWritingBox(place, isBorrow, existingSlotEl = null) {
     erasingInStroke: false,
     eraserChanged: false,
     activePenId: null,
-    cssWidth: 160,
-    cssHeight: isBorrow ? 96 : 160,
+    cssWidth: isScratch ? 240 : 160,
+    cssHeight: isScratch ? 280 : 160,
     recognizedDigit: ''
   };
 
@@ -1087,8 +1122,7 @@ function createWritingBox(place, isBorrow, existingSlotEl = null) {
     }
 
     box.isDrawing = true;
-    const rect = canvasEl.getBoundingClientRect();
-    const pt = { x: e.clientX - rect.left, y: e.clientY - rect.top, t: performance.now() };
+    const pt = getCanvasPoint(box, e);
 
     if (eraserMode) {
       box.erasingInStroke = true;
@@ -1115,8 +1149,7 @@ function createWritingBox(place, isBorrow, existingSlotEl = null) {
     if (box.activePenId !== null && e.pointerType === 'touch') return;
 
     e.preventDefault();
-    const rect = canvasEl.getBoundingClientRect();
-    const pt = { x: e.clientX - rect.left, y: e.clientY - rect.top, t: performance.now() };
+    const pt = getCanvasPoint(box, e);
 
     if (box.erasingInStroke) {
       if (eraseStrokesAt(box, pt)) {
@@ -1163,7 +1196,7 @@ function createWritingBox(place, isBorrow, existingSlotEl = null) {
     if (box.erasingInStroke) {
       box.erasingInStroke = false;
       redrawBox(box);
-      if (box.eraserChanged && !box.isBorrow) {
+      if (box.eraserChanged && !box.isScratch) {
         evaluateBox(box);
       }
       box.eraserChanged = false;
@@ -1173,7 +1206,7 @@ function createWritingBox(place, isBorrow, existingSlotEl = null) {
     if (box.currentStroke.length >= 2) {
       box.strokes.push(box.currentStroke);
       box.currentStroke = [];
-      if (!box.isBorrow) {
+      if (!box.isScratch) {
         evaluateBox(box);
       }
     } else {
@@ -1190,25 +1223,28 @@ function createWritingBox(place, isBorrow, existingSlotEl = null) {
 function initCanvases() {
   if (borrowRowEl) {
     borrowRowEl.innerHTML = '';
-    borrowBoxes = PLACES.map((p) => {
-      const box = createWritingBox(p, true);
-      borrowRowEl.appendChild(box.slotEl);
-      return box;
+    PLACES.forEach((p) => {
+      const slotEl = document.createElement('div');
+      slotEl.className = 'borrow-slot';
+      slotEl.dataset.place = p;
+
+      const wm = document.createElement('div');
+      wm.className = 'to-watermark';
+      wm.setAttribute('aria-hidden', 'true');
+      wm.textContent = p;
+      slotEl.appendChild(wm);
+
+      borrowRowEl.appendChild(slotEl);
     });
   }
 
-  // Attach writable scratch canvases over all number boxes above the answer row
-  numberBoxes = [];
-  ['num1-row', 'num2-row'].forEach((rowId) => {
-    const rowEl = document.getElementById(rowId);
-    if (!rowEl) return;
-    rowEl.querySelectorAll('.number-cell').forEach((cellEl) => {
-      const existingCanvas = cellEl.querySelector('canvas.write-canvas');
-      if (existingCanvas) existingCanvas.remove();
-      const place = cellEl.dataset.place || 'O';
-      numberBoxes.push(createWritingBox(place, true, cellEl));
-    });
-  });
+  // Unified writable scratch canvas spanning the entire grid above the blue answer lines
+  if (scratchAreaEl) {
+    scratchAreaEl.querySelectorAll(':scope > canvas.write-canvas').forEach((el) => el.remove());
+    scratchBox = createWritingBox('SCRATCH', true, scratchAreaEl);
+  } else {
+    scratchBox = null;
+  }
 
   if (answerAreaEl) {
     answerAreaEl.innerHTML = '';
@@ -1221,27 +1257,43 @@ function initCanvases() {
 
   resizeAllCanvases();
   window.addEventListener('resize', () => resizeAllCanvases());
+  if (typeof ResizeObserver === 'function') {
+    const ro = new ResizeObserver(() => resizeAllCanvases());
+    if (scratchAreaEl) ro.observe(scratchAreaEl);
+    if (answerAreaEl) ro.observe(answerAreaEl);
+  }
 }
 
 function resizeBoxCanvas(box) {
   if (!box || !box.canvasEl || !box.ctx) return;
-  const rect = box.canvasEl.getBoundingClientRect();
-  box.cssWidth = rect.width || 160;
-  box.cssHeight = rect.height || (box.isBorrow ? 96 : 160);
+  // Measure un-transformed CSS layout dimensions so animations (e.g. boardPopIn scale(0.96)) never skew stroke scaling
+  const layoutW = box.canvasEl.clientWidth;
+  const layoutH = box.canvasEl.clientHeight;
+  let cssW = layoutW;
+  let cssH = layoutH;
+  if (!cssW || !cssH) {
+    const rect = box.canvasEl.getBoundingClientRect();
+    cssW = rect.width;
+    cssH = rect.height;
+  }
+  box.cssWidth = cssW || (box.isScratch ? 240 : 160);
+  box.cssHeight = cssH || (box.isScratch ? 280 : 160);
 
   const dpr = window.devicePixelRatio || 1;
-  box.canvasEl.width = box.cssWidth * dpr;
-  box.canvasEl.height = box.cssHeight * dpr;
+  const backingW = Math.max(1, Math.round(box.cssWidth * dpr));
+  const backingH = Math.max(1, Math.round(box.cssHeight * dpr));
+  if (box.canvasEl.width !== backingW || box.canvasEl.height !== backingH) {
+    box.canvasEl.width = backingW;
+    box.canvasEl.height = backingH;
+  }
 
-  box.ctx.setTransform(1, 0, 0, 1, 0, 0);
-  box.ctx.scale(dpr, dpr);
+  box.ctx.setTransform(backingW / box.cssWidth, 0, 0, backingH / box.cssHeight, 0, 0);
 
   redrawBox(box);
 }
 
 function resizeAllCanvases() {
-  borrowBoxes.forEach(resizeBoxCanvas);
-  numberBoxes.forEach(resizeBoxCanvas);
+  if (scratchBox) resizeBoxCanvas(scratchBox);
   answerBoxes.forEach(resizeBoxCanvas);
 }
 
@@ -1269,12 +1321,12 @@ function redrawBox(box) {
 }
 
 function updateBoxReadUI(box) {
-  if (box.isBorrow || !box.readEl) return;
+  if (box.isScratch || !box.readEl) return;
   box.readEl.textContent = box.recognizedDigit !== '' ? box.recognizedDigit : '—';
 }
 
 function evaluateBox(box) {
-  if (phase !== 'AWAITING_ANSWER' || box.isBorrow) return;
+  if (phase !== 'AWAITING_ANSWER' || box.isScratch) return;
   if (box.strokes.length === 0) {
     box.recognizedDigit = '';
     updateBoxReadUI(box);
@@ -1288,7 +1340,7 @@ function evaluateBox(box) {
 
 function clearAllCanvases() {
   clearAnswerFeedback();
-  [...borrowBoxes, ...numberBoxes, ...answerBoxes].forEach((box) => {
+  (scratchBox ? [scratchBox, ...answerBoxes] : [...answerBoxes]).forEach((box) => {
     box.strokes = [];
     box.currentStroke = [];
     box.isDrawing = false;
@@ -1589,8 +1641,7 @@ function submitAnswer() {
     placeMismatch: check.placeMismatch,
     answerDigits: answerBoxes.map((b) => b.recognizedDigit),
     answerStrokes: answerBoxes.map((b) => b.strokes.map((s) => s.map((p) => ({ x: p.x, y: p.y })))),
-    borrowStrokes: borrowBoxes.map((b) => b.strokes.map((s) => s.map((p) => ({ x: p.x, y: p.y })))),
-    numberStrokes: numberBoxes.map((b) => b.strokes.map((s) => s.map((p) => ({ x: p.x, y: p.y }))))
+    scratchStrokes: scratchBox ? scratchBox.strokes.map((s) => s.map((p) => ({ x: p.x, y: p.y }))) : []
   });
 
   setAnswerFeedback(check.isCorrect ? 'canvas-success' : 'canvas-shake');
@@ -1662,23 +1713,14 @@ function renderReviewStep(idx) {
   setAnswerFeedback(entry.isCorrect ? 'canvas-success' : 'canvas-shake');
   resizeAllCanvases();
 
-  // Restore borrow row strokes
-  borrowBoxes.forEach((box, boxIdx) => {
-    const strokesForBox = Array.isArray(entry.borrowStrokes?.[boxIdx]) ? entry.borrowStrokes[boxIdx] : [];
-    box.strokes = strokesForBox.map((s) => s.map((p) => ({ x: p.x, y: p.y })));
-    box.currentStroke = [];
-    box.recognizedDigit = '';
-    redrawBox(box);
-  });
-
-  // Restore number scratch strokes
-  numberBoxes.forEach((box, boxIdx) => {
-    const strokesForBox = Array.isArray(entry.numberStrokes?.[boxIdx]) ? entry.numberStrokes[boxIdx] : [];
-    box.strokes = strokesForBox.map((s) => s.map((p) => ({ x: p.x, y: p.y })));
-    box.currentStroke = [];
-    box.recognizedDigit = '';
-    redrawBox(box);
-  });
+  // Restore unified scratch strokes
+  if (scratchBox) {
+    const strokesForBox = Array.isArray(entry.scratchStrokes) ? entry.scratchStrokes : [];
+    scratchBox.strokes = strokesForBox.map((s) => s.map((p) => ({ x: p.x, y: p.y })));
+    scratchBox.currentStroke = [];
+    scratchBox.recognizedDigit = '';
+    redrawBox(scratchBox);
+  }
 
   // Restore answer row strokes
   answerBoxes.forEach((box, boxIdx) => {
@@ -1889,6 +1931,7 @@ window.addEventListener('keydown', (e) => {
 // Initialize on load
 window.onload = () => {
   loadSettings();
+  applyToGridUI();
   initNumberLine();
   initCanvases();
   mnistCNN.init();
@@ -1902,6 +1945,10 @@ window.onload = () => {
     if (typeof remote.showNumberLine === 'boolean') {
       settings.showNumberLine = remote.showNumberLine;
       numberLineCtrl?.setUserVisible(settings.showNumberLine);
+    }
+    if (typeof remote.showToGrid === 'boolean') {
+      settings.showToGrid = remote.showToGrid;
+      applyToGridUI();
     }
     pendingLevel = settings.level;
     pendingBorrowMode = settings.borrowMode;

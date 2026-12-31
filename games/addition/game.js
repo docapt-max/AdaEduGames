@@ -961,15 +961,15 @@ function createWritingBox(place, isCarry, existingSlotEl = null) {
 
   const canvasEl = document.createElement('canvas');
   canvasEl.className = existingSlotEl
-    ? 'write-canvas scratch-write-canvas absolute inset-0 z-25 w-full h-full cursor-crosshair'
+    ? 'write-canvas scratch-write-canvas cursor-crosshair'
     : 'write-canvas relative z-10 w-full h-full cursor-crosshair';
 
   slotEl.appendChild(canvasEl);
 
-  // Same ink color as answer row for both carry and answer writing areas
-  const strokeColor = '#38bdf8';
-  const strokeGlow = 'rgba(56, 189, 248, 0.45)';
-  const lineWidth = isCarry ? 2.75 : 3.75;
+  // Orange ink (rendered at 50% transparency via .scratch-write-canvas) above answer row, cyan in answer row; matching thickness
+  const strokeColor = isCarry ? '#f97316' : '#38bdf8';
+  const strokeGlow = isCarry ? 'rgba(249, 115, 22, 0.35)' : 'rgba(56, 189, 248, 0.45)';
+  const lineWidth = 3.75;
 
   const box = {
     place,
@@ -993,6 +993,17 @@ function createWritingBox(place, isCarry, existingSlotEl = null) {
     recognizedDigit: ''
   };
 
+  function getCanvasPoint(e) {
+    const rect = canvasEl.getBoundingClientRect();
+    const scaleX = rect.width ? (box.cssWidth / rect.width) : 1;
+    const scaleY = rect.height ? (box.cssHeight / rect.height) : 1;
+    return {
+      x: (e.clientX - rect.left) * scaleX,
+      y: (e.clientY - rect.top) * scaleY,
+      t: performance.now()
+    };
+  }
+
   canvasEl.addEventListener('pointerdown', (e) => {
     if (phase !== 'AWAITING_ANSWER') return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -1011,8 +1022,7 @@ function createWritingBox(place, isCarry, existingSlotEl = null) {
     }
 
     box.isDrawing = true;
-    const rect = canvasEl.getBoundingClientRect();
-    const pt = { x: e.clientX - rect.left, y: e.clientY - rect.top, t: performance.now() };
+    const pt = getCanvasPoint(e);
 
     if (eraserMode) {
       box.erasingInStroke = true;
@@ -1039,8 +1049,7 @@ function createWritingBox(place, isCarry, existingSlotEl = null) {
     if (box.activePenId !== null && e.pointerType === 'touch') return;
 
     e.preventDefault();
-    const rect = canvasEl.getBoundingClientRect();
-    const pt = { x: e.clientX - rect.left, y: e.clientY - rect.top, t: performance.now() };
+    const pt = getCanvasPoint(e);
 
     if (box.erasingInStroke) {
       if (eraseStrokesAt(box, pt)) {
@@ -1145,20 +1154,33 @@ function initCanvases() {
 
   resizeAllCanvases();
   window.addEventListener('resize', () => resizeAllCanvases());
+  if (typeof ResizeObserver === 'function' && additionBoardEl) {
+    const ro = new ResizeObserver(() => resizeAllCanvases());
+    if (scratchAreaEl) ro.observe(scratchAreaEl);
+    if (answerAreaEl) ro.observe(answerAreaEl);
+  }
 }
 
 function resizeBoxCanvas(box) {
   if (!box || !box.canvasEl || !box.ctx) return;
-  const rect = box.canvasEl.getBoundingClientRect();
-  box.cssWidth = rect.width || 160;
-  box.cssHeight = rect.height || (box.isCarry ? 96 : 160);
+  // Measure un-transformed CSS layout dimensions so animations like boardPopIn never skew backing size
+  const layoutW = box.canvasEl.clientWidth || box.canvasEl.getBoundingClientRect().width || 160;
+  const layoutH = box.canvasEl.clientHeight || box.canvasEl.getBoundingClientRect().height || (box.isCarry ? 96 : 160);
 
   const dpr = window.devicePixelRatio || 1;
-  box.canvasEl.width = box.cssWidth * dpr;
-  box.canvasEl.height = box.cssHeight * dpr;
+  const backingW = Math.max(1, Math.round(layoutW * dpr));
+  const backingH = Math.max(1, Math.round(layoutH * dpr));
 
-  box.ctx.setTransform(1, 0, 0, 1, 0, 0);
-  box.ctx.scale(dpr, dpr);
+  if (box.cssWidth === layoutW && box.cssHeight === layoutH && box.canvasEl.width === backingW && box.canvasEl.height === backingH) {
+    return;
+  }
+
+  box.cssWidth = layoutW;
+  box.cssHeight = layoutH;
+  box.canvasEl.width = backingW;
+  box.canvasEl.height = backingH;
+
+  box.ctx.setTransform(backingW / layoutW, 0, 0, backingH / layoutH, 0, 0);
 
   redrawBox(box);
 }

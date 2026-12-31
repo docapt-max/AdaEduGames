@@ -20,11 +20,18 @@
   box-shadow: 0 0 16px rgba(99, 102, 241, 0.45);
 }
 
-/* Main T | O Subtraction Grid (2 columns, no outer box; blends with page background) */
+/* Main T | O Subtraction Grid (2 columns, matching Addition column proportions; blends with page background) */
 .subtraction-board {
-  width: clamp(240px, 38vw, 376px);
+  width: clamp(150px, 22.1vw, 220px);
   padding: 0 0 8px 0;
   transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+/* Hide T | O labels and dotted horizontal/vertical grid guides when toggled off */
+.subtraction-board.hide-to-guides .to-watermark,
+.subtraction-board.hide-to-guides .col-divider-layer,
+.subtraction-board.hide-to-guides .divider-dashed {
+  display: none;
 }
 
 .subtraction-board.card-enter {
@@ -74,25 +81,49 @@
   pointer-events: none;
 }
 
-/* Borrow Row (Writable over pale gray T | O watermarks, no digit recognition) */
-.borrow-row {
-  position: relative;
-  z-index: 10;
-  margin-top: 4px;
-}
-
-.borrow-slot {
+/* Unified Writable Scratch Area (Entire Grid Above Blue Answer Lines) */
+.scratch-area {
   position: relative;
   width: 100%;
-  height: clamp(78px, 13.5vh, 114px);
-  min-width: 0;
+  overflow: visible;
   touch-action: none;
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
 }
 
-/* Very pale gray watermark letters T, O sitting behind the drawable borrow canvas */
+.scratch-area > .scratch-write-canvas {
+  position: absolute;
+  top: auto;
+  bottom: 0;
+  left: -25%;
+  right: auto;
+  width: 150%;
+  height: 125%;
+  z-index: 25;
+  opacity: 0.5;
+}
+
+/* Borrow Row (Pale gray T | O watermarks under unified scratch canvas) */
+.borrow-row {
+  position: relative;
+  z-index: 10;
+  margin-top: 4px;
+  pointer-events: none;
+}
+
+.borrow-slot {
+  position: relative;
+  width: 100%;
+  height: clamp(68px, 11.5vh, 96px);
+  min-width: 0;
+  pointer-events: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Very pale gray watermark letters T, O sitting behind the unified scratch canvas */
 .to-watermark {
   position: absolute;
   inset: 0;
@@ -113,26 +144,19 @@
 .number-row {
   position: relative;
   z-index: 10;
+  pointer-events: none;
 }
 
 .number-cell {
   position: relative;
-  height: clamp(62px, 11vh, 92px);
+  height: clamp(68px, 11.5vh, 96px);
   display: flex;
   align-items: center;
   justify-content: center;
-  touch-action: none;
+  pointer-events: none;
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
-}
-
-.number-cell .write-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 10;
 }
 
 .operand-digit {
@@ -204,12 +228,17 @@
 .digit-canvas-slot {
   position: relative;
   width: 100%;
-  height: clamp(134px, 23.5vh, 198px);
+  height: clamp(104px, 17.5vh, 146px);
   min-width: 0;
   touch-action: none;
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
+}
+
+/* Give Ones answer digit a little extra room to the right without moving the borders */
+.digit-canvas-slot[data-place="O"] > .write-canvas {
+  width: 130% !important;
 }
 
 .digit-slot-header {
@@ -237,7 +266,19 @@
   user-select: none;
 }
 
-/* Eraser button & active cursor state */
+/* T|O & Grid Toggle button + Eraser button & active cursor state */
+.to-grid-btn {
+  opacity: 0.78;
+}
+
+.to-grid-btn-active {
+  opacity: 1 !important;
+  background-color: rgba(79, 70, 229, 0.28) !important;
+  border-color: #818cf8 !important;
+  color: #e0e7ff !important;
+  box-shadow: 0 0 16px rgba(99, 102, 241, 0.4) !important;
+}
+
 .eraser-btn-active {
   opacity: 1 !important;
   background-color: rgba(244, 63, 94, 0.25) !important;
@@ -344,22 +385,22 @@
 /* Compact adjustments for short screens */
 @media (max-height: 660px) {
   .borrow-slot {
-    height: 66px;
+    height: 54px;
   }
 
   .number-cell {
-    height: 52px;
+    height: 54px;
   }
 
   .digit-canvas-slot {
-    height: 118px;
+    height: 92px;
   }
 
   .to-watermark {
-    font-size: 2.3rem;
+    font-size: 2.1rem;
   }
 
   .operand-digit {
-    font-size: 2.3rem;
+    font-size: 2.1rem;
   }
 }
