@@ -10,6 +10,9 @@
     <meta name="apple-mobile-web-app-title" content="Count Up">
     <meta name="theme-color" content="#0f172a">
     <title>Count Up — AdaEduGames</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="../../shared/theme.css">
     <link rel="stylesheet" href="style.css">
@@ -42,10 +45,22 @@
                 </div>
             </div>
 
-            <!-- Top Right: Mode Badge + Restart + Settings Gear (Translucent) -->
+            <!-- Top Right: Game Mode Switcher + Digit/Difficulty Pill + Restart + Settings Gear -->
             <div class="flex items-center gap-2">
+                <div id="game-mode-switcher"
+                    class="translucent-pill flex items-center bg-slate-800/80 p-1 rounded-full border border-slate-600/80 shadow-md select-none backdrop-blur-sm gap-1">
+                    <button id="mode-btn-numbers" type="button" onclick="switchGameMode('numbers')"
+                        class="px-2.5 py-1 md:px-3 md:py-1.5 min-h-[34px] rounded-full text-xs font-extrabold transition-all cursor-pointer bg-indigo-600 text-white shadow-md flex items-center justify-center whitespace-nowrap">
+                        Count Up Numbers
+                    </button>
+                    <button id="mode-btn-names" type="button" onclick="switchGameMode('names')"
+                        class="px-2.5 py-1 md:px-3 md:py-1.5 min-h-[34px] rounded-full text-xs font-extrabold transition-all cursor-pointer text-slate-300 hover:text-white flex items-center justify-center whitespace-nowrap">
+                        Count Up Number Name
+                    </button>
+                </div>
+
                 <div id="mode-pill"
-                    class="translucent-pill hidden sm:flex items-center bg-slate-800/80 py-1 px-3.5 min-h-[38px] rounded-full border border-slate-600/80 shadow-md text-xs font-extrabold text-slate-300 select-none backdrop-blur-sm">
+                    class="translucent-pill hidden lg:flex items-center bg-slate-800/80 py-1 px-3.5 min-h-[38px] rounded-full border border-slate-600/80 shadow-md text-xs font-extrabold text-slate-300 select-none backdrop-blur-sm whitespace-nowrap">
                     1 Digit • Easy
                 </div>
 
@@ -121,7 +136,7 @@
             Tap Next to start counting!
         </div>
 
-        <!-- Handwriting Canvas Section (Submit to the Left & Lower Edge; Unified Blue Box Centered) -->
+        <!-- Handwriting Canvas Section (Count Up Numbers mode) -->
         <div id="drawPanel" class="drawing-panel w-full flex flex-row items-end justify-center gap-2.5 md:gap-3 shrink-0 mb-1" role="region" aria-label="Handwriting canvas">
             <!-- Submit Action at Left & Lower Edge of Writing Box -->
             <button id="canvasSubmitBtn" type="button" onclick="submitWritingAnswer()" aria-label="Submit answer" title="Submit answer"
@@ -136,6 +151,18 @@
 
             <!-- Balancing right spacer so writing box stays centered beneath the number card on tablet/desktop -->
             <div class="hidden md:block shrink-0 w-[96px]" aria-hidden="true"></div>
+        </div>
+
+        <!-- Adult Grading Controls (Count Up Number Name mode — child writes in notebook) -->
+        <div id="gradePanel" class="hidden w-full max-w-[520px] flex items-center justify-center gap-4 shrink-0 mb-3 mt-1" role="region" aria-label="Adult grading controls">
+            <button id="btn-wrong" type="button" onclick="gradeNameAnswer(false)"
+                class="grade-btn grade-btn-wrong min-h-[56px] flex-1 max-w-[210px] px-6 py-3 rounded-full text-base md:text-lg font-black border-2 transition-all flex items-center justify-center gap-2">
+                <span>❌</span> Wrong
+            </button>
+            <button id="btn-correct" type="button" onclick="gradeNameAnswer(true)"
+                class="grade-btn grade-btn-correct min-h-[56px] flex-1 max-w-[210px] px-6 py-3 rounded-full text-base md:text-lg font-black border-2 transition-all flex items-center justify-center gap-2">
+                <span>✅</span> Correct
+            </button>
         </div>
     </main>
 
@@ -160,6 +187,23 @@
                 </div>
                 <button type="button" onclick="closeSettingsModal()"
                     class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center text-lg font-bold transition-all cursor-pointer">✕</button>
+            </div>
+
+            <!-- Option 0: Game Mode -->
+            <div class="mb-4">
+                <label class="block text-xs font-black uppercase tracking-wider text-indigo-300 mb-2">Game Mode</label>
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="opt-mode-numbers" type="button" onclick="selectModeSetting('numbers')"
+                        class="setting-pill flex flex-col items-center justify-center py-2.5 px-2 rounded-2xl border-2 transition-all cursor-pointer">
+                        <span class="text-sm font-black">Count Up Numbers</span>
+                        <span class="text-[10px] text-indigo-200/80 font-medium mt-0.5">Write numbers in box</span>
+                    </button>
+                    <button id="opt-mode-names" type="button" onclick="selectModeSetting('names')"
+                        class="setting-pill flex flex-col items-center justify-center py-2.5 px-2 rounded-2xl border-2 transition-all cursor-pointer">
+                        <span class="text-sm font-black">Count Up Number Name</span>
+                        <span class="text-[10px] text-indigo-200/80 font-medium mt-0.5">Write words in notebook</span>
+                    </button>
+                </div>
             </div>
 
             <!-- Option 1: Number of Digits -->
@@ -216,8 +260,8 @@
                 </div>
             </div>
 
-            <!-- Option 4: Number Name Display -->
-            <div class="mb-4">
+            <!-- Option 4: Number Name Display (Numbers Mode only) -->
+            <div id="number-name-setting-group" class="mb-4">
                 <label class="block text-xs font-black uppercase tracking-wider text-indigo-300 mb-2">Number Name</label>
                 <div class="grid grid-cols-2 gap-2">
                     <button id="opt-name-on" type="button" onclick="selectNumberNameSetting(true)"

@@ -64,6 +64,17 @@
   color: #e2e8f0;
 }
 
+.trail-item--words {
+  font-family: 'Andika', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: clamp(1.05rem, 2vw, 1.45rem);
+  font-weight: 400;
+  padding: 6px 20px;
+  max-width: min(82vw, 540px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .trail-name-box {
   position: absolute;
   left: calc(100% + 14px);
@@ -132,6 +143,13 @@
   width: clamp(210px, 32vw, 320px);
   height: clamp(104px, 16vh, 152px);
   transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
+}
+
+.active-number-card--words {
+  width: clamp(290px, 64vw, 680px);
+  min-height: clamp(118px, 19vh, 176px);
+  height: auto;
+  padding: 0.9rem 1.75rem;
 }
 
 /* Number Name Display Outside the Box (to the right of #active-card) */
@@ -208,6 +226,21 @@
   background: linear-gradient(135deg, #a5b4fc 0%, #818cf8 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
+}
+
+.count-number-display--words {
+  font-family: 'Andika', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: clamp(1.75rem, 4vw, 3.05rem);
+  font-weight: 400;
+  line-height: 1.25;
+  letter-spacing: 0;
+  text-align: center;
+  text-wrap: balance;
+  background: none;
+  -webkit-background-clip: border-box;
+  -webkit-text-fill-color: #f8fafc;
+  color: #f8fafc;
+  filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.55));
 }
 
 /* Discreet Adult Hold-to-Peek Button */

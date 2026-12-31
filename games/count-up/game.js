@@ -2,12 +2,14 @@
 // Harmonized with Swap n Add & Greater or Lesser Design System
 
 const settings = {
+  mode: 'numbers',   // 'numbers': Count Up Numbers | 'names': Count Up Number Name (notebook + adult grade)
   digits: 1,         // 1 (0..10), 2 (0..100), 3 (0..1000)
   seriesLength: 10,  // Default 10
   difficulty: 'easy', // 'easy', 'medium', 'hard'
   showNumberName: true
 };
 
+let pendingMode = 'numbers';
 let pendingDigits = 1;
 let pendingSeriesLength = 10;
 let pendingDifficulty = 'easy';
@@ -39,6 +41,11 @@ const toggleNameBtnEl = document.getElementById('toggle-name-btn');
 const peekBtnEl = document.getElementById('peek-btn');
 const turnPromptEl = document.getElementById('turn-prompt');
 const drawPanelEl = document.getElementById('drawPanel');
+const gradePanelEl = document.getElementById('gradePanel');
+const btnWrongEl = document.getElementById('btn-wrong');
+const btnCorrectEl = document.getElementById('btn-correct');
+const modeBtnNumbersEl = document.getElementById('mode-btn-numbers');
+const modeBtnNamesEl = document.getElementById('mode-btn-names');
 const digitBoxesGridEl = document.getElementById('digitBoxesGrid');
 const canvasSubmitBtnEl = document.getElementById('canvasSubmitBtn');
 const nextBtnEl = document.getElementById('next-btn');
@@ -46,6 +53,7 @@ const nextBtnEl = document.getElementById('next-btn');
 const settingsModalEl = document.getElementById('settings-modal');
 const settingsHintEl = document.getElementById('settings-hint');
 const seriesLengthInputEl = document.getElementById('series-length-input');
+const numberNameSettingGroupEl = document.getElementById('number-name-setting-group');
 
 const NUMBER_ONES = [
   'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine',
@@ -98,6 +106,9 @@ function randomInt(min, max) {
 // Persistent Settings
 function loadSettings() {
   try {
+    const savedMode = localStorage.getItem('count_up_mode');
+    if (['numbers', 'names'].includes(savedMode)) settings.mode = savedMode;
+
     const savedDigits = parseInt(localStorage.getItem('count_up_digits'), 10);
     if ([1, 2, 3].includes(savedDigits)) settings.digits = savedDigits;
 
@@ -120,6 +131,7 @@ function loadSettings() {
   } catch (e) {
     console.warn('Could not load Count Up settings', e);
   }
+  pendingMode = settings.mode;
   pendingDigits = settings.digits;
   pendingSeriesLength = settings.seriesLength;
   pendingDifficulty = settings.difficulty;
@@ -128,6 +140,7 @@ function loadSettings() {
 
 function persistLocalSettings() {
   try {
+    localStorage.setItem('count_up_mode', settings.mode);
     localStorage.setItem('count_up_digits', String(settings.digits));
     localStorage.setItem('count_up_series_length', String(settings.seriesLength));
     localStorage.setItem('count_up_difficulty', settings.difficulty);
@@ -1158,8 +1171,12 @@ function startGame() {
   trailHistory = [];
   visibleIndices = generateVisibilitySet(settings.seriesLength, settings.difficulty);
 
-  updateWritingBoxLayout(startNumber + 1);
-  clearWritingCanvas();
+  updateModeButtonsUI();
+  updateInputPanelMode();
+  if (settings.mode === 'numbers') {
+    updateWritingBoxLayout(startNumber + 1);
+    clearWritingCanvas();
+  }
   updateModePill();
   updateNumberNameToggleUI();
   renderTrail();
@@ -1171,8 +1188,39 @@ function startGame() {
   showNextOverlay();
 }
 
+function updateModeButtonsUI() {
+  const isNumbers = settings.mode !== 'names';
+  if (modeBtnNumbersEl) {
+    modeBtnNumbersEl.className = isNumbers
+      ? 'px-2.5 py-1 md:px-3 md:py-1.5 min-h-[34px] rounded-full text-xs font-extrabold transition-all cursor-pointer bg-indigo-600 text-white shadow-md flex items-center justify-center whitespace-nowrap'
+      : 'px-2.5 py-1 md:px-3 md:py-1.5 min-h-[34px] rounded-full text-xs font-extrabold transition-all cursor-pointer text-slate-300 hover:text-white flex items-center justify-center whitespace-nowrap';
+  }
+  if (modeBtnNamesEl) {
+    modeBtnNamesEl.className = !isNumbers
+      ? 'px-2.5 py-1 md:px-3 md:py-1.5 min-h-[34px] rounded-full text-xs font-extrabold transition-all cursor-pointer bg-indigo-600 text-white shadow-md flex items-center justify-center whitespace-nowrap'
+      : 'px-2.5 py-1 md:px-3 md:py-1.5 min-h-[34px] rounded-full text-xs font-extrabold transition-all cursor-pointer text-slate-300 hover:text-white flex items-center justify-center whitespace-nowrap';
+  }
+}
+
+function updateInputPanelMode() {
+  const isNamesMode = settings.mode === 'names';
+  if (drawPanelEl) drawPanelEl.classList.toggle('hidden', isNamesMode);
+  if (gradePanelEl) gradePanelEl.classList.toggle('hidden', !isNamesMode);
+}
+
+function switchGameMode(mode) {
+  if (!['numbers', 'names'].includes(mode) || settings.mode === mode) return;
+  settings.mode = mode;
+  pendingMode = mode;
+  saveSettings();
+  startGame();
+}
+window.switchGameMode = switchGameMode;
+
 function updateNumberNameToggleUI() {
   if (!toggleNameBtnEl) return;
+  const isNamesMode = settings.mode === 'names';
+  toggleNameBtnEl.classList.toggle('hidden', isNamesMode);
   const on = Boolean(settings.showNumberName);
   toggleNameBtnEl.textContent = on ? 'Name: On' : 'Name: Off';
   toggleNameBtnEl.classList.toggle('is-active', on);
@@ -1200,9 +1248,14 @@ function updateModePill() {
 function renderActiveCard(animate = true, peekOverride = false) {
   const currentNum = startNumber + currentStep;
   const isVisible = visibleIndices.has(currentStep) || peekOverride;
+  const isNamesMode = settings.mode === 'names';
 
-  activeCardEl.classList.remove('box-correct', 'box-wrong', 'active-number-card--mystery', 'card-enter');
-  activeDisplayEl.classList.remove('count-number-display--mystery');
+  activeCardEl.classList.remove('box-correct', 'box-wrong', 'active-number-card--mystery', 'active-number-card--words', 'card-enter');
+  activeDisplayEl.classList.remove('count-number-display--mystery', 'count-number-display--words');
+
+  if (isNamesMode) {
+    activeCardEl.classList.add('active-number-card--words');
+  }
 
   if (animate) {
     void activeCardEl.offsetWidth;
@@ -1210,7 +1263,12 @@ function renderActiveCard(animate = true, peekOverride = false) {
   }
 
   if (isVisible) {
-    activeDisplayEl.textContent = String(currentNum);
+    if (isNamesMode) {
+      activeDisplayEl.textContent = formatNumberName(currentNum);
+      activeDisplayEl.classList.add('count-number-display--words');
+    } else {
+      activeDisplayEl.textContent = String(currentNum);
+    }
   } else {
     activeDisplayEl.textContent = '?';
     activeDisplayEl.classList.add('count-number-display--mystery');
@@ -1218,7 +1276,7 @@ function renderActiveCard(animate = true, peekOverride = false) {
   }
 
   if (numberNameBoxEl && numberNameTextEl) {
-    const showName = settings.showNumberName && isVisible;
+    const showName = !isNamesMode && settings.showNumberName && isVisible;
     numberNameBoxEl.classList.toggle('hidden', !showName);
     if (showName) {
       numberNameTextEl.textContent = formatNumberName(currentNum);
@@ -1244,6 +1302,7 @@ function renderTrail() {
   if (!historyTrailEl) return;
   historyTrailEl.innerHTML = '';
 
+  const isNamesMode = settings.mode === 'names';
   const maxVisibleTrail = 5;
   const recent = trailHistory.slice(-maxVisibleTrail);
   const fadeOpacities = [0.68, 0.44, 0.25, 0.12, 0.04];
@@ -1259,13 +1318,14 @@ function renderTrail() {
 
     const div = document.createElement('div');
     div.className = 'trail-item';
+    if (isNamesMode && item.shown) div.classList.add('trail-item--words');
     if (!item.shown) div.classList.add('trail-item--hidden');
     if (item.result === true) div.classList.add('trail-item--correct');
     if (item.result === false) div.classList.add('trail-item--wrong');
-    div.textContent = item.shown ? String(item.value) : '?';
+    div.textContent = item.shown ? (isNamesMode ? formatNumberName(item.value) : String(item.value)) : '?';
     row.appendChild(div);
 
-    if (settings.showNumberName && item.shown) {
+    if (!isNamesMode && settings.showNumberName && item.shown) {
       const nameDiv = document.createElement('div');
       nameDiv.className = 'trail-name-box';
       nameDiv.textContent = formatNumberName(item.value);
@@ -1277,19 +1337,25 @@ function renderTrail() {
 }
 
 function updateControlsUI() {
-  const canWrite = phase === 'AWAITING_ANSWER';
-  if (canvasSubmitBtnEl) canvasSubmitBtnEl.disabled = !canWrite;
+  const isNamesMode = settings.mode === 'names';
+  const canAnswer = phase === 'AWAITING_ANSWER';
+  if (canvasSubmitBtnEl) canvasSubmitBtnEl.disabled = !canAnswer || isNamesMode;
   digitBoxes.forEach((box) => {
-    if (box.clearBtnEl) box.clearBtnEl.disabled = !canWrite;
+    if (box.clearBtnEl) box.clearBtnEl.disabled = !canAnswer || isNamesMode;
   });
+  if (btnCorrectEl) btnCorrectEl.disabled = !canAnswer || !isNamesMode;
+  if (btnWrongEl) btnWrongEl.disabled = !canAnswer || !isNamesMode;
 
   if (!turnPromptEl) return;
   if (phase === 'AWAITING_ANSWER') {
     turnPromptEl.className = 'text-sm md:text-base font-extrabold text-indigo-200/90 mt-2 mb-2 text-center select-none min-h-[28px] flex items-center justify-center';
-    turnPromptEl.textContent = 'Write the number in the box, then tap Submit';
+    turnPromptEl.textContent = isNamesMode
+      ? 'Write the next number name in your notebook — Adult: tap Correct or Wrong'
+      : 'Write the number in the box, then tap Submit';
   } else if (phase === 'AWAITING_NEXT' && currentStep === 0) {
     turnPromptEl.className = 'text-sm md:text-base font-extrabold text-indigo-200/90 mt-2 mb-2 text-center select-none min-h-[28px] flex items-center justify-center';
-    turnPromptEl.textContent = `Starting at ${startNumber} — tap Next to begin`;
+    const anchorLabel = isNamesMode ? formatNumberName(startNumber) : String(startNumber);
+    turnPromptEl.textContent = `Starting at ${anchorLabel} — tap Next to begin`;
   }
 }
 
@@ -1367,13 +1433,63 @@ function advanceStep() {
   currentStep += 1;
   phase = 'AWAITING_ANSWER';
 
-  updateWritingBoxLayout(startNumber + currentStep);
-  clearWritingCanvas();
+  if (settings.mode === 'numbers') {
+    updateWritingBoxLayout(startNumber + currentStep);
+    clearWritingCanvas();
+  }
   renderTrail();
   renderActiveCard(true);
   updateScoreboardUI();
   updateControlsUI();
 }
+
+// Adult taps Correct or Wrong in Count Up Number Name mode
+function gradeNameAnswer(isCorrect) {
+  if (phase !== 'AWAITING_ANSWER' || settings.mode !== 'names') return;
+
+  phase = 'TRANSITIONING';
+  updateControlsUI();
+
+  const expectedNum = startNumber + currentStep;
+  const expectedWords = formatNumberName(expectedNum);
+  const gradedCorrect = Boolean(isCorrect);
+  stepResults.push(gradedCorrect);
+  window._countUpCloudTracker?.recordRound({
+    step: currentStep,
+    expected: expectedNum,
+    entered: expectedWords,
+    correct: gradedCorrect
+  });
+  stepLogs.push({
+    step: currentStep,
+    mode: 'names',
+    expected: expectedNum,
+    expectedWords,
+    entered: gradedCorrect ? 'Correct' : 'Wrong',
+    isCorrect: gradedCorrect,
+    wasMystery: !visibleIndices.has(currentStep)
+  });
+
+  renderActiveCard(false, true);
+  activeCardEl.classList.add(gradedCorrect ? 'box-correct' : 'box-wrong');
+
+  if (turnPromptEl) {
+    turnPromptEl.className = 'mt-2 mb-2 text-center select-none min-h-[28px] flex items-center justify-center';
+    turnPromptEl.innerHTML = gradedCorrect
+      ? `<span class="feedback-pill feedback-pill--correct">✓ ${expectedWords}</span>`
+      : `<span class="feedback-pill feedback-pill--wrong">✗ Answer is ${expectedWords}</span>`;
+  }
+
+  showEmojiFeedback(gradedCorrect);
+  updateScoreboardUI();
+
+  clearPendingNextTimer();
+  nextPromptTimer = setTimeout(() => {
+    nextPromptTimer = null;
+    showNextOverlay();
+  }, 450);
+}
+window.gradeNameAnswer = gradeNameAnswer;
 
 // Child writes number and taps Submit
 function submitWritingAnswer() {
@@ -1489,27 +1605,32 @@ function renderReviewStep(idx) {
   activeCardEl.classList.add(entry.isCorrect ? 'box-correct' : 'box-wrong');
   if (peekBtnEl) peekBtnEl.classList.add('hidden');
 
-  updateWritingBoxLayout(entry.expected);
-  const savedBoxes = Array.isArray(entry.boxStrokes) ? entry.boxStrokes : [];
-  const savedDigits = Array.isArray(entry.boxDigits) ? entry.boxDigits : [];
-  setUnifiedCanvasFeedback(entry.isCorrect ? 'canvas-success' : 'canvas-shake');
-  digitBoxes.forEach((box, boxIdx) => {
-    const strokesForBox = Array.isArray(savedBoxes[boxIdx]) ? savedBoxes[boxIdx] : [];
-    box.strokes = strokesForBox.map((s) => s.map((p) => ({ x: p.x, y: p.y })));
-    box.currentStroke = [];
-    box.recognizedDigit = savedDigits[boxIdx] || '';
-    if (box.readEl) {
-      box.readEl.textContent = box.recognizedDigit !== '' ? box.recognizedDigit : '—';
-    }
-    redrawDigitBox(box);
-  });
+  const isNamesEntry = entry.mode === 'names' || settings.mode === 'names';
+  if (!isNamesEntry) {
+    updateWritingBoxLayout(entry.expected);
+    const savedBoxes = Array.isArray(entry.boxStrokes) ? entry.boxStrokes : [];
+    const savedDigits = Array.isArray(entry.boxDigits) ? entry.boxDigits : [];
+    setUnifiedCanvasFeedback(entry.isCorrect ? 'canvas-success' : 'canvas-shake');
+    digitBoxes.forEach((box, boxIdx) => {
+      const strokesForBox = Array.isArray(savedBoxes[boxIdx]) ? savedBoxes[boxIdx] : [];
+      box.strokes = strokesForBox.map((s) => s.map((p) => ({ x: p.x, y: p.y })));
+      box.currentStroke = [];
+      box.recognizedDigit = savedDigits[boxIdx] || '';
+      if (box.readEl) {
+        box.readEl.textContent = box.recognizedDigit !== '' ? box.recognizedDigit : '—';
+      }
+      redrawDigitBox(box);
+    });
+  }
   updateControlsUI();
+
+  const expectedLabel = isNamesEntry ? (entry.expectedWords || formatNumberName(entry.expected)) : String(entry.expected);
 
   if (turnPromptEl) {
     turnPromptEl.className = 'mt-2 mb-2 text-center select-none min-h-[28px] flex items-center justify-center';
     turnPromptEl.innerHTML = entry.isCorrect
-      ? `<span class="feedback-pill feedback-pill--correct">✓ ${entry.expected}</span>`
-      : `<span class="feedback-pill feedback-pill--wrong">✗ Read ${entry.entered} • Answer is ${entry.expected}</span>`;
+      ? `<span class="feedback-pill feedback-pill--correct">✓ ${expectedLabel}</span>`
+      : `<span class="feedback-pill feedback-pill--wrong">✗ ${isNamesEntry ? 'Answer is' : `Read ${entry.entered} • Answer is`} ${expectedLabel}</span>`;
   }
 
   let reviewBar = document.getElementById('review-bar');
@@ -1521,14 +1642,17 @@ function renderReviewStep(idx) {
   }
 
   const ansColor = entry.isCorrect ? 'text-emerald-300' : 'text-rose-300';
+  const entrySummary = isNamesEntry
+    ? `<span class="${ansColor}"><b>${entry.isCorrect ? '✅ Correct' : '❌ Wrong'}</b></span>`
+    : `<span class="${ansColor}">You: <b>${entry.entered}</b></span>`;
   reviewBar.innerHTML = `
     <button type="button" onclick="renderReviewStep(${idx - 1})" ${idx <= 0 ? 'disabled' : ''}
       class="px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-xs md:text-sm font-black text-white cursor-pointer">⬅️</button>
     <div class="px-2 text-xs md:text-sm font-bold text-slate-200 text-center">
       <span class="text-indigo-300 font-black">Step ${entry.step}:</span>
-      <span class="${ansColor}">You: <b>${entry.entered}</b></span>
+      ${entrySummary}
       <span class="text-slate-400 mx-1">•</span>
-      <span class="text-emerald-300">Answer: <b>${entry.expected}</b></span>
+      <span class="text-emerald-300">Answer: <b>${expectedLabel}</b></span>
     </div>
     <button type="button" onclick="renderReviewStep(${idx + 1})" ${idx >= stepLogs.length - 1 ? 'disabled' : ''}
       class="px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 disabled:opacity-35 text-xs md:text-sm font-black text-white cursor-pointer">➡️</button>
@@ -1561,6 +1685,10 @@ function endGame() {
   const score = stepResults.filter(Boolean).length;
   const total = settings.seriesLength;
   const endNum = startNumber + total;
+  const isNamesMode = settings.mode === 'names';
+  const rangeSummary = isNamesMode
+    ? `Counted ${formatNumberName(startNumber)} → ${formatNumberName(endNum)}`
+    : `Counted ${startNumber} → ${endNum}`;
 
   const modal = document.createElement('div');
   modal.id = 'game-over-modal';
@@ -1573,7 +1701,7 @@ function endGame() {
       <button type="button" onclick="closeScoreCardModal()" aria-label="Close score card" title="Close"
         class="absolute top-3.5 right-3.5 w-9 h-9 rounded-full bg-slate-700/80 hover:bg-slate-600 active:scale-95 text-slate-300 hover:text-white flex items-center justify-center text-lg font-black transition-all cursor-pointer">✕</button>
       <div class="text-3xl md:text-4xl font-black text-white mb-2 pr-8">${title}</div>
-      <div class="text-sm md:text-base text-indigo-200 font-bold mb-2">Counted ${startNumber} → ${endNum}</div>
+      <div class="text-sm md:text-base text-indigo-200 font-bold mb-2">${rangeSummary}</div>
       <div class="text-2xl md:text-3xl text-emerald-400 font-extrabold mb-6">Score: ${score} / ${total}</div>
       <div class="flex flex-col gap-3">
         <button type="button" onclick="enterReviewMode(0)" class="w-full min-h-[52px] py-3.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 active:scale-95 rounded-2xl text-white text-lg md:text-xl font-bold shadow-xl transition-all cursor-pointer flex items-center justify-center">Review 🔍</button>
@@ -1584,9 +1712,11 @@ function endGame() {
   document.body.appendChild(modal);
 
   if (window._countUpCloudTracker && stepResults.length > 0) {
+    const modePrefix = isNamesMode ? 'Names_' : '';
+    const labelPrefix = isNamesMode ? 'Number Name • ' : '';
     const syncPromise = window._countUpCloudTracker.finishSession({
-      levelLabel: `${settings.digits}D ${settings.difficulty} (len ${settings.seriesLength})`,
-      modeKey: `D${settings.digits}_${settings.difficulty}_${settings.seriesLength}r`,
+      levelLabel: `${labelPrefix}${settings.digits}D ${settings.difficulty} (len ${settings.seriesLength})`,
+      modeKey: `${modePrefix}D${settings.digits}_${settings.difficulty}_${settings.seriesLength}r`,
       config: { ...settings, startNumber },
       score,
       totalRounds: total
@@ -1597,6 +1727,7 @@ function endGame() {
 
 // Settings Modal Handlers
 function openSettingsModal() {
+  pendingMode = settings.mode;
   pendingDigits = settings.digits;
   pendingSeriesLength = settings.seriesLength;
   pendingDifficulty = settings.difficulty;
@@ -1617,6 +1748,13 @@ function closeSettingsModal() {
   }
 }
 
+function selectModeSetting(mode) {
+  if (!['numbers', 'names'].includes(mode)) return;
+  pendingMode = mode;
+  updateSettingsUI();
+}
+window.selectModeSetting = selectModeSetting;
+
 function selectDigitSetting(d) {
   pendingDigits = d;
   updateSettingsUI();
@@ -1633,21 +1771,29 @@ function selectNumberNameSetting(show) {
 }
 window.selectNumberNameSetting = selectNumberNameSetting;
 
-function getSettingsHintText(digits, difficulty, len, showName) {
+function getSettingsHintText(mode, digits, difficulty, len, showName) {
+  const modeStr = mode === 'names' ? 'Count Up Number Name' : 'Count Up Numbers';
   const rangeStr = digits === 1 ? '0 to 10 (10 included)' : digits === 2 ? '0 to 100 (100 included)' : '0 to 1000 (1000 included)';
   let diffStr = '';
   if (difficulty === 'easy') {
-    diffStr = 'First and every alternate number shows up.';
+    diffStr = mode === 'names' ? 'First and every alternate number name shows up.' : 'First and every alternate number shows up.';
   } else if (difficulty === 'medium') {
-    diffStr = 'First and every 3rd to 5th number shows up randomly.';
+    diffStr = mode === 'names' ? 'First and every 3rd to 5th number name shows up randomly.' : 'First and every 3rd to 5th number shows up randomly.';
   } else {
-    diffStr = 'First and every 12th to 15th number shows up randomly.';
+    diffStr = mode === 'names' ? 'First and every 12th to 15th number name shows up randomly.' : 'First and every 12th to 15th number shows up randomly.';
   }
-  const nameStr = showName ? 'Number name shown next to box.' : 'Number name hidden.';
-  return `🔢 <b>${digits} Digit${digits > 1 ? 's' : ''}</b> (${rangeStr}) • Series of <b>${len}</b>.<br>${diffStr} ${nameStr}`;
+  const extraStr = mode === 'names'
+    ? 'Child writes next number name on notebook; adult taps Correct or Wrong.'
+    : (showName ? 'Number name shown next to box.' : 'Number name hidden.');
+  return `🎯 <b>${modeStr}</b> • <b>${digits} Digit${digits > 1 ? 's' : ''}</b> (${rangeStr}) • Series of <b>${len}</b>.<br>${diffStr} ${extraStr}`;
 }
 
 function updateSettingsUI() {
+  const optNumbers = document.getElementById('opt-mode-numbers');
+  const optNames = document.getElementById('opt-mode-names');
+  if (optNumbers) optNumbers.classList.toggle('setting-pill-active', pendingMode !== 'names');
+  if (optNames) optNames.classList.toggle('setting-pill-active', pendingMode === 'names');
+
   [1, 2, 3].forEach((d) => {
     const btn = document.getElementById(`opt-digit-${d}`);
     if (btn) {
@@ -1662,6 +1808,10 @@ function updateSettingsUI() {
     }
   });
 
+  if (numberNameSettingGroupEl) {
+    numberNameSettingGroupEl.classList.toggle('hidden', pendingMode === 'names');
+  }
+
   const nameOnBtn = document.getElementById('opt-name-on');
   const nameOffBtn = document.getElementById('opt-name-off');
   if (nameOnBtn) nameOnBtn.classList.toggle('setting-pill-active', pendingShowNumberName);
@@ -1671,7 +1821,7 @@ function updateSettingsUI() {
   const safeLen = (!Number.isNaN(parsedLen) && parsedLen >= 1 && parsedLen <= 100) ? parsedLen : 10;
 
   if (settingsHintEl) {
-    settingsHintEl.innerHTML = getSettingsHintText(pendingDigits, pendingDifficulty, safeLen, pendingShowNumberName);
+    settingsHintEl.innerHTML = getSettingsHintText(pendingMode, pendingDigits, pendingDifficulty, safeLen, pendingShowNumberName);
   }
 }
 
@@ -1680,10 +1830,12 @@ function saveAndApplySettings() {
   if (Number.isNaN(rawLen) || rawLen < 1) rawLen = 10;
   if (rawLen > 100) rawLen = 100;
 
-  const seriesSettingsChanged = settings.digits !== pendingDigits
+  const seriesSettingsChanged = settings.mode !== pendingMode
+    || settings.digits !== pendingDigits
     || settings.seriesLength !== rawLen
     || settings.difficulty !== pendingDifficulty;
 
+  settings.mode = pendingMode;
   settings.digits = pendingDigits;
   settings.seriesLength = rawLen;
   settings.difficulty = pendingDifficulty;
@@ -1747,7 +1899,7 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (e.key === 'Enter') {
-    if (phase === 'AWAITING_ANSWER') submitWritingAnswer();
+    if (phase === 'AWAITING_ANSWER' && settings.mode === 'numbers') submitWritingAnswer();
     else if (phase === 'AWAITING_NEXT') handleNextButtonTap();
   } else if (e.key === 'ArrowRight') {
     if (phase === 'AWAITING_NEXT') handleNextButtonTap();
@@ -1763,15 +1915,19 @@ window.onload = () => {
   window.CloudSync?.loadSettings('count-up', (remote) => {
     if (!remote || stepResults.length > 0 || phase === 'GAME_OVER') return;
     let changed = false;
+    if (['numbers', 'names'].includes(remote.mode) && settings.mode !== remote.mode) { settings.mode = remote.mode; changed = true; }
     if ([1, 2, 3].includes(remote.digits) && settings.digits !== remote.digits) { settings.digits = remote.digits; changed = true; }
     if (remote.seriesLength >= 1 && remote.seriesLength <= 100 && settings.seriesLength !== remote.seriesLength) { settings.seriesLength = remote.seriesLength; changed = true; }
     if (['easy', 'medium', 'hard'].includes(remote.difficulty) && settings.difficulty !== remote.difficulty) { settings.difficulty = remote.difficulty; changed = true; }
     if (typeof remote.showNumberName === 'boolean') settings.showNumberName = remote.showNumberName;
+    pendingMode = settings.mode;
     pendingDigits = settings.digits;
     pendingSeriesLength = settings.seriesLength;
     pendingDifficulty = settings.difficulty;
     pendingShowNumberName = settings.showNumberName;
     persistLocalSettings();
+    updateModeButtonsUI();
+    updateInputPanelMode();
     updateNumberNameToggleUI();
     renderTrail();
     renderActiveCard(false);
